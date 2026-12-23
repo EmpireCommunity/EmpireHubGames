@@ -22,6 +22,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 
 - `rules/domino`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares.
 - `rules/checkers`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](rules/checkers/README.md)).
+- `rules/pool`: sinuca, modo `bola-8`; a tacada é simulada no servidor ([mesa, física e regras](rules/pool/README.md)).
 
 ## Visão Geral
 
