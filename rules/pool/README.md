@@ -121,3 +121,8 @@ O efeito é simplificado: `spin.y` (seguir ou puxar) age uma vez, no primeiro co
 
 - `{ "type": "shot", "angle", "power", "spin": { "x", "y" }, "calledPocket"? }`: `angle` em radianos a partir de `+x` no sentido de `+y`, de -2π a 2π; `power` maior que 0 e até 1; `spin` dentro do círculo de raio 1.
 - `{ "type": "place", "x", "y" }`: com bola na mão, quantas vezes quiser antes da tacada.
+
+## Prévia e relógio
+
+- `preview(state, seat, raw)`: o que o outro vê enquanto a tacada é preparada, `{ "angle", "power", "spin": { "x", "y" }, "cue"?: { "x", "y" } }`. `power` pode ser 0 (mirando sem puxar o taco). `cue` só vale com bola na mão, em um ponto permitido. Só vale para quem está na vez; qualquer outra coisa vira `null`. Não muda o estado.
+- `newTurn`: toda tacada é uma vez nova, mesmo para quem continua na mesa, com `delayMs` igual à `durationMs` da tacada (o relógio cheio começa quando as bolas param). No tempo esgotado, `delayMs` 0. Pousar a bola não reinicia o relógio.

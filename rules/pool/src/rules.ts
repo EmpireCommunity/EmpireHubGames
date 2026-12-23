@@ -1,6 +1,6 @@
 import type { GameRules, MatchResult, ModeSpec, RulesContext, Seat, Transition } from "@empirehub/shared-types";
 
-import { parseIntent } from "./intent.ts";
+import { parseIntent, parsePreview } from "./intent.ts";
 import { bola8 } from "./modes/bola8.ts";
 import { bola9 } from "./modes/bola9.ts";
 import { brasileira } from "./modes/brasileira.ts";
@@ -12,6 +12,9 @@ import type { Ball, ModeId, PoolEvent, PoolIntent, PoolLegal, PoolPublicView, Po
 
 type Step = Transition<PoolState, PoolEvent>;
 type ShotIntent = Extract<PoolIntent, { type: "shot" }>;
+
+/** The most the contract lets the clock wait for the table to stop. */
+const MAX_DELAY_MS = 30_000;
 
 const definitions: Readonly<Record<ModeId, PoolMode>> = {
   "bola-8": bola8,
@@ -69,10 +72,18 @@ function shoot(state: PoolState, intent: ShotIntent, ctx: RulesContext): Step {
     { type: "shot", seat, durationMs: simulation.durationMs, tracks: simulation.tracks },
   ];
   if (settled.foul) events.push({ type: "foul", seat, code: settled.foul });
-  return { state: conclude(settled, "normal"), events };
+  // Every shot is a new turn, even for who keeps the table: a full clock once the balls have stopped.
+  return { state: conclude(settled, "normal"), events, newTurn: { delayMs: Math.min(simulation.durationMs, MAX_DELAY_MS) } };
 }
 
 const toMove = (state: PoolState, seat: Seat): boolean => !state.result && state.turn === seat;
+
+/** Whether the seat with ball in hand may leave the cue ball here. */
+function canPlace(state: PoolState, x: number, y: number): boolean {
+  if (state.ballInHand === null) return false;
+  if (state.ballInHand !== "anywhere" && !modeOf(state).hand.allows(x, y)) return false;
+  return inBounds(x, y) && isFree(state.balls.filter((ball) => ball.n !== 0), x, y);
+}
 
 export const rules: GameRules<PoolState, PoolPublicView, null, PoolEvent, PoolLegal> = {
   id: "pool",
@@ -103,13 +114,8 @@ export const rules: GameRules<PoolState, PoolPublicView, null, PoolEvent, PoolLe
     }
 
     const { x, y } = intent;
+    if (!canPlace(state, x, y)) return { ok: false, error: "illegal_move" };
     const others = state.balls.filter((ball) => ball.n !== 0);
-    const allowed =
-      state.ballInHand !== null &&
-      (state.ballInHand === "anywhere" || mode.hand.allows(x, y)) &&
-      inBounds(x, y) &&
-      isFree(others, x, y);
-    if (!allowed) return { ok: false, error: "illegal_move" };
     return { ok: true, state: { ...state, balls: [{ n: 0, x, y }, ...others] }, events: [] };
   },
 
@@ -145,7 +151,18 @@ export const rules: GameRules<PoolState, PoolPublicView, null, PoolEvent, PoolLe
 
   timeout(state, seat) {
     if (!toMove(state, seat)) return { state, events: [] };
-    return { state: conclude(modeOf(state).timeout(state), "timeout"), events: [{ type: "foul", seat, code: "timeout" }] };
+    return {
+      state: conclude(modeOf(state).timeout(state), "timeout"),
+      events: [{ type: "foul", seat, code: "timeout" }],
+      newTurn: { delayMs: 0 },
+    };
+  },
+
+  preview(state, seat, raw) {
+    if (!toMove(state, seat)) return null;
+    const preview = parsePreview(raw);
+    if (!preview || (preview.cue && !canPlace(state, preview.cue.x, preview.cue.y))) return null;
+    return preview;
   },
 
   forfeit(state, seat) {
