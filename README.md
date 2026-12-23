@@ -6,7 +6,7 @@ Games application for EmpireHub.
 
 ## Projeto Godot
 
-`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem a mesa de dominó, dirigida só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret` e envia intenções, sem decidir regra; tudo é desenhado em código, sem arquivos de imagem, fonte ou som. O CI (`.github/workflows/godot-export.yml`) exporta o projeto, faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
+`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas de dominó e de damas, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret` e envia intenções, sem decidir regra; tudo é desenhado em código, sem arquivos de imagem, fonte ou som. O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
 
 ```bash
 mkdir -p build/web
@@ -19,10 +19,12 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | Pasta | Conteúdo |
 |---|---|
 | `godot/main.gd` | Carregador: troca de cena a cada `load` |
+| `godot/shared/` | O que as duas mesas usam: mensagens do hub, composição larga e alta, toque, intenção pendente e texto |
 | `godot/bridge/` | Cliente da ponte e leitura das mensagens; mensagem malformada é ignorada |
 | `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações |
-| `godot/tests/` | Testes das leituras e dos layouts: `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export; o CI ainda não os roda) |
-| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino` (fora do export) |
+| `godot/checkers/` | Cena das damas, para os três modos: tabuleiro virado para quem joga, escolha do caminho, capturadas, animações |
+| `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho e da orientação: `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
+| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino` e `rules/checkers` (fora do export) |
 
 Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório com `python3 -m http.server --bind 127.0.0.1` e abra `http://127.0.0.1:8000/godot/dev/`.
 

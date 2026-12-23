@@ -21,12 +21,13 @@
      ?bare hides the controls, ?s=<scenario> picks one, ?reduced turns motion off. -->
 <header id="controls">
   <label><input type="checkbox" id="reduced"> Reduced motion</label>
-  <button type="button" data-send='{"v":1,"type":"load","gameId":"checkers","mode":"classic"}'>Unknown game</button>
+  <button type="button" data-send='{"v":1,"type":"load","gameId":"pool","mode":"classic"}'>Unknown game</button>
   <button type="button" data-send='{"v":1,"type":"update","seq":"x"}'>Malformed</button>
 </header>
 <iframe id="game" title="Game export"></iframe>
 <pre id="log" aria-label="Messages from the game"></pre>
 <script src="recorded.js"></script>
+<script src="recorded-checkers.js"></script>
 <script>
   const query = new URLSearchParams(location.search);
   const log = document.getElementById("log");
@@ -64,8 +65,8 @@
         setTimeout(() => send({ v: 1, type: "rejected", seq: message.seq, code: current.reject }), 400);
         return;
       }
-      const { type, tile, end } = message.intent;
-      const reply = current.replies?.[[type, tile, end].join()];
+      const { type, tile, path, end } = message.intent;
+      const reply = current.replies?.[[type, tile ?? path, end].join()];
       if (reply) setTimeout(() => reply.forEach(send), 150);
     },
   };

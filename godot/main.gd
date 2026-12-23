@@ -1,7 +1,10 @@
 extends Node
 ## Scene loader: one scene per game, switched by the hub's "load".
 
-const SCENES := {"domino": preload("res://domino/domino.tscn")}
+const SCENES := {
+	"domino": preload("res://domino/domino.tscn"),
+	"checkers": preload("res://checkers/checkers.tscn"),
+}
 
 @onready var _bridge: Node = $Bridge
 

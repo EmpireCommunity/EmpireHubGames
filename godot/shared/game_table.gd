@@ -1,0 +1,203 @@
+extends Node2D
+## What every table scene shares: the signals the loader connects, the table message, the two compositions,
+## input in design units, the pending intent and the "animated" report. It knows no game.
+
+signal intent(seq: int, intent: Dictionary)
+signal animated(seq: int)
+signal failed(message: String)
+
+const Palette := preload("res://shared/palette.gd")
+
+var _seq := 0
+var _your_seat: Variant = null
+var _seats := {} # seat -> {name, connected}
+var _turn_seats: Array = []
+var _reduced := false
+var _wide := true
+var _legal: Array = [] # what the server offers this seat, in the shape of each game
+var _pending := false # an intent waits for the server
+var _settle_round := 0
+var _bold := FontVariation.new()
+
+
+func _ready() -> void:
+	_bold.base_font = ThemeDB.fallback_font
+	_bold.variation_embolden = 0.8
+	get_viewport().size_changed.connect(_resize)
+	_resize()
+
+
+# --- what each game provides --------------------------------------------------
+
+## The safe area of the composition (ux.md).
+func _design_size() -> Vector2:
+	return Vector2.ZERO
+
+
+## Places everything again.
+func _refresh(_animate: bool) -> void:
+	pass
+
+
+## The part of the plane the canvas shows, in design units.
+func _set_visible_area(_area: Rect2) -> void:
+	pass
+
+
+## Seats, names or turn changed, but not where this person sits.
+func _on_table_changed() -> void:
+	pass
+
+
+## Drops a press or a selection in progress.
+func _cancel_input() -> void:
+	pass
+
+
+func _accepts_input() -> bool:
+	return false
+
+
+func _press_at(_at: Vector2) -> void:
+	pass
+
+
+func _drag_to(_at: Vector2) -> void:
+	pass
+
+
+func _release_at(_at: Vector2, _canceled: bool) -> void:
+	pass
+
+
+func _on_rejected() -> void:
+	pass
+
+
+func _on_settled() -> void:
+	pass
+
+
+# --- messages -----------------------------------------------------------------
+
+func apply_settings(message: Dictionary) -> void:
+	_reduced = message["reducedMotion"]
+
+
+func apply_table(message: Dictionary) -> void:
+	# A table message right after an update must not cut its animation short.
+	var moved_seat: bool = typeof(message["yourSeat"]) != typeof(_your_seat) or message["yourSeat"] != _your_seat
+	_your_seat = message["yourSeat"]
+	_turn_seats = message["turnSeats"]
+	_seats = {}
+	for entry: Dictionary in message["seats"]:
+		_seats[entry["seat"]] = entry
+	if moved_seat:
+		_refresh(false)
+	elif is_node_ready():
+		_on_table_changed()
+
+
+func apply_rejected(message: Dictionary) -> void:
+	if not _pending or message["seq"] != _seq:
+		return
+	_pending = false
+	_on_rejected()
+
+
+func apply_result(_message: Dictionary) -> void:
+	# The hub shows the result; the table only stops offering moves.
+	_cancel_input()
+	if not _legal.is_empty():
+		_legal.clear()
+		_refresh(false)
+
+
+# --- helpers ------------------------------------------------------------------
+
+func _can_act() -> bool:
+	return not _pending and not _legal.is_empty()
+
+
+func _emit_intent(move: Dictionary) -> void:
+	_pending = true
+	intent.emit(_seq, move.duplicate(true))
+
+
+## Reports "animated" once the update has been on screen for this long.
+func _settle_after(hold: float, seq: int) -> void:
+	if hold > 0.0:
+		get_tree().create_timer(hold).timeout.connect(_settle.bind(_settle_round, seq))
+	else:
+		_settle.call_deferred(_settle_round, seq)
+
+
+func _settle(round_id: int, seq: int) -> void:
+	if round_id != _settle_round:
+		return
+	_on_settled()
+	animated.emit(seq)
+
+
+## A refused piece or tile goes back to where it was and shakes once.
+func _shake(node: Node2D, rest: Vector2, wait: float) -> void:
+	var tween := node.create_tween()
+	tween.tween_interval(wait)
+	for offset: float in [-6.0, 6.0, -3.0, 0.0]:
+		tween.tween_property(node, "position", rest + Vector2(offset, 0), 0.04)
+
+
+func _resize() -> void:
+	var canvas := get_viewport_rect().size
+	if canvas.x <= 0.0 or canvas.y <= 0.0:
+		return
+	# Tall composition when the canvas is narrower than high (ux.md).
+	_wide = canvas.x >= canvas.y
+	var design := _design_size()
+	var unit := minf(canvas.x / design.x, canvas.y / design.y)
+	scale = Vector2.ONE * unit
+	position = (canvas - design * unit) / 2.0
+	_set_visible_area(Rect2(-position / unit, canvas / unit))
+	_cancel_input()
+	_refresh(false)
+
+
+## Touch arrives as emulated mouse events.
+func _unhandled_input(event: InputEvent) -> void:
+	if not _accepts_input():
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var at: Vector2 = (event.position - position) / scale.x
+		if event.pressed:
+			_press_at(at)
+		else:
+			_release_at(at, event.canceled)
+	elif event is InputEventMouseMotion:
+		_drag_to((event.position - position) / scale.x)
+
+
+## Text is rasterized at its on-screen size, so that it stays sharp at any scale.
+## align: -1 starts at the point, 0 is centred on it, 1 ends at it.
+func _text(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Color, align := 0) -> void:
+	var pixels := maxi(1, roundi(size * scale.x))
+	var width := _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
+	canvas.draw_set_transform(at, 0.0, Vector2.ONE / scale.x)
+	var start := Vector2(-width / 2.0 * (1 + align), (_bold.get_ascent(pixels) - _bold.get_descent(pixels)) / 2.0)
+	canvas.draw_string(_bold, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels, color)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
+func _panel(canvas: CanvasItem, rect: Rect2, fill: Color, border := Color.TRANSPARENT, border_width := 0) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(border_width)
+	box.set_corner_radius_all(6)
+	canvas.draw_style_box(box, rect)
+
+
+func _dashed(canvas: CanvasItem, rect: Rect2, fill_alpha := 0.18) -> void:
+	canvas.draw_rect(rect, Color(Palette.TURN, fill_alpha))
+	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+	for i in 4:
+		canvas.draw_dashed_line(corners[i], corners[(i + 1) % 4], Palette.TURN, 3.0, 9.0, true, true)
