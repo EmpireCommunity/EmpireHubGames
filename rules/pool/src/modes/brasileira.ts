@@ -4,7 +4,7 @@ import type { RulesContext, Seat } from "@empirehub/shared-types";
 import type { Simulation } from "../physics.ts";
 import { BALL_RADIUS, isFree } from "../table.ts";
 import type { Ball, FoulCode, PoolState, SeatScore, Stage } from "../types.ts";
-import { objectBalls, otherSeat } from "./mode.ts";
+import { ballOnView, inOrder, objectBalls, otherSeat } from "./mode.ts";
 import type { PoolMode, Settled } from "./mode.ts";
 
 export const D = { x: 400, y: 500, radius: 170 };
@@ -53,19 +53,19 @@ function respot(balls: readonly Ball[], numbers: readonly number[]): Ball[] {
   return table;
 }
 
-const inOrder = (state: PoolState): number[] => objectBalls(state.balls).sort((a, b) => a - b);
-const ballOn = (state: PoolState): number => inOrder(state)[0]!;
+/** Only asked while an object ball is on the table. */
+const ballOn = (state: PoolState): number => inOrder(state.balls)[0]!;
 const stageOf = (state: PoolState): Stage => state.stage ?? "start";
 
 function targets(state: PoolState): number[] {
-  const on = ballOn(state);
-  return state.breaking || stageOf(state) === "ball_on" ? [on] : inOrder(state);
+  const balls = inOrder(state.balls);
+  return state.breaking || stageOf(state) === "ball_on" ? balls.slice(0, 1) : balls;
 }
 
 function punished(state: PoolState): number[] {
   const stage = stageOf(state);
   if (state.breaking || (stage !== "start" && stage !== "second_colour")) return [];
-  return inOrder(state).filter((n) => n !== ballOn(state));
+  return inOrder(state.balls).slice(1);
 }
 
 const pointsOf = (state: PoolState, seat: Seat): number =>
@@ -182,5 +182,5 @@ export const brasileira: PoolMode = {
   }),
 
   score: pointsOf,
-  view: (state) => ({ ballOn: ballOn(state) }),
+  view: (state) => ballOnView(state.balls),
 };

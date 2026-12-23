@@ -322,3 +322,15 @@ describe("regra brasileira", () => {
     expect(outcomes(left.state)).toEqual(["loss", "win"]);
   });
 });
+
+describe("the view after the last ball", () => {
+  it.each([
+    ["bola-9", 9, {}],
+    ["regra-brasileira", 7, { points: [{ seat: 0, score: 10 }, { seat: 1, score: 0 }] }],
+  ] as const)("is the same after a JSON round trip in %s", (mode, last, extra) => {
+    const after = play(position(mode, [cueInLine, inLine(last)], extra as Partial<PoolState>), strike(toCorner));
+    expect(rules.result(after.state)).not.toBeNull();
+    const view = rules.publicView(after.state);
+    expect(JSON.parse(JSON.stringify(view))).toStrictEqual(view);
+  });
+});

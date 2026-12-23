@@ -33,6 +33,14 @@ export const otherSeat = (state: PoolState, seat: Seat): Seat =>
 export const objectBalls = (balls: readonly Ball[]): number[] =>
   balls.filter((ball) => ball.n !== 0).map((ball) => ball.n);
 
+export const inOrder = (balls: readonly Ball[]): number[] => objectBalls(balls).sort((a, b) => a - b);
+
+/** No `ballOn` once the last ball is down: the view travels as JSON, which has no number for "none". */
+export function ballOnView(balls: readonly Ball[]): { ballOn?: number } {
+  const [on] = inOrder(balls);
+  return on === undefined ? {} : { ballOn: on };
+}
+
 export function shuffle<T>(items: T[], ctx: RulesContext): T[] {
   for (let i = items.length - 1; i > 0; i--) {
     const j = ctx.randomInt(i + 1);

@@ -4,7 +4,7 @@ import type { RulesContext, Seat } from "@empirehub/shared-types";
 import type { Simulation } from "../physics.ts";
 import { FOOT_SPOT, freeCueSpot, HEAD_STRING } from "../table.ts";
 import type { Ball, FoulCode, PoolState } from "../types.ts";
-import { objectBalls, otherSeat, rackPlace, ROW_STEP, shuffle, spotOnFoot } from "./mode.ts";
+import { ballOnView, inOrder, otherSeat, rackPlace, ROW_STEP, shuffle, spotOnFoot } from "./mode.ts";
 import type { PoolMode, Settled } from "./mode.ts";
 
 const NINE = 9;
@@ -24,8 +24,6 @@ function rack(ctx: RulesContext): Ball[] {
   return balls;
 }
 
-const lowest = (state: PoolState): number => Math.min(...objectBalls(state.balls));
-
 /** Adds or clears the shooter's consecutive fouls, and tells whether this was the third. */
 function countFoul(state: PoolState, fouled: boolean): { fouls: PoolState["fouls"]; third: boolean } {
   const fouls = state.fouls!.map((entry) =>
@@ -37,7 +35,7 @@ function countFoul(state: PoolState, fouled: boolean): { fouls: PoolState["fouls
 function foulOf(state: PoolState, shot: Simulation, objects: number): FoulCode | null {
   if (shot.potted.some((ball) => ball.n === 0)) return "scratch";
   if (shot.firstContact === null) return "no_contact";
-  if (shot.firstContact !== lowest(state)) return "wrong_ball_first";
+  if (shot.firstContact !== inOrder(state.balls)[0]) return "wrong_ball_first";
   if (objects > 0) return null;
   if (state.breaking) return shot.railed.length < 4 ? "illegal_break" : null;
   return shot.railAfterContact ? null : "no_rail";
@@ -79,7 +77,7 @@ export const bola9: PoolMode = {
     fouls: seats.map((seat) => ({ seat, count: 0 })),
   }),
 
-  targets: (state) => [lowest(state)],
+  targets: (state) => inOrder(state.balls).slice(0, 1),
   mustCallPocket: () => false,
   settle,
 
@@ -92,5 +90,5 @@ export const bola9: PoolMode = {
   },
 
   score: () => 0,
-  view: (state) => ({ ballOn: lowest(state), fouls: state.fouls!.map((entry) => ({ ...entry })) }),
+  view: (state) => ({ ...ballOnView(state.balls), fouls: state.fouls!.map((entry) => ({ ...entry })) }),
 };
