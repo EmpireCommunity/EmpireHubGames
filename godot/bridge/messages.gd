@@ -27,6 +27,8 @@ static func parse(payload: Variant) -> Dictionary:
 			return _result(data)
 		"settings":
 			return _settings(data)
+		"preview":
+			return _preview(data)
 	return {}
 
 
@@ -99,6 +101,13 @@ static func _rejected(data: Dictionary) -> Dictionary:
 	if not is_natural(data.get("seq")) or not data.get("code") is String:
 		return {}
 	return {"type": "rejected", "seq": int(data["seq"]), "code": data["code"]}
+
+
+## Another seat's move being prepared; what is inside belongs to the game.
+static func _preview(data: Dictionary) -> Dictionary:
+	if not is_natural(data.get("seq")) or not is_natural(data.get("seat")) or not data.get("preview") is Dictionary:
+		return {}
+	return {"type": "preview", "seq": int(data["seq"]), "seat": int(data["seat"]), "preview": data["preview"]}
 
 
 static func _result(data: Dictionary) -> Dictionary:

@@ -1,0 +1,66 @@
+extends Node2D
+## The strip with the pocketed balls (pool/modes.gd trays): whose group is whose and what each has left to pot.
+
+const Ball := preload("res://pool/ball.gd")
+const Modes := preload("res://pool/modes.gd")
+
+const PANEL := Color("0d0a14", 0.85)
+const SOCKET := Color("040308")
+const RING := Color("8a6242")
+const RADIUS := 10.0
+
+var _balls: Array[Node2D] = []
+var _rows: Array = [] # {rect, border, label, note, sockets: [Vector2]}
+var _text: Callable # game_table._text
+
+
+func setup(text: Callable) -> void:
+	_text = text
+
+
+## rows: from the table, each {rect, border, label, note, balls: [{n, down}]}.
+func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float) -> void:
+	for ball in _balls:
+		ball.queue_free()
+	_balls.clear()
+	_rows = rows
+	for row: Dictionary in rows:
+		var rect: Rect2 = row["rect"]
+		var sockets: Array = []
+		var step := minf(RADIUS * 2.0 + 3.0, (rect.size.x - label_width - 8.0) / maxi(row["balls"].size(), 1))
+		for i in row["balls"].size():
+			var entry: Dictionary = row["balls"][i]
+			var at := Vector2(rect.position.x + label_width + step * (i + 0.5), rect.get_center().y)
+			var ball := Ball.new()
+			ball.position = at
+			add_child(ball)
+			var radius := minf(RADIUS, step / 2.0 - 1.0)
+			# A pocketed ball lies deep in a ringed pocket: much smaller and faded beside one still to be potted.
+			ball.setup(Modes.look(mode, entry["n"]), radius * 0.6 if entry["down"] else radius, numbers)
+			ball.modulate = Color(0.75, 0.75, 0.75, 0.55) if entry["down"] else Color.WHITE
+			_balls.append(ball)
+			if entry["down"]:
+				sockets.append([at, radius])
+		row["sockets"] = sockets
+	queue_redraw()
+
+
+func _draw() -> void:
+	for row: Dictionary in _rows:
+		var rect: Rect2 = row["rect"]
+		var box := StyleBoxFlat.new()
+		box.bg_color = PANEL
+		box.border_color = row["border"]
+		box.set_border_width_all(2 if row["border"].a > 0.0 else 0)
+		box.set_corner_radius_all(8)
+		draw_style_box(box, rect)
+		for socket: Array in row["sockets"]:
+			draw_circle(socket[0], socket[1], SOCKET, true, -1.0, true)
+			draw_arc(socket[0], socket[1], 0.0, TAU, 24, RING, 1.6, true)
+		var middle := rect.get_center().y
+		var left := rect.position.x + 8.0
+		if row["note"].is_empty():
+			_text.call(self, Vector2(left, middle), row["label"], 14.0, Color("f4effa"), -1)
+		else:
+			_text.call(self, Vector2(left, middle - 8.0), row["label"], 14.0, Color("f4effa"), -1)
+			_text.call(self, Vector2(left, middle + 9.0), row["note"], 12.5, Color("f4effa", 0.8), -1)
