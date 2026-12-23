@@ -20,7 +20,12 @@ const STREAMS := {
 }
 const VOICES := 8
 
-var volume := 1.0
+var volume := 1.0:
+	set(value):
+		volume = value
+		if value <= 0.0:
+			for voice in _voices:
+				voice.stop() # muting does not wait for the end of a clip
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
 var _takes := {} # sound -> how often it played, to alternate its variants

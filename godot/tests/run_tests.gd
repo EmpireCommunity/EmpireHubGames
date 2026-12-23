@@ -415,14 +415,26 @@ func _test_shot_sounds() -> void:
 		for key: Array in keys:
 			packed.append(Vector3(key[0], key[1], key[2]))
 		return {"keys": packed, "pocket": pocket}
+	# As the server sends them: a still ball's first key is the blow that moves it.
 	var heard := ShotSounds.of({
-		0: track.call([[0, 500, 500], [100, 700, 500], [150, 800, 500], [200, 800, 500]]),
-		1: track.call([[0, 876, 500], [150, 876, 500], [450, 1962, 500], [750, 1500, 500]]),
+		0: track.call([[0, 500, 500], [100, 700, 500], [200, 800, 500], [260, 800, 500]]),
+		1: track.call([[200, 876, 500], [450, 1962, 500], [750, 1500, 500]]),
 		2: track.call([[0, 300, 300], [325, 40, 40]], 0),
 	})
 	_check(heard.map(func(entry: Dictionary) -> String: return entry["sound"]) == ["ball", "pocket", "rail"],
-			"a meeting, a pot and a rail, in time order")
-	_check(heard[0]["at"] == 150 and heard[0]["strength"] > 0.5, "the meeting is as loud as the faster ball")
+			"a meeting on a sample's time, a pot and a rail, in time order")
+	_check(heard[0]["at"] == 200 and heard[0]["strength"] > 0.3, "the meeting is as loud as the faster ball")
+	var rolling := ShotSounds.of({
+		4: track.call([[0, 300, 500], [100, 400, 500], [200, 500, 500]]),
+		5: track.call([[0, 376, 500], [100, 476, 500], [200, 576, 500]]),
+	})
+	_check(rolling.is_empty(), "two balls rolling on together are not heard at every sample")
+	var straight := ShotSounds.of({
+		6: track.call([[0, 100, 500], [100, 300, 500], [200, 330, 500]]),
+		7: track.call([[0, 376, 500], [100, 376, 500], [200, 540, 500]]),
+	})
+	_check(straight.any(func(entry: Dictionary) -> bool: return entry["sound"] == "ball" and entry["at"] == 100),
+			"a straight-on blow is heard though nothing turns")
 	var resting := ShotSounds.of({3: track.call([[0, 40, 500], [1555, 40, 500]])})
 	_check(resting.is_empty(), "a ball that lies against a rail is silent")
 
@@ -444,6 +456,10 @@ func _test_sounds() -> void:
 	sounds.hush()
 	await create_timer(0.15).timeout
 	_check(played.is_empty(), "nothing at volume zero, nothing after a hush")
+	sounds.play("points")
+	sounds.volume = 0.0
+	_check(not sounds._voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "muting stops a clip")
+	played.clear()
 	sounds.queue_free()
 
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
