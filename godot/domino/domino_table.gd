@@ -74,6 +74,7 @@ func _on_table_changed() -> void:
 func _cancel_input() -> void:
 	_press = {}
 	_selected = -1
+	_parked = null # measured in the layout that may be going away
 
 
 func _accepts_input() -> bool:
@@ -280,6 +281,7 @@ static func _goal(at: Vector2, width: float, angle: float, values: Array, ring: 
 
 
 func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) -> void:
+	_stop_feedback()
 	if _motion:
 		_motion.kill()
 		_motion = null

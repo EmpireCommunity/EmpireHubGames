@@ -122,7 +122,7 @@ func _on_rejected() -> void:
 	if _reduced:
 		node.position = rest
 		return
-	node.create_tween().tween_property(node, "position", rest, MOVE)
+	_feedback_tween(node).tween_property(node, "position", rest, MOVE)
 	_shake(node, rest, MOVE)
 
 
@@ -135,6 +135,7 @@ func _center(square: int) -> Vector2:
 ## Makes the pieces match the view. With a move, the moving piece walks its path and then the captured ones
 ## leave. Returns how long that takes.
 func _sync_pieces(move: Dictionary, arrived: bool) -> float:
+	_stop_feedback()
 	if _motion:
 		_motion.kill()
 		_motion = null
@@ -225,7 +226,7 @@ func _land(mover: Node2D, becomes: String) -> void:
 	if crowned:
 		var rest := mover.scale
 		mover.scale = rest * 1.25
-		mover.create_tween().tween_property(mover, "scale", rest, 0.15)
+		_feedback_tween(mover).tween_property(mover, "scale", rest, 0.15)
 	_redraw()
 
 
@@ -373,7 +374,7 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 		if _reduced:
 			node.position = _center(square)
 		else:
-			node.create_tween().tween_property(node, "position", _center(square), MOVE)
+			_feedback_tween(node).tween_property(node, "position", _center(square), MOVE)
 	elif not canceled and press["chosen"]:
 		# A second tap on the piece: its own square may end a capture; otherwise start over.
 		if _choose(PathChoice.tap(_legal, _prefix, square)):
