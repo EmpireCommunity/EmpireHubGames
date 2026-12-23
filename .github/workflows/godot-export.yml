@@ -44,6 +44,14 @@ jobs:
           unzip -q -j "$templates" 'templates/web_nothreads_*' templates/version.txt -d "$dest"
           echo "GODOT=$RUNNER_TEMP/$editor" >> "$GITHUB_ENV"
 
+      - name: Test
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path godot --script res://tests/run_tests.gd 2>&1 | tee test.log
+          # Godot can exit 0 when a script fails to load or stops half way.
+          if grep -qE '^(SCRIPT )?ERROR:' test.log; then exit 1; fi
+          grep -qx OK test.log
+
       - name: Export
         run: |
           set -euo pipefail

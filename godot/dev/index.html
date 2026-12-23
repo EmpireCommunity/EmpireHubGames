@@ -21,12 +21,13 @@
      ?bare hides the controls, ?s=<scenario> picks one, ?reduced turns motion off. -->
 <header id="controls">
   <label><input type="checkbox" id="reduced"> Reduced motion</label>
-  <button type="button" data-send='{"v":1,"type":"load","gameId":"checkers","mode":"classic"}'>Unknown game</button>
+  <button type="button" data-send='{"v":1,"type":"load","gameId":"pool","mode":"classic"}'>Unknown game</button>
   <button type="button" data-send='{"v":1,"type":"update","seq":"x"}'>Malformed</button>
 </header>
 <iframe id="game" title="Game export"></iframe>
 <pre id="log" aria-label="Messages from the game"></pre>
 <script src="recorded.js"></script>
+<script src="recorded-checkers.js"></script>
 <script>
   const query = new URLSearchParams(location.search);
   const log = document.getElementById("log");
@@ -40,12 +41,20 @@
   const send = (message) => deliver(JSON.stringify(message));
   const settings = () => send({ v: 1, type: "settings", sfxVolume: 1, musicVolume: 1, reducedMotion: reduced.checked });
 
+  let round = 0;
+  // A reply still waiting when the scenario changes belongs to the old one and is dropped.
+  const later = (ms, action) => {
+    const started = round;
+    setTimeout(() => { if (started === round) action(); }, ms);
+  };
+
   function run(id) {
+    round += 1;
     current = window.RECORDED[id];
     send(current.load);
     settings();
     current.messages.forEach(send);
-    if (current.later) setTimeout(() => current.later.forEach(send), Number(query.get("delay") ?? 600));
+    if (current.later) later(Number(query.get("delay") ?? 600), () => current.later.forEach(send));
   }
 
   window.sent = []; // what the game sent, for scripted checks
@@ -61,12 +70,12 @@
       if (message.type === "ready") run(query.get("s") ?? "my-turn");
       if (message.type !== "intent" || !current) return;
       if (current.reject) {
-        setTimeout(() => send({ v: 1, type: "rejected", seq: message.seq, code: current.reject }), 400);
+        later(400, () => send({ v: 1, type: "rejected", seq: message.seq, code: current.reject }));
         return;
       }
-      const { type, tile, end } = message.intent;
-      const reply = current.replies?.[[type, tile, end].join()];
-      if (reply) setTimeout(() => reply.forEach(send), 150);
+      const { type, tile, path, end } = message.intent;
+      const reply = current.replies?.[[type, tile ?? path, end].join()];
+      if (reply) later(150, () => reply.forEach(send));
     },
   };
 
