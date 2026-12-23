@@ -4,9 +4,9 @@
 
 ### Added
 
-- Table sounds (Kenney, CC0, from EmpireAssets; `godot/sounds/CREDITS.md`): dominoes, checkers and pool, at the hub's
-  `sfxVolume`. The pool shot is heard from the server's track: balls meeting, rails and pockets.
-- CI fails above the size budget: `index.pck` 2 MiB, whole build 12 MiB compressed.
+- Table sounds (Kenney, CC0, from EmpireAssets; `godot/sounds/CREDITS.md`) at the hub's `sfxVolume`, and the pool's
+  calls: the shot is heard from the server's track, with balls meeting, rails and pockets.
+- CI fails when `index.pck` passes 2 MiB or the compressed web download passes 12 MiB, and shows both sizes.
 - Pool table: a strip with the pocketed balls, each player's group and what is left to pot, or the open table.
 - Pool table: balls drawn as lit spheres that roll with their number and stripe, contact shadows, relief on the wood,
   cushions and pockets, and a cue with a shadow and height. Drawn in code and one shader, with no image files.

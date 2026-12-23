@@ -324,7 +324,7 @@ func _test_shot_sounds() -> void:
 	_check(resting.is_empty(), "a ball that lies against a rail is silent")
 
 
-## Volume zero is silence, a hushed delay never plays, and a domino update is heard.
+## Volume zero is silence, a hushed delay never plays, and a shot is heard at the hub's volume.
 func _test_sounds() -> void:
 	var sounds := Sounds.new()
 	var played: Array[String] = []
@@ -343,17 +343,17 @@ func _test_sounds() -> void:
 	_check(played.is_empty(), "nothing at volume zero, nothing after a hush")
 	sounds.queue_free()
 
-	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
 	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
 	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.5})
 	var view := {
-		"mode": "draw", "round": 1, "chain": [], "boneyard": 3, "scores": [], "teams": [],
-		"players": [0, 1].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 6, "out": false}),
+		"mode": "bola-8", "balls": [{"n": 0, "x": 450, "y": 500}], "ballInHand": null, "groups": [], "scores": [],
 	}
 	table.apply_update(Messages.parse(JSON.stringify({
-		"v": 1, "type": "update", "seq": 1, "view": view, "events": [{"type": "pass", "seat": 1}],
-		"secret": null, "animate": true,
+		"v": 1, "type": "update", "seq": 1, "view": view, "secret": null, "animate": true,
+		"events": [{"type": "shot", "seat": 1, "durationMs": 100, "tracks": [{"n": 0, "keys": [[0, 450, 500]]}]}],
 	})))
-	_check(played == ["knock"] and table._sounds.volume == 0.5, "a pass is heard at the hub's volume")
+	_check(played == ["strike"] and table._sounds.volume == 0.5, "the shot is heard at the hub's volume")
 	table.queue_free()
+	await process_frame
