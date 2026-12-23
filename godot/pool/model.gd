@@ -1,0 +1,108 @@
+extends RefCounted
+## Parsing of the pool view, legal object and shot event (rules/pool types). Pure.
+## It checks shapes only: what is legal is whatever the server says.
+
+const Messages := preload("res://bridge/messages.gd")
+
+const MODES: Array[String] = ["bola-8", "bola-9", "regra-brasileira"]
+const HANDS: Array[String] = ["anywhere", "kitchen", "d"]
+const HIGHEST_BALL := 15
+
+
+## {mode, balls: {n: Vector2 in sim units}, ball_in_hand: "" | "anywhere" | "kitchen" | "d",
+##  groups: [{seat, group}], scores: [{seat, value}], fouls: [{seat, value}], ball_on: int or -1} or {}.
+static func view(value: Dictionary) -> Dictionary:
+	var mode: Variant = value.get("mode")
+	var list: Variant = value.get("balls")
+	if not mode is String or not mode in MODES or not list is Array:
+		return {}
+	var balls := {}
+	for entry: Variant in list:
+		if not entry is Dictionary or not _is_ball(entry.get("n")) or not Messages.is_number(entry.get("x")) \
+				or not Messages.is_number(entry.get("y")):
+			return {}
+		balls[int(entry["n"])] = Vector2(entry["x"], entry["y"])
+	if not balls.has(0):
+		return {}
+	var hand: Variant = value.get("ballInHand")
+	if hand != null and not (hand is String and hand in HANDS):
+		return {}
+	var groups: Array = []
+	var offered: Variant = value.get("groups")
+	if offered != null:
+		if not offered is Array:
+			return {}
+		for entry: Variant in offered:
+			if not entry is Dictionary or not Messages.is_natural(entry.get("seat")) \
+					or not entry.get("group") in ["solids", "stripes"]:
+				return {}
+			groups.append({"seat": int(entry["seat"]), "group": entry["group"]})
+	var ball_on: Variant = value.get("ballOn")
+	return {
+		"mode": mode, "balls": balls, "ball_in_hand": "" if hand == null else hand, "groups": groups,
+		"scores": _counts(value.get("scores"), "score"), "fouls": _counts(value.get("fouls"), "count"),
+		"ball_on": int(ball_on) if _is_ball(ball_on) else -1,
+	}
+
+
+static func _is_ball(value: Variant) -> bool:
+	return Messages.is_natural(value) and value <= HIGHEST_BALL
+
+
+static func _counts(value: Variant, key: String) -> Array:
+	var counts: Array = []
+	if value is Array:
+		for entry: Variant in value:
+			if entry is Dictionary and Messages.is_natural(entry.get("seat")) and Messages.is_int(entry.get(key)):
+				counts.append({"seat": int(entry["seat"]), "value": int(entry[key])})
+	return counts
+
+
+## {legal: {} or {shot, place, targets, must_call}} from a SeatSecret, or {} when malformed.
+static func secret(value: Dictionary) -> Dictionary:
+	var offered: Variant = value.get("legal")
+	if offered == null:
+		return {"legal": {}}
+	if not offered is Dictionary or not offered.get("shot") is bool or not offered.get("place") is bool \
+			or not offered.get("targets") is Array or not offered.get("mustCallPocket") is bool:
+		return {}
+	var targets: Array = []
+	for n: Variant in offered["targets"]:
+		if not _is_ball(n):
+			return {}
+		targets.append(int(n))
+	return {"legal": {
+		"shot": offered["shot"], "place": offered["place"], "targets": targets, "must_call": offered["mustCallPocket"],
+	}}
+
+
+## The shot in these events as {duration_ms, tracks: [{n, keys: [ms, x, y] as Vector3, pocket: -1..5}]}, or {}.
+static func shot(events: Array) -> Dictionary:
+	for event: Dictionary in events:
+		if event["type"] != "shot" or not event.get("tracks") is Array or not Messages.is_number(event.get("durationMs")):
+			continue
+		var tracks: Array = []
+		for track: Variant in event["tracks"]:
+			var parsed := _track(track)
+			if parsed.is_empty():
+				return {}
+			tracks.append(parsed)
+		return {"duration_ms": float(event["durationMs"]), "tracks": tracks}
+	return {}
+
+
+static func _track(value: Variant) -> Dictionary:
+	if not value is Dictionary or not _is_ball(value.get("n")) or not value.get("keys") is Array \
+			or value["keys"].is_empty():
+		return {}
+	var keys := PackedVector3Array()
+	var last := 0.0
+	for key: Variant in value["keys"]:
+		if not key is Array or key.size() != 3 or not key.all(Messages.is_number) or key[0] < last:
+			return {}
+		last = key[0]
+		keys.append(Vector3(key[0], key[1], key[2]))
+	var pocket: Variant = value.get("pocket")
+	if pocket != null and not (Messages.is_natural(pocket) and pocket <= 5):
+		return {}
+	return {"n": int(value["n"]), "keys": keys, "pocket": -1 if pocket == null else int(pocket)}

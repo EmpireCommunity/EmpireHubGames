@@ -8,6 +8,9 @@
   edge, hand, draw, pass, spectator view, round-end reveal, wide and tall layouts, reduced motion.
 - Checkers table in Godot for the three modes: board turned towards the person, movable pieces, capture paths chosen
   square by square, captured piles, promotion, animated moves. The export workflow now runs the headless tests.
+- Pool table in Godot for Bola 8: aim by drag with a guide to the ghost ball, fine adjustment, power bar, spin,
+  called pocket, ball in hand, magnifier on small screens and playback of the server's tracks. Ball looks and the
+  status line are data, ready for Bola 9 and the Brazilian rule.
 - Development page (`godot/dev/`) that plays the hub side of the bridge with recorded messages, outside the export.
 - `@empirehub/rules-pool` 0.2.0: the `bola-9` mode after the WPA rules and the `regra-brasileira` mode after the CBBS rules.
 - `@empirehub/rules-domino` 0.2.0: the `duplas` mode, two against two to 6 points, with a README citing its sources.

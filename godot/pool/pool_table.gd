@@ -1,0 +1,658 @@
+extends "res://shared/game_table.gd"
+## Pool scene: shows the server's table, turns touches and keys into shot and place intents and plays the server's
+## tracks. It simulates nothing and decides no rule: the guide is a drawing.
+
+const Table := preload("res://pool/geometry.gd")
+const Modes := preload("res://pool/modes.gd")
+const Model := preload("res://pool/model.gd")
+const Tracks := preload("res://pool/tracks.gd")
+const Aim := preload("res://pool/aim.gd")
+const Ball := preload("res://pool/ball.gd")
+
+const BACKGROUND := Color("241a3a")
+const BUTTON := Color("5b3e96")
+const BUTTON_EDGE := Color("8b6bcb")
+const WELL := Color("0d0a14")
+const WELL_EDGE := Color("7f6cac")
+const INVALID := Color("ff8080")
+const SPIN_DOT := Color("b3202e")
+
+const STRIKE_MS := 250.0 # the cue's blow before the balls move
+const DROP_MS := 200.0 # a ball sinking into its pocket
+const PLACE_SECONDS := 0.22
+const TOP_SPEED := 5000.0 # cue ball speed at power 1, only to draw how far the cue was pulled
+const SPIN_BIG := 80.0
+const LENS_BELOW := 24.0 # ball size on screen, in CSS pixels, under which the magnifier opens
+const LENS_SIZE := 96.0
+const LENS_ZOOM := 2.5
+const KEY_POWER := 0.02
+
+var _view := {}
+var _balls := {} # number -> Ball node
+var _angle := 0.0
+var _power := 0.0
+var _spin := Vector2.ZERO
+var _pocket := -1 # called pocket
+var _drag := "" # what the finger is moving: aim, power, place, spin, spin_button
+var _grab := Vector2.ZERO # where the press was, or the offset to the cue ball being placed
+var _held := Vector2.ZERO # where the cue ball is being put, in sim units
+var _spin_open := false
+var _sent := "" # type of the intent waiting for the server
+var _play := {} # the shot being shown: {tracks, start, end, angle, power, mine}
+var _status := ""
+var _area := Rect2()
+var _to_design := Transform2D.IDENTITY # from sim units
+var _metrics := Table.WIDE
+
+@onready var _cloth: Node2D = $Cloth
+@onready var _under: Node2D = $Under
+@onready var _ball_layer: Node2D = $Balls
+@onready var _over: Node2D = $Over
+@onready var _popup: Node2D = $Popup
+@onready var _lens: Node2D = $Lens
+
+
+func _ready() -> void:
+	_under.draw.connect(_draw_under)
+	_over.draw.connect(_draw_over)
+	_popup.draw.connect(_draw_popup)
+	super()
+
+
+func _draw() -> void:
+	draw_rect(_area, BACKGROUND)
+
+
+func _process(_delta: float) -> void:
+	if not _play.is_empty():
+		var at := Time.get_ticks_msec() - float(_play["start"])
+		if at >= _play["end"]:
+			_finish_play()
+			return
+		_move_balls(at)
+		# The cue is on screen until the blow lands, and for one frame more to clear it.
+		if at < 0.0 or _play["cue"]:
+			_play["cue"] = at < 0.0
+			_over.queue_redraw()
+	elif _can_place() and not _reduced:
+		_over.queue_redraw() # the ring round the cue ball pulses
+
+
+# --- the shared table ---------------------------------------------------------
+
+func _design_size() -> Vector2:
+	_metrics = Table.metrics(_wide)
+	return _metrics["size"]
+
+
+func _set_visible_area(area: Rect2) -> void:
+	_area = area
+	queue_redraw()
+
+
+func _accepts_input() -> bool:
+	return not _view.is_empty()
+
+
+func _cancel_input() -> void:
+	if _drag == "place":
+		_held = _cue_at_rest()
+		_place_cue_node()
+	if not _pending:
+		_power = 0.0
+	_drag = ""
+	_spin_open = false
+	if is_node_ready():
+		_lens.close()
+		_redraw()
+
+
+func _refresh(_animate: bool) -> void:
+	if not is_node_ready():
+		return
+	_to_design = Table.sim_to_design(_wide)
+	_cloth.transform = Table.table_to_design(_wide)
+	_cloth.mode = _view.get("mode", "")
+	_cloth.queue_redraw()
+	for n: int in _balls:
+		_style(n)
+	if _view.is_empty():
+		return
+	if _play.is_empty():
+		_rest_balls()
+	else:
+		_move_balls(Time.get_ticks_msec() - float(_play["start"]))
+	_redraw()
+
+
+func _on_table_changed() -> void:
+	if not _view.is_empty() and _play.is_empty():
+		_status = Modes.status(_view, _your_seat)
+		_redraw()
+
+
+func _on_rejected() -> void:
+	_power = 0.0
+	if _sent == "place":
+		_held = _cue_at_rest()
+		_place_cue_node()
+	_sent = ""
+	if _balls.has(0):
+		_shake(_balls[0], _balls[0].position, 0.0)
+	_redraw()
+
+
+# --- messages -----------------------------------------------------------------
+
+func apply_update(message: Dictionary) -> void:
+	var view := Model.view(message["view"])
+	var secret := {}
+	if message["secret"] != null:
+		secret = Model.secret(message["secret"])
+	if view.is_empty() or (message["secret"] != null and secret.is_empty()):
+		failed.emit("malformed pool update")
+		return
+	var shot := Model.shot(message["events"])
+	var was_mine := not _legal.is_empty()
+	var mine := _sent == "shot"
+	var cue_was: Vector2 = _cue_at_rest() if not _view.is_empty() else Vector2.INF
+	var cue_on_screen: Vector2 = _balls[0].position if _balls.has(0) else Vector2.INF
+
+	_seq = message["seq"]
+	_view = view
+	_pending = false
+	_sent = ""
+	_drag = ""
+	_spin_open = false
+	_power = 0.0
+	_play = {}
+	_settle_round += 1
+	_lens.close()
+	var legal: Dictionary = secret.get("legal", {})
+	_legal = [legal] if not legal.is_empty() and (legal["shot"] or legal["place"]) else []
+	# A new turn starts clean; placing the cue ball keeps the spin and the called pocket.
+	if not message["events"].is_empty() or not was_mine:
+		_spin = Vector2.ZERO
+		_pocket = -1
+	if not _legal.is_empty() and (not was_mine or _cue_at_rest() != cue_was or not shot.is_empty()):
+		_angle = Aim.first_aim(_view["balls"], legal["targets"])
+	_held = _cue_at_rest()
+	_cloth.mode = _view["mode"]
+	_cloth.queue_redraw()
+
+	if not shot.is_empty() and message["animate"] and not _reduced:
+		_start_play(shot, mine)
+		return
+	_status = Modes.status(_view, _your_seat)
+	_rest_balls()
+	_redraw()
+	var hold := 0.0
+	# Somebody else's ball in hand: the cue ball travels to where it was put.
+	if message["animate"] and not _reduced and not mine and cue_on_screen.is_finite() \
+			and cue_on_screen.distance_to(_balls[0].position) > 1.0 and _legal.is_empty():
+		var to: Vector2 = _balls[0].position
+		_balls[0].position = cue_on_screen
+		_feedback_tween(_balls[0]).tween_property(_balls[0], "position", to, PLACE_SECONDS)
+		hold = PLACE_SECONDS
+	_settle_after(hold, _seq)
+
+
+# --- balls and playback -------------------------------------------------------
+
+func _cue_at_rest() -> Vector2:
+	return _view["balls"][0] if not _view.is_empty() else Vector2.ZERO
+
+
+func _cue_position() -> Vector2:
+	return _held if _drag == "place" or _sent == "place" else _cue_at_rest()
+
+
+func _place_cue_node() -> void:
+	if _balls.has(0) and _play.is_empty():
+		_balls[0].position = _to_design * _cue_position()
+
+
+func _style(n: int) -> void:
+	_balls[n].setup(Modes.look(_view.get("mode", ""), n), Table.ball_radius(_wide), scale.x, _bold)
+
+
+## One node for each of these numbers, and no other.
+func _keep_balls(numbers: Array) -> void:
+	for n: int in _balls.keys():
+		if not n in numbers:
+			_balls[n].queue_free()
+			_balls.erase(n)
+	for n: int in numbers:
+		if not _balls.has(n):
+			var ball := Ball.new()
+			_ball_layer.add_child(ball)
+			_balls[n] = ball
+		_style(n)
+		_balls[n].scale = Vector2.ONE
+		_balls[n].modulate = Color.WHITE
+		_balls[n].visible = true
+
+
+func _rest_balls() -> void:
+	_stop_feedback()
+	_keep_balls(_view["balls"].keys())
+	for n: int in _balls:
+		_balls[n].position = _to_design * (_cue_position() if n == 0 else _view["balls"][n])
+
+
+func _start_play(shot: Dictionary, mine: bool) -> void:
+	_stop_feedback()
+	var tracks := {}
+	for track: Dictionary in shot["tracks"]:
+		tracks[track["n"]] = track
+	var numbers: Array = _view["balls"].keys()
+	for n: int in tracks:
+		if not n in numbers:
+			numbers.append(n) # potted in this shot
+	_keep_balls(numbers)
+	for n: int in _balls:
+		var at: Vector2 = Tracks.sample(tracks[n]["keys"], 0.0) if tracks.has(n) else _view["balls"][n]
+		_balls[n].position = _to_design * at
+	var leaving := Tracks.departure(tracks[0]["keys"]) if tracks.has(0) else Vector2.ZERO
+	_play = {
+		"tracks": tracks, "start": Time.get_ticks_msec() + STRIKE_MS, "end": shot["duration_ms"] + DROP_MS,
+		"angle": leaving.angle(), "power": clampf(leaving.length() / TOP_SPEED, 0.05, 1.0), "mine": mine,
+		"cue": not leaving.is_zero_approx(),
+	}
+	_redraw()
+
+
+func _move_balls(at: float) -> void:
+	for n: int in _play["tracks"]:
+		var track: Dictionary = _play["tracks"][n]
+		var keys: PackedVector3Array = track["keys"]
+		var ball: Node2D = _balls[n]
+		var sunk := 0.0
+		if track["pocket"] >= 0:
+			sunk = clampf((at - keys[keys.size() - 1].x) / DROP_MS, 0.0, 1.0)
+		var spot := _to_design * Tracks.sample(keys, maxf(at, 0.0))
+		if sunk > 0.0:
+			spot = spot.lerp(_cloth.transform * Table.POCKET_SPOTS[track["pocket"]], sunk)
+		ball.position = spot
+		ball.scale = Vector2.ONE * (1.0 - 0.5 * sunk)
+		ball.modulate.a = 1.0 - sunk
+		ball.visible = sunk < 1.0
+
+
+func _finish_play() -> void:
+	_play = {}
+	_status = Modes.status(_view, _your_seat)
+	_rest_balls()
+	_redraw()
+	_settle(_settle_round, _seq)
+
+
+# --- turn ---------------------------------------------------------------------
+
+## This person has a shot to play and the table is still.
+func _my_turn() -> bool:
+	return not _legal.is_empty() and _legal[0]["shot"] and _play.is_empty()
+
+
+func _can_place() -> bool:
+	return _my_turn() and _can_act() and _legal[0]["place"]
+
+
+func _must_call() -> bool:
+	return _my_turn() and _legal[0]["must_call"]
+
+
+func _shoot() -> void:
+	if _must_call() and _pocket < 0:
+		_power = 0.0
+		return
+	_sent = "shot"
+	_emit_intent(Aim.shot(_angle, _power, _spin, _pocket if _must_call() else -1))
+
+
+# --- input --------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		if _accepts_input() and event.pressed and _my_turn() and _can_act():
+			_press_key(event)
+		return
+	super(event)
+
+
+func _press_key(event: InputEventKey) -> void:
+	match event.keycode:
+		KEY_LEFT:
+			_angle = Aim.fine(_angle, -1)
+		KEY_RIGHT:
+			_angle = Aim.fine(_angle, 1)
+		KEY_UP:
+			_power = minf(1.0, _power + KEY_POWER)
+		KEY_DOWN:
+			_power = maxf(0.0, _power - KEY_POWER)
+		KEY_ENTER, KEY_KP_ENTER:
+			if _power > 0.0 and not event.echo:
+				_shoot()
+		_:
+			return
+	_redraw()
+
+
+func _press_at(at: Vector2) -> void:
+	if not _play.is_empty():
+		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
+		if not _legal.is_empty():
+			_finish_play()
+		return
+	if not _my_turn() or not _can_act():
+		return
+	_grab = at
+	if _spin_open:
+		if at.distance_to(_spin_centre()) <= SPIN_BIG + 16.0:
+			_drag = "spin"
+			_spin = Aim.spin(at - _spin_centre(), SPIN_BIG)
+		else:
+			_spin_open = false
+	elif at.distance_to(_metrics["spin"]) <= _metrics["spin_radius"] + 8.0:
+		_spin_open = true
+		_drag = "spin_button"
+	elif _metrics["left"].has_point(at):
+		_angle = Aim.fine(_angle, -1)
+	elif _metrics["right"].has_point(at):
+		_angle = Aim.fine(_angle, 1)
+	elif _metrics["bar"].grow(6.0).has_point(at):
+		_drag = "power"
+		_power = 0.0
+	elif _must_call() and _pocket_under(at) >= 0:
+		_pocket = _pocket_under(at)
+	elif _can_place() and at.distance_to(_to_design * _cue_at_rest()) <= maxf(
+			Table.ball_radius(_wide) * 2.0, 22.0 * DisplayServer.screen_get_scale() / scale.x):
+		_drag = "place"
+		_held = _cue_at_rest()
+		_grab = _held - _to_design.affine_inverse() * at
+	elif (_cloth.transform * Rect2(Vector2.ZERO, Table.TABLE)).has_point(at):
+		_drag = "aim"
+		_aim_at(at)
+	_redraw()
+
+
+func _drag_to(at: Vector2) -> void:
+	match _drag:
+		"aim":
+			_aim_at(at)
+		"power":
+			_power = _power_at(at)
+		"place":
+			_held = (_to_design.affine_inverse() * at + _grab).clamp(Vector2.ZERO, Table.SIZE)
+			_place_cue_node()
+			_magnify(at, _held)
+		"spin":
+			_spin = Aim.spin(at - _spin_centre(), SPIN_BIG)
+		_:
+			return
+	_redraw()
+
+
+func _release_at(at: Vector2, canceled: bool) -> void:
+	var drag := _drag
+	_drag = ""
+	_lens.close()
+	match drag:
+		"power":
+			# A tap on the bar is not a shot: it has to be pulled.
+			if not canceled and at.distance_to(_grab) >= 8.0 and _power_at(at) > 0.0:
+				_power = _power_at(at)
+				_shoot()
+			else:
+				_power = 0.0
+		"place":
+			var moved := not _held.is_equal_approx(_cue_at_rest())
+			if not canceled and moved and Aim.spot_is_free(_held, _view["balls"], _view["ball_in_hand"]):
+				_sent = "place"
+				_held = _held.round()
+				_emit_intent(Aim.place(_held))
+			else:
+				_held = _cue_at_rest()
+			_place_cue_node()
+		"spin":
+			_spin_open = false
+	_redraw()
+
+
+func _aim_at(at: Vector2) -> void:
+	var point := _to_design.affine_inverse() * at
+	var cue := _cue_at_rest()
+	if point.distance_to(cue) > Table.BALL_RADIUS:
+		_angle = cue.angle_to_point(point)
+	# The magnifier looks at the contact: half way between the two ball centres.
+	var guide := _guide()
+	var contact: Vector2 = guide["point"]
+	if guide["target"] >= 0:
+		contact = contact.lerp(_view["balls"][guide["target"]], 0.5)
+	_magnify(at, contact)
+
+
+func _power_at(at: Vector2) -> float:
+	var bar: Rect2 = _metrics["bar"]
+	var half := minf(bar.size.x, bar.size.y) / 2.0
+	var axis := 0 if _wide else 1
+	return Aim.power(at[axis], bar.position[axis] + half, bar.end[axis] - half)
+
+
+func _pocket_under(at: Vector2) -> int:
+	var reach := maxf(34.0 * _cloth.scale.x, 22.0 * DisplayServer.screen_get_scale() / scale.x)
+	for i in Table.POCKET_SPOTS.size():
+		if at.distance_to(_cloth.transform * Table.POCKET_SPOTS[i]) <= reach:
+			return i
+	return -1
+
+
+func _guide() -> Dictionary:
+	var balls: Dictionary = _view["balls"].duplicate()
+	balls[0] = _cue_position()
+	return Aim.ghost(balls, _angle)
+
+
+## Opens the magnifier over `point` (sim units) when the balls are too small to aim by eye under a finger.
+func _magnify(finger: Vector2, point: Vector2) -> void:
+	var dpr := DisplayServer.screen_get_scale()
+	if 2.0 * Table.ball_radius(_wide) * scale.x / dpr >= LENS_BELOW:
+		return
+	var radius := LENS_SIZE / 2.0 * dpr / scale.x
+	var corner := _area.grow(-radius - 8.0)
+	var centre := Vector2(
+		corner.position.x if finger.x > _area.get_center().x else corner.end.x,
+		corner.position.y if finger.y > _area.get_center().y else corner.end.y)
+	_lens.open(centre, radius, scale.x, position + _to_design * point * scale.x, LENS_ZOOM)
+
+
+# --- drawing ------------------------------------------------------------------
+
+func _redraw() -> void:
+	_under.queue_redraw()
+	_over.queue_redraw()
+	_popup.queue_redraw()
+
+
+## Called pocket and the guide, under the balls.
+func _draw_under() -> void:
+	if _view.is_empty() or not _my_turn():
+		return
+	var table_unit: float = _cloth.scale.x
+	if _must_call():
+		for i in Table.POCKET_SPOTS.size():
+			var spot: Vector2 = _cloth.transform * Table.POCKET_SPOTS[i]
+			if i == _pocket:
+				_under.draw_circle(spot, 40.0 * table_unit, Color(Palette.TURN, 0.3), true, -1.0, true)
+				_under.draw_arc(spot, 40.0 * table_unit, 0.0, TAU, 40, Palette.TURN, 3.0, true)
+			else:
+				for dash in 10:
+					var from := TAU * dash / 10.0
+					_under.draw_arc(spot, 38.0 * table_unit, from, from + TAU / 18.0, 6, Palette.TURN, 2.0, true)
+	if _drag == "place":
+		return # no guide while the cue ball is in the fingers
+	var guide := _guide()
+	var radius := Table.ball_radius(_wide)
+	var cue := _to_design * _cue_position()
+	var ghost: Vector2 = _to_design * guide["point"]
+	if cue.distance_to(ghost) > radius * 2.0:
+		var towards := cue.direction_to(ghost)
+		_under.draw_dashed_line(cue + towards * radius, ghost - towards * radius, Palette.TEXT, 1.5, 5.0, true, true)
+	_under.draw_arc(ghost, radius, 0.0, TAU, 32, Palette.TEXT, 1.5, true)
+	if guide["target"] >= 0:
+		var from: Vector2 = _to_design * _view["balls"][guide["target"]]
+		var to: Vector2 = _to_design * guide["path_end"]
+		if from.distance_to(to) > radius:
+			_under.draw_dashed_line(from + from.direction_to(to) * radius, to, Palette.TURN, 2.0, 5.0, true, true)
+
+
+func _draw_over() -> void:
+	if _view.is_empty():
+		return
+	var radius := Table.ball_radius(_wide)
+	var mine := _play.is_empty() and _my_turn()
+	if not _play.is_empty():
+		_draw_strike()
+	elif mine:
+		var cue := _to_design * _cue_position()
+		if _can_place() or _sent == "place":
+			if _drag == "place" and not Aim.spot_is_free(_held, _view["balls"], _view["ball_in_hand"]):
+				_over.draw_arc(cue, radius + 4.0, 0.0, TAU, 32, INVALID, 3.0, true)
+				var arm := Vector2.ONE * radius * 0.6
+				_over.draw_line(cue - arm, cue + arm, INVALID, 3.0, true)
+				_over.draw_line(cue + arm * Vector2(1, -1), cue - arm * Vector2(1, -1), INVALID, 3.0, true)
+			else:
+				var beat := 0.0 if _reduced else (sin(Time.get_ticks_msec() / 160.0) + 1.0) * 2.0
+				_over.draw_arc(cue, radius + 4.0 + beat, 0.0, TAU, 32, Palette.TURN, 2.5, true)
+		if _drag != "place":
+			_draw_cue(cue, _angle, 8.0 + _power * 90.0)
+	_draw_backdrop()
+	if mine:
+		_draw_controls()
+	_draw_status()
+
+
+## The cue is long: it passes under the strips that hold the controls and the text.
+func _draw_backdrop() -> void:
+	var end := _area.end
+	if _wide:
+		_over.draw_rect(Rect2(_area.position.x, 415, _area.size.x, end.y - 415), BACKGROUND)
+		return
+	_over.draw_rect(Rect2(278, _area.position.y, end.x - 278, _area.size.y), BACKGROUND)
+	_over.draw_rect(Rect2(_area.position.x, 501, _area.size.x, end.y - 501), BACKGROUND)
+
+
+## The blow of a shot from the server: the cue pulls back and strikes. Whoever shot already pulled.
+func _draw_strike() -> void:
+	var left := (float(_play["start"]) - Time.get_ticks_msec()) / STRIKE_MS # 1 at the start, 0 at the blow
+	if left <= 0.0 or not _play["cue"] or not _play["tracks"].has(0):
+		return
+	var done := clampf(1.0 - left, 0.0, 1.0)
+	var pull: float = 8.0 + float(_play["power"]) * 90.0
+	var back := 1.0 if _play["mine"] else minf(1.0, done / 0.6)
+	var thrust := clampf((done - 0.6) / 0.4, 0.0, 1.0)
+	var at := _to_design * Tracks.sample(_play["tracks"][0]["keys"], 0.0)
+	_draw_cue(at, _play["angle"], lerpf(lerpf(8.0, pull, back), 0.0, thrust * thrust))
+
+
+## gap is the distance from the ball to the tip, in table units.
+func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
+	var unit: float = _cloth.scale.x
+	var back := -(_to_design.basis_xform(Vector2.from_angle(angle))).normalized()
+	var side := back.orthogonal()
+	var tip := ball + back * (Table.ball_radius(_wide) + gap * unit)
+	var part := func(from: float, to: float, colour: Color, shift := Vector2.ZERO) -> void:
+		# The cue widens from 5 table units at the tip to 12 at the butt, over 500 of length.
+		var near := (2.5 + 3.5 * from / 500.0) * unit
+		var far := (2.5 + 3.5 * to / 500.0) * unit
+		var a := tip + shift + back * from * unit
+		var b := tip + shift + back * to * unit
+		_over.draw_colored_polygon(PackedVector2Array([a + side * near, b + side * far, b - side * far, a - side * near]),
+				colour)
+	part.call(0.0, 500.0, Color(0, 0, 0, 0.25), Vector2(4, 8) * unit)
+	part.call(0.0, 8.0, Color("5ec8e5"))
+	part.call(8.0, 320.0, Color("d9a05b"))
+	part.call(320.0, 332.0, Color("d4af37"))
+	part.call(332.0, 500.0, BUTTON)
+
+
+func _draw_controls() -> void:
+	var centre: Vector2 = _metrics["spin"]
+	var spin_radius: float = _metrics["spin_radius"]
+	_draw_spin_ball(_over, centre, spin_radius)
+	_text(_over, centre + Vector2(0, spin_radius + 17.0), "Efeito", 15, Palette.TEXT)
+	for key: String in ["left", "right"]:
+		var rect: Rect2 = _metrics[key]
+		_panel(_over, rect, BUTTON, BUTTON_EDGE, 2)
+		var way := -1.0 if key == "left" else 1.0
+		var middle := rect.get_center()
+		_over.draw_polyline(PackedVector2Array([
+			middle + Vector2(-5 * way, -10), middle + Vector2(5 * way, 0), middle + Vector2(-5 * way, 10)]),
+				Palette.TEXT, 4.0, true)
+	var bar: Rect2 = _metrics["bar"]
+	var half := minf(bar.size.x, bar.size.y) / 2.0
+	_pill(bar, WELL, WELL_EDGE)
+	var axis := 0 if _wide else 1
+	var knob := bar.position + Vector2(half, half)
+	knob[axis] += _power * (bar.size[axis] - half * 2.0)
+	var fill := bar.grow(-5.0)
+	if _power > 0.0:
+		fill.end[axis] = knob[axis] + half - 5.0
+		_pill(fill, Palette.TURN)
+	_over.draw_circle(knob, half - 5.0, Palette.TEXT, true, -1.0, true)
+	var percent := roundi(_power * 100.0)
+	if _wide:
+		var label := "Força: %d%%. Puxe e solte para tacar" % percent
+		if _must_call() and _pocket < 0:
+			label = "Toque na caçapa antes de tacar"
+		elif _text_width(label, 15) + _text_width(_status, 15) + 24.0 > bar.size.x:
+			label = "Força: %d%%" % percent # the status line needs the room
+		_text(_over, Vector2(bar.position.x, 490), label, 15, Palette.TEXT, -1)
+	else:
+		_text(_over, Vector2(bar.get_center().x, 466), "Força", 15, Palette.TEXT)
+		_text(_over, Vector2(bar.get_center().x, 485), "%d%%" % percent, 15, Palette.TEXT)
+
+
+## The line about the balls, always visible; on a narrow table it also asks for the pocket.
+func _draw_status() -> void:
+	if _wide:
+		if _my_turn():
+			_text(_over, Vector2(_metrics["bar"].end.x, 490), _status, 15, Palette.TEXT, 1)
+		else:
+			_text(_over, Vector2(400, 446), _status, 18, Palette.TEXT)
+		return
+	var line := _status
+	if _must_call() and _pocket < 0:
+		line = "Toque na caçapa antes de tacar"
+	_text(_over, Vector2(190, 514), line, 16, Palette.TEXT)
+
+
+func _draw_spin_ball(canvas: CanvasItem, centre: Vector2, radius: float) -> void:
+	canvas.draw_circle(centre, radius, Color("d4af37"), true, -1.0, true)
+	canvas.draw_circle(centre, radius - 3.0, Color("fbf8f2"), true, -1.0, true)
+	for arm: Vector2 in [Vector2(radius - 8.0, 0), Vector2(0, radius - 8.0)]:
+		canvas.draw_line(centre - arm, centre + arm, BUTTON_EDGE, 1.5, true)
+	var dot := centre + Vector2(_spin.x, -_spin.y) * (radius - 9.0)
+	canvas.draw_circle(dot, maxf(5.0, radius * 0.13), SPIN_DOT, true, -1.0, true)
+
+
+## The cue ball enlarged, over the middle of the table.
+func _spin_centre() -> Vector2:
+	return _cloth.transform * (Table.TABLE / 2.0)
+
+
+func _draw_popup() -> void:
+	if not _spin_open:
+		return
+	_popup.draw_rect(_cloth.transform * Rect2(Vector2.ZERO, Table.TABLE), Color(0, 0, 0, 0.5))
+	_draw_spin_ball(_popup, _spin_centre(), SPIN_BIG)
+
+
+func _pill(rect: Rect2, fill: Color, border := Color.TRANSPARENT) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(2 if border.a > 0.0 else 0)
+	box.set_corner_radius_all(int(minf(rect.size.x, rect.size.y) / 2.0))
+	box.corner_detail = 12
+	_over.draw_style_box(box, rect)

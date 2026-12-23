@@ -8,6 +8,10 @@ const ChainLayout := preload("res://domino/chain_layout.gd")
 const HandLayout := preload("res://domino/hand_layout.gd")
 const PathChoice := preload("res://checkers/path_choice.gd")
 const Geometry := preload("res://checkers/geometry.gd")
+const PoolTable := preload("res://pool/geometry.gd")
+const Aim := preload("res://pool/aim.gd")
+const Tracks := preload("res://pool/tracks.gd")
+const PoolModel := preload("res://pool/model.gd")
 
 var _failures := 0
 
@@ -19,6 +23,10 @@ func _init() -> void:
 	_test_hand_layout()
 	_test_path_choice()
 	_test_orientation()
+	_test_ghost_ball()
+	_test_tracks()
+	_test_touch_to_intent()
+	_test_pool_parsing()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -145,3 +153,74 @@ func _test_orientation() -> void:
 			var at := Geometry.center(square, flipped, Vector2(16, 76), 43.4)
 			_check(Geometry.square_at(at, flipped, Vector2(16, 76), 43.4) == square, "square %d round trip" % square)
 	_check(Geometry.square_at(Vector2(0, 0), false, Vector2(16, 76), 43.4) == -1, "off the board")
+
+
+func _test_ghost_ball() -> void:
+	var straight := Aim.ghost({0: Vector2(400, 500), 3: Vector2(900, 500)}, 0.0)
+	_check(straight["target"] == 3 and straight["point"].is_equal_approx(Vector2(824, 500)), "stops one diameter short")
+	_check(straight["path_end"].is_equal_approx(Vector2(900 + Aim.PATH, 500)), "the target goes straight on")
+	var nearest := Aim.ghost({0: Vector2(400, 500), 3: Vector2(900, 500), 5: Vector2(700, 500)}, 0.0)
+	_check(nearest["target"] == 5, "the first ball on the line is the one touched")
+	var cut := Aim.ghost({0: Vector2(400, 500), 3: Vector2(900, 553.74)}, 0.0)
+	_check(absf(cut["point"].distance_to(Vector2(900, 553.74)) - 76.0) < 0.01, "a cut shot touches at one diameter")
+	var past := Aim.ghost({0: Vector2(400, 500), 3: Vector2(900, 600), 4: Vector2(100, 500)}, 0.0)
+	_check(past["target"] == -1 and past["point"].is_equal_approx(Vector2(1962, 500)), "misses, and stops at the cushion")
+	var near_rail := Aim.ghost({0: Vector2(1600, 500), 3: Vector2(1900, 500)}, 0.0)
+	_check(near_rail["path_end"].is_equal_approx(Vector2(2000, 500)), "the path ends at the edge of the cloth")
+	_check(is_equal_approx(Aim.first_aim({0: Vector2(0, 0), 2: Vector2(900, 0), 3: Vector2(0, 100)}, [2, 3]), PI / 2.0),
+			"first aim at the nearest ball that may be touched")
+
+
+func _test_tracks() -> void:
+	var keys := PackedVector3Array([Vector3(100, 10, 20), Vector3(200, 110, 20), Vector3(400, 110, 220)])
+	_check(Tracks.sample(keys, 0.0) == Vector2(10, 20), "still before the first key")
+	_check(Tracks.sample(keys, 150.0).is_equal_approx(Vector2(60, 20)), "half way between two keys")
+	_check(Tracks.sample(keys, 200.0) == Vector2(110, 20), "on a key")
+	_check(Tracks.sample(keys, 300.0).is_equal_approx(Vector2(110, 120)), "on the next segment")
+	_check(Tracks.sample(keys, 9000.0) == Vector2(110, 220), "stays after the last key")
+	_check(Tracks.departure(keys).is_equal_approx(Vector2(1000, 0)), "leaves at this speed")
+	_check(Tracks.departure(PackedVector3Array([Vector3(0, 1, 1)])) == Vector2.ZERO, "a ball that never moves")
+
+
+func _test_touch_to_intent() -> void:
+	var shot := Aim.shot(TAU + 0.5, 0.58349, Vector2(0.25, -0.5), -1)
+	_check(shot.keys() == ["type", "angle", "power", "spin"], "no pocket key unless one is called")
+	_check(is_equal_approx(shot["angle"], 0.5) and shot["power"] == 0.583, "angle wrapped, power rounded")
+	_check(Aim.shot(0.0, 1.0, Vector2.ZERO, 4)["calledPocket"] == 4, "called pocket")
+	# The server refuses a point outside the unit circle, and 32-bit floats round upwards.
+	for step in 360:
+		var rim := Aim.spin(Vector2.from_angle(deg_to_rad(step)) * 999.0, 80.0)
+		var sent: Dictionary = Aim.shot(0.0, 0.5, rim, -1)["spin"]
+		_check(sent["x"] * sent["x"] + sent["y"] * sent["y"] <= 1.0 + 1e-9, "spin inside the circle at %d" % step)
+	_check(Aim.spin(Vector2(0, -40), 80.0) == Vector2(0, 0.5), "up on screen is follow")
+	_check(Aim.power(319.0, 319.0, 711.0) == 0.0 and Aim.power(900.0, 319.0, 711.0) == 1.0, "power is clamped")
+	_check(Aim.power(325.0, 319.0, 711.0) == 0.0, "back near zero cancels")
+	_check(is_equal_approx(Aim.fine(0.0, 2), deg_to_rad(0.5)), "fine steps of a quarter degree")
+	_check(Aim.place(Vector2(300.4, 499.6)) == {"type": "place", "x": 300, "y": 500}, "place in whole units")
+	var balls := {0: Vector2(100, 100), 1: Vector2(400, 500)}
+	_check(Aim.spot_is_free(Vector2(100, 100), balls, "anywhere"), "the cue ball does not block itself")
+	_check(not Aim.spot_is_free(Vector2(460, 500), balls, "anywhere"), "on top of a ball")
+	_check(not Aim.spot_is_free(Vector2(20, 500), balls, "anywhere"), "over a cushion")
+	_check(not Aim.spot_is_free(Vector2(600, 100), balls, "kitchen"), "past the head string")
+	_check(Aim.spot_is_free(Vector2(300, 500), balls, "d") and not Aim.spot_is_free(Vector2(300, 700), balls, "d"),
+			"inside the D only")
+	for wide: bool in [true, false]:
+		var to_design := PoolTable.sim_to_design(wide)
+		var at := Vector2(1234, 321)
+		_check((to_design.affine_inverse() * (to_design * at)).is_equal_approx(at), "touch round trip")
+	_check((PoolTable.sim_to_design(false) * Vector2(2000, 0)).y > (PoolTable.sim_to_design(false) * Vector2.ZERO).y,
+			"on a narrow screen the table is turned: its length runs down")
+
+
+func _test_pool_parsing() -> void:
+	var view := {
+		"mode": "bola-8", "balls": [{"n": 0.0, "x": 500.0, "y": 500.0}], "ballInHand": null, "groups": null,
+		"scores": [],
+	}
+	_check(PoolModel.view(view).get("ball_in_hand") == "", "a pool view parses")
+	_check(PoolModel.view(view.merged({"balls": []}, true)).is_empty(), "a view without the cue ball")
+	_check(PoolModel.view(view.merged({"ballInHand": "roof"}, true)).is_empty(), "an unknown ball in hand")
+	var event := {"type": "shot", "durationMs": 10.0, "tracks": [{"n": 0.0, "keys": [[0.0, 1.0, 2.0], [10.0, 3.0, 4.0]]}]}
+	_check(PoolModel.shot([event]).get("tracks", []).size() == 1, "a shot parses")
+	event["tracks"][0]["keys"] = [[10.0, 1.0, 2.0], [0.0, 3.0, 4.0]]
+	_check(PoolModel.shot([event]).is_empty(), "keys out of order")
