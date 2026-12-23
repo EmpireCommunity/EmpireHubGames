@@ -6,7 +6,7 @@ Games application for EmpireHub.
 
 ## Projeto Godot
 
-`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Por enquanto tem só uma cena vazia. O CI (`.github/workflows/godot-export.yml`) exporta e publica o build como artefato. Localmente:
+`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Por enquanto tem só uma cena vazia. O CI (`.github/workflows/godot-export.yml`) exporta o projeto, faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
 
 ```bash
 mkdir -p build/web
