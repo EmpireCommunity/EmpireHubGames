@@ -4,6 +4,9 @@
 
 ### Added
 
+- Dominoes table: tiles drawn as slabs with bevels, sunken pips, a brass pin and contact shadows, lit from the top left, that
+  lift while dragged or played; a wooden table with relief, a rim and a rack under the hand, and the boneyard as a pile.
+  Drawn in code, with no image files.
 - Checkers table: a wooden frame with relief and thickness, squares set into it, pieces with height and contact shadows lit
   from the top left, a piece that lifts while it moves, kings as two stacked discs with a crown, and a tray for each side's
   captured pieces that is always on screen. Drawn in code and one shader, with no image files.
