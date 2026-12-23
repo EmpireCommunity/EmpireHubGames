@@ -4,4 +4,5 @@
 
 ### Added
 
+- `@empirehub/rules-domino` 0.1.0 in `rules/domino/`: dominoes rules with the Compra (`draw`) and Bloqueio (`block`) modes for 2 to 4 seats, including blocked rounds, leavers and timeouts.
 - Godot 4.8 project in `godot/` with an empty scene and a CI job that exports it for the web, and a secret scan job.
