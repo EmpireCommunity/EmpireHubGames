@@ -297,6 +297,7 @@ func _test_duplas_table() -> void:
 	_check(table._reveal.is_empty(), "a tap closes the reveal, over the next hand")
 	table.queue_free()
 	await _test_hand_ending(view)
+	_test_match_ending(view)
 
 
 ## The closing tile is seen before the next hand, and the result outlives the next player's move.
@@ -401,3 +402,27 @@ func _test_pool_table() -> void:
 	await process_frame
 	_check(failures.is_empty(), "the pool view is accepted")
 	table.queue_free()
+
+
+## The last hand's result goes away with a rematch, and a table opened right after a hand still closes its own.
+func _test_match_ending(view: Dictionary) -> void:
+	var ended := {"type": "round_end", "reason": "out", "winners": [0, 2], "points": 1, "knock": "simples",
+		"hands": [{"seat": 0, "tiles": [], "pips": 0}]}
+	var update := {"v": 1, "type": "update", "seq": 9, "view": view.merged({"round": 5}, true), "events": [ended],
+		"secret": null, "animate": false}
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._reveal_shown and not table._reveal_closes, "the last hand's result stays")
+	update.merge({"seq": 1, "view": view.merged({"chain": []}, true), "events": []}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._reveal.is_empty(), "until the rematch arrives")
+	table.queue_free()
+
+	var late: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(late)
+	update.merge({"seq": 4, "view": view.merged({"round": 2, "chain": []}, true), "events": [ended]}, true)
+	late.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(late._reveal_shown and late._reveal_closes, "a late entry's panel closes by itself too")
+	late.queue_free()
+

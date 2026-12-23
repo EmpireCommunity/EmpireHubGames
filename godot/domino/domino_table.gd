@@ -120,8 +120,10 @@ func apply_update(message: Dictionary) -> void:
 		_reveal = ending
 		_reveal_id += 1
 		_reveal_shown = false
-		_reveal_closes = dealt and not view["teams"].is_empty()
-	elif view["teams"].is_empty():
+		# A match that goes on arrives with the next hand dealt; a finished one keeps its last chain.
+		_reveal_closes = not view["teams"].is_empty() and view["chain"].is_empty()
+	elif not _reveal_closes:
+		# Nothing of a finished match may cover what comes next: a rematch does not reload the scene.
 		_close_reveal(_reveal_id)
 
 	var wait := 0.0
