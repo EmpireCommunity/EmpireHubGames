@@ -6,6 +6,8 @@
 
 - Godot skills for the agents, copied from hibi/godot-claude-kit at a fixed commit (`.claude/skills/README.md`), and LF line
   endings on every system.
+- `@empirehub/rules-pool` 0.3.0: `preview()` for the live aim of the seat to act, and a new turn on every shot and
+  timeout, so that each shot gets the full clock.
 - Dominoes table in Godot, driven only by the hub bridge: bridge client, scene loader, chain that folds at the table
   edge, hand, draw, pass, spectator view, round-end reveal, wide and tall layouts, reduced motion.
 - Checkers table in Godot for the three modes: board turned towards the person, movable pieces, capture paths chosen
