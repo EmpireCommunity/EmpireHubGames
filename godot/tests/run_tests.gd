@@ -6,6 +6,9 @@ const Messages := preload("res://bridge/messages.gd")
 const Model := preload("res://domino/model.gd")
 const ChainLayout := preload("res://domino/chain_layout.gd")
 const HandLayout := preload("res://domino/hand_layout.gd")
+const Seats := preload("res://domino/seats.gd")
+const Duplas := preload("res://domino/duplas.gd")
+const DominoTable := preload("res://domino/domino_table.gd")
 const PathChoice := preload("res://checkers/path_choice.gd")
 const Geometry := preload("res://checkers/geometry.gd")
 const PoolTable := preload("res://pool/geometry.gd")
@@ -35,6 +38,9 @@ func _run() -> void:
 	_test_tracks()
 	_test_touch_to_intent()
 	_test_pool_parsing()
+	_test_seats()
+	_test_duplas()
+	await _test_duplas_table()
 	_test_trays()
 	_test_live_aim()
 	await _test_pool_table()
@@ -94,8 +100,9 @@ func _test_chain_layout() -> void:
 			tiles.append([a, b])
 	# The chain areas of the two compositions. The shorter ones sit behind a two-row hand (9 tiles or more),
 	# which leaves at most 18 of the 28 tiles for the chain.
-	var areas := [[Rect2(60, 44, 600, 316), 40.0, 28], [Rect2(60, 44, 600, 258), 40.0, 18],
-			[Rect2(8, 56, 364, 296), 32.0, 28], [Rect2(8, 56, 364, 240), 32.0, 18]]
+	var areas := [[DominoTable.WIDE["chain"], 40.0, 28], [Rect2(96, 64, 564, 238), 40.0, 18],
+			[Rect2(8, 56, 364, 296), 32.0, 28], [Rect2(8, 56, 364, 240), 32.0, 18],
+			[DominoTable.TALL_PAIRS_CHAIN, 32.0, 28]]
 	for run in 60:
 		for i in range(tiles.size() - 1, 0, -1):
 			var j := random.randi_range(0, i)
@@ -239,6 +246,102 @@ func _test_pool_parsing() -> void:
 	_check(PoolModel.shot([event]).is_empty(), "keys out of order")
 
 
+func _test_seats() -> void:
+	var players := [{"seat": 0}, {"seat": 1}, {"seat": 2}, {"seat": 3}]
+	var order := Seats.order(players, 1).map(func(player: Dictionary) -> int: return player["seat"])
+	_check(order == [1, 2, 3, 0], "own seat first, then the playing order")
+	for wide: bool in [true, false]:
+		var places := Seats.places(3, wide)
+		var right: Vector2 = places[0]["center"]
+		var across: Vector2 = places[1]["center"]
+		var left: Vector2 = places[2]["center"]
+		_check(left.x < across.x and across.x < right.x, "next player right, partner across, previous left")
+
+
+func _test_duplas() -> void:
+	var teams := [{"seats": [0, 2], "score": 3}, {"seats": [1, 3], "score": 1}]
+	var ordered := Duplas.teams_in_order(teams, 3)
+	_check(ordered == [{"seats": [3, 1], "score": 1}, {"seats": [0, 2], "score": 3}], "the bottom seat's team first")
+	_check(Duplas.headline("out", "la_e_lo", "Bia") == "Bia bateu lá e lô", "the way of going out is named")
+	_check(Duplas.headline("blocked", "", "") == "Jogo travado", "a blocked hand names nobody")
+	_check(Duplas.award(2, "Você + Bia") == "+2 para Você + Bia", "points and who got them")
+	_check(Duplas.award(0, "") == "Empate: ninguém pontua", "a tie gives nothing")
+
+
+## The pairs table takes a whole hand ending from parsed messages, and the reveal closes on a tap.
+func _test_duplas_table() -> void:
+	var view := {
+		"mode": "duplas", "round": 1, "chain": [[6, 6]], "boneyard": 0, "scores": [],
+		"players": [0, 1, 2, 3].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 6, "out": false}),
+		"teams": [{"team": 0, "seats": [0, 2], "score": 0}, {"team": 1, "seats": [1, 3], "score": 0}],
+	}
+	_check(Model.view(view.merged({"teams": [{"seats": [0, 2]}]}, true)).is_empty(), "a team without score is refused")
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	var failures: Array[String] = []
+	table.failed.connect(func(message: String) -> void: failures.append(message))
+	root.add_child(table)
+	var update := {
+		"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false,
+		"secret": {"seq": 1, "view": {"hand": [[1, 2]]}, "legal": null},
+	}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	update["seq"] = 2
+	update["view"] = view.merged({"round": 2, "chain": []}, true)
+	update["events"] = [{
+		"type": "round_end", "reason": "out", "winners": [2, 0], "points": 2, "knock": "carroca",
+		"hands": [0, 1, 2, 3].map(func(seat: int) -> Dictionary:
+			return {"seat": seat, "tiles": [] if seat == 2 else [[3, 4]], "pips": 0 if seat == 2 else 7}),
+	}]
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	await process_frame
+	await process_frame
+	_check(failures.is_empty(), "the pairs view is accepted")
+	_check(table._reveal.get("points") == 2 and table._reveal.get("knock") == "carroca", "the hand's end is kept")
+	table._press_at(table._reveal_panel().get_center())
+	_check(table._reveal.is_empty(), "a tap closes the reveal, over the next hand")
+	table.queue_free()
+	await _test_hand_ending(view)
+	_test_match_ending(view)
+
+
+## The closing tile is seen before the next hand, and the result outlives the next player's move.
+func _test_hand_ending(view: Dictionary) -> void:
+	_check(Duplas.closed_chain([[6, 6]], [3, 6], "right") == [[6, 6], [6, 3]], "turned to meet on the right")
+	_check(Duplas.closed_chain([[6, 6]], [6, 3], "left") == [[3, 6], [6, 6]], "and on the left")
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 1, "turnSeats": [2], "seats": [0, 1, 2, 3].map(
+			func(seat: int) -> Dictionary: return {"seat": seat, "name": "P%d" % seat, "connected": true})})
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	for wide: bool in [true, false]:
+		table._wide = wide
+		var chips: Dictionary = table._chips()
+		_check(chips.keys() == [2, 3, 0], "chips follow the playing order from the bottom seat")
+		_check(chips[0]["center"].x < chips[3]["center"].x and chips[3]["center"].x < chips[2]["center"].x,
+				"next on the right, partner across")
+	update.merge({"seq": 2, "animate": true, "view": view.merged({"round": 2, "chain": []}, true), "events": [
+		{"type": "play", "seat": 2, "tile": [6, 1], "end": "right"},
+		{"type": "round_end", "reason": "out", "winners": [2, 0], "points": 1, "knock": "simples",
+			"hands": [{"seat": 2, "tiles": [], "pips": 0}]},
+	]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._view["chain"] == [[6, 6], [6, 1]] and not table._reveal_shown,
+			"the finished chain stays, with the closing tile")
+	await create_timer(table.MOVE + table.CLOSE_HOLD + 0.1).timeout
+	_check(table._view["round"] == 2 and table._reveal_shown, "then the next hand, under the result")
+	update.merge({"seq": 3, "view": view.merged({"round": 2, "chain": [[5, 5]]}, true),
+			"events": [{"type": "play", "seat": 0, "tile": [5, 5], "end": "right"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._reveal_shown and not table._reveal.is_empty(), "the opener's play does not close the result")
+	table._close_reveal(table._reveal_id)
+	_check(table._reveal.is_empty(), "its time does")
+	_check(table._name_fit(0, 15.0, 4000.0) == "P0", "a short name is whole")
+	table._seats[0] = {"name": "x".repeat(40)}
+	_check(table._name_fit(0, 15.0, 4000.0) == "x".repeat(32) + "…", "a cut name says so")
+	table.queue_free()
+
+
 func _test_trays() -> void:
 	var view := {"mode": "bola-8", "groups": [{"seat": 0, "group": "solids"}, {"seat": 1, "group": "stripes"}]}
 	var trays := Modes.trays(view, [0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15], 1)
@@ -357,3 +460,26 @@ func _test_sounds() -> void:
 	_check(played == ["strike"] and table._sounds.volume == 0.5, "the shot is heard at the hub's volume")
 	table.queue_free()
 	await create_timer(0.3).timeout # the audio server lets go of stopped voices a moment later
+
+
+## The last hand's result goes away with a rematch, and a table opened right after a hand still closes its own.
+func _test_match_ending(view: Dictionary) -> void:
+	var ended := {"type": "round_end", "reason": "out", "winners": [0, 2], "points": 1, "knock": "simples",
+		"hands": [{"seat": 0, "tiles": [], "pips": 0}]}
+	var update := {"v": 1, "type": "update", "seq": 9, "view": view.merged({"round": 5}, true), "events": [ended],
+		"secret": null, "animate": false}
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._reveal_shown and not table._reveal_closes, "the last hand's result stays")
+	update.merge({"seq": 1, "view": view.merged({"chain": []}, true), "events": []}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._reveal.is_empty(), "until the rematch arrives")
+	table.queue_free()
+
+	var late: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(late)
+	update.merge({"seq": 4, "view": view.merged({"round": 2, "chain": []}, true), "events": [ended]}, true)
+	late.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(late._reveal_shown and late._reveal_closes, "a late entry's panel closes by itself too")
+	late.queue_free()
