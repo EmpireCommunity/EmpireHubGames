@@ -1,0 +1,52 @@
+{
+ "source": "EmpireAssets",
+ "repo": {
+  "commit": "d7eac0e29611df76aa8973da6a22b72ac976623d",
+  "dirty": false
+ },
+ "created": "2026-12-23T22:00:15+00:00",
+ "options": {
+  "profile": null,
+  "with_": "",
+  "without": "",
+  "include": [
+   "audio/sfx/kenney/casino-audio",
+   "audio/sfx/kenney/impact-sounds"
+  ],
+  "exclude": [],
+  "allow_attribution": false,
+  "allow_restricted": false,
+  "allow_early_access": false,
+  "no_unlicensed": false,
+  "formats": "ogg",
+  "keep_audio": false,
+  "max_mb": 300.0
+ },
+ "modules": [],
+ "kits": [
+  {
+   "id": "audio/sfx/kenney/casino-audio",
+   "name": "Casino Audio",
+   "status": "ok",
+   "author": "Kenney",
+   "license": "CC0-1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": null,
+   "digest": "8097143788d27d160ec7ed41678056223306bc84",
+   "files": 56,
+   "omitted_files": 1
+  },
+  {
+   "id": "audio/sfx/kenney/impact-sounds",
+   "name": "Impact Sounds",
+   "status": "ok",
+   "author": "Kenney",
+   "license": "CC0-1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": null,
+   "digest": "e7d1a69117576d2587c0779d7c7c5956d64d8c17",
+   "files": 131,
+   "omitted_files": 1
+  }
+ ]
+}

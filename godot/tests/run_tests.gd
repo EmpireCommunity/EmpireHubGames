@@ -14,6 +14,8 @@ const Tracks := preload("res://pool/tracks.gd")
 const PoolModel := preload("res://pool/model.gd")
 const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
+const ShotSounds := preload("res://pool/shot_sounds.gd")
+const Sounds := preload("res://shared/sounds.gd")
 
 var _failures := 0
 
@@ -36,6 +38,8 @@ func _run() -> void:
 	_test_trays()
 	_test_live_aim()
 	await _test_pool_table()
+	_test_shot_sounds()
+	await _test_sounds()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -300,3 +304,56 @@ func _test_pool_table() -> void:
 	_check(failures.is_empty(), "the pool view is accepted")
 	table.queue_free()
 
+
+
+func _test_shot_sounds() -> void:
+	var track := func(keys: Array, pocket := -1) -> Dictionary:
+		var packed := PackedVector3Array()
+		for key: Array in keys:
+			packed.append(Vector3(key[0], key[1], key[2]))
+		return {"keys": packed, "pocket": pocket}
+	var heard := ShotSounds.of({
+		0: track.call([[0, 500, 500], [100, 700, 500], [150, 800, 500], [200, 800, 500]]),
+		1: track.call([[0, 876, 500], [150, 876, 500], [450, 1962, 500], [750, 1500, 500]]),
+		2: track.call([[0, 300, 300], [325, 40, 40]], 0),
+	})
+	_check(heard.map(func(entry: Dictionary) -> String: return entry["sound"]) == ["ball", "pocket", "rail"],
+			"a meeting, a pot and a rail, in time order")
+	_check(heard[0]["at"] == 150 and heard[0]["strength"] > 0.5, "the meeting is as loud as the faster ball")
+	var resting := ShotSounds.of({3: track.call([[0, 40, 500], [1555, 40, 500]])})
+	_check(resting.is_empty(), "a ball that lies against a rail is silent")
+
+
+## Volume zero is silence, a hushed delay never plays, and a domino update is heard.
+func _test_sounds() -> void:
+	var sounds := Sounds.new()
+	var played: Array[String] = []
+	sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	root.add_child(sounds)
+	for sound: String in Sounds.STREAMS:
+		sounds.play(sound)
+	_check(played.size() == Sounds.STREAMS.size(), "every sound has a stream that plays")
+	played.clear()
+	sounds.volume = 0.0
+	sounds.play("tile")
+	sounds.volume = 1.0
+	sounds.play("ball", 0.05)
+	sounds.hush()
+	await create_timer(0.15).timeout
+	_check(played.is_empty(), "nothing at volume zero, nothing after a hush")
+	sounds.queue_free()
+
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.5})
+	var view := {
+		"mode": "draw", "round": 1, "chain": [], "boneyard": 3, "scores": [], "teams": [],
+		"players": [0, 1].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 6, "out": false}),
+	}
+	table.apply_update(Messages.parse(JSON.stringify({
+		"v": 1, "type": "update", "seq": 1, "view": view, "events": [{"type": "pass", "seat": 1}],
+		"secret": null, "animate": true,
+	})))
+	_check(played == ["knock"] and table._sounds.volume == 0.5, "a pass is heard at the hub's volume")
+	table.queue_free()

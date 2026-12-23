@@ -137,6 +137,8 @@ func apply_update(message: Dictionary) -> void:
 	if moving and not _reveal.is_empty():
 		get_tree().create_timer(MOVE).timeout.connect(_show_reveal.bind(_settle_round))
 
+	if message["animate"]:
+		_sound_events(events, MOVE if moving else 0.0)
 	var hold := MOVE if moving else 0.0
 	if message["animate"]:
 		if not _passed.is_empty():
@@ -278,6 +280,20 @@ func _lift_of(key: int) -> float:
 
 static func _goal(at: Vector2, width: float, angle: float, values: Array, ring: Color, dim: bool) -> Dictionary:
 	return {"position": at, "width": width, "rotation": angle, "values": values, "ring": ring, "dim": dim}
+
+
+## A tile is heard when it lands, the rest as it happens.
+func _sound_events(events: Array[Dictionary], landing: float) -> void:
+	for event in events:
+		match event["type"]:
+			"play":
+				_sounds.play("tile", landing)
+			"draw":
+				_sounds.play("draw")
+			"pass":
+				_sounds.play("knock")
+			"round_end":
+				_sounds.play("points", landing * 2.0)
 
 
 func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) -> void:
