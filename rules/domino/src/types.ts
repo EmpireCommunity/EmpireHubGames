@@ -3,7 +3,9 @@ import type { MatchResult, Seat } from "@empirehub/shared-types";
 /** Two pip values from 0 to 6. In the chain the order is the orientation on the table: [left, right]. */
 export type Tile = [number, number];
 export type End = "left" | "right";
-export type Mode = "draw" | "block";
+export type Mode = "draw" | "block" | "duplas";
+/** How a hand was won by going out, in Duplas: see the package README. */
+export type Knock = "simples" | "carroca" | "la_e_lo" | "cruzada";
 
 export type DominoIntent = { type: "play"; tile: Tile; end: End } | { type: "draw" } | { type: "pass" };
 
@@ -21,11 +23,15 @@ export interface Round {
   boneyard: Tile[];
   chain: Tile[];
   turn: Seat;
+  /** Duplas: the hand may be opened with any tile. */
+  free?: boolean;
+  /** Duplas: the last seat of each team to have played a tile, by team. */
+  last?: (Seat | null)[];
 }
 
 export interface Score {
   seat: Seat;
-  score: number; // rounds won
+  score: number; // rounds won; in Duplas, the points of the seat's team
 }
 
 export interface DominoState {
@@ -44,6 +50,8 @@ export interface DominoPublicView {
   players: { seat: Seat; tiles: number; out: boolean }[];
   boneyard: number;
   scores: Score[];
+  /** Duplas only. */
+  teams?: { team: number; seats: Seat[]; score: number }[];
 }
 
 export interface DominoSeatView {
@@ -60,4 +68,7 @@ export type DominoEvent =
       reason: "out" | "blocked";
       hands: { seat: Seat; tiles: Tile[]; pips: number }[];
       winners: Seat[];
+      /** Duplas only: points to the winning team, and how it went out (absent when blocked). */
+      points?: number;
+      knock?: Knock;
     };

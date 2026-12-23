@@ -20,9 +20,9 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 
 `rules/<jogo>/` guarda as regras em TypeScript puro, executadas só no `EmpireServer` (contrato: `docs/specs/002-playable-activity/contracts.md` do EmpireHub). Cada pasta é um pacote `@empirehub/rules-<jogo>` do workspace do EmpireHub e exporta `rules` por `src/index.ts`; lint, tipos e testes rodam a partir de `source/` do Hub.
 
-- `rules/domino`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares.
+- `rules/domino`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares, e Duplas (`duplas`), 2 contra 2 até 6 pontos ([fontes e pontuação](rules/domino/README.md)).
 - `rules/checkers`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](rules/checkers/README.md)).
-- `rules/pool`: sinuca, modo `bola-8`; a tacada é simulada no servidor ([mesa, física e regras](rules/pool/README.md)).
+- `rules/pool`: sinuca, modos `bola-8`, `bola-9` e `regra-brasileira`; a tacada é simulada no servidor ([mesa, física e regras](rules/pool/README.md)).
 
 ## Visão Geral
 

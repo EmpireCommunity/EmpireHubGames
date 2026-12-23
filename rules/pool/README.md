@@ -1,8 +1,8 @@
 # @empirehub/rules-pool
 
-Sinuca para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.md` do EmpireHub). Modo `bola-8`; Bola 9 e regra brasileira vêm depois. A física (`physics.ts`, `table.ts`) não conhece o modo, que fica em `modes/`.
+Sinuca para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.md` do EmpireHub). Modos `bola-8`, `bola-9` e `regra-brasileira`. A física (`physics.ts`, `table.ts`) é a mesma nos três e não conhece o modo; cada modo fica em um arquivo de `modes/`.
 
-## Fonte das regras
+## Bola 8
 
 [WPA Rules of Play, em vigor desde 2026-10-21](https://wpapool.com/wp-content/uploads/2026/10/WPA-Rules-2026-10-21-211.pdf), capítulos 1 a 4. Consultada em 2026-12-23.
 
@@ -22,6 +22,58 @@ Simplificações em relação à WPA:
 
 Quem sai é o menor `seat`. No tempo esgotado a vez passa com bola na mão (atrás da linha de saída, se ainda for a saída).
 
+## Bola 9
+
+[WPA Rules of Play, em vigor desde 2026-10-21](https://wpapool.com/wp-content/uploads/2026/10/WPA-Rules-2026-10-21-211.pdf), capítulo 5. Consultada em 2026-12-23.
+
+Implementado: losango com a 1 na ponta e a 9 no meio, sobre a marca do fundo; saída atrás da linha de saída; a branca precisa tocar primeiro a menor bola da mesa; vence quem encaçapar a 9 em tacada legal, inclusive na saída ou por combinação; a 9 que cai em tacada com falta volta à marca, as outras ficam fora; toda falta dá bola na mão em qualquer lugar; na saída sem bola encaçapada, quatro bolas precisam tocar tabela; três faltas seguidas perdem.
+
+| Regra da WPA | Aqui |
+|---|---|
+| "Push out" na tacada seguinte à saída (5.4) | Não existe |
+| Três bolas precisam passar da linha de saída (5.3 c, regulamento 16) | Não se aplica |
+| Disputa da saída e partidas seguidas (5.1) | Uma partida; sai o menor `seat` |
+| Aviso antes da terceira falta (3.13) | A contagem aparece em `publicView.fouls` |
+| Impasse (5.9) | Não existe |
+
+No tempo esgotado a falta conta para as três.
+
+## Regra brasileira
+
+[Regras da Sinuca, CBBS, consolidação de 10.11.2012](https://www.juventus.com.br/wp-content/uploads/2015/09/REGRAS-DA-SINUCA-2012.pdf) (documento da confederação, em cópia hospedada por um clube). Consultada em 2026-12-23.
+
+Sete bolas, em que o número é o valor: 1 vermelha, 2 amarela, 3 verde, 4 marrom, 5 azul, 6 rosa, 7 preta. A de menor valor na mesa é a bola da vez; as outras são as coloridas.
+
+| Momento da visita (`stage`) | Pode tocar primeiro | Errar custa 7 (`legal.punished`) |
+|---|---|---|
+| Início | qualquer bola | as coloridas |
+| Depois de uma colorida | só a bola da vez | nada |
+| Depois da bola da vez | qualquer bola (colorida livre) | nada |
+| Depois da colorida livre | qualquer bola | as coloridas |
+
+A bola da vez encaçapada no início, depois de uma colorida ou depois da segunda colorida fica fora da mesa. As outras voltam à marca; logo depois da bola da vez, a de valor seguinte conta como colorida e também volta. Toda falta dá 7 pontos ao adversário e a vez; tudo o que caiu na tacada volta à mesa; a bola na mão, só no semicírculo, apenas depois de encaçapar a branca.
+
+Faltas: `scratch` (branca encaçapada), `no_contact`, `wrong_ball_first` (depois de uma colorida, tocar outra que não a da vez), `wrong_ball_potted` (cai uma bola que não foi a primeira tocada), `colour_missed` (colorida com castigo não convertida).
+
+Saída: bola na mão no semicírculo, joga-se a bola 1 e, com falta ou bola encaçapada, ela é repetida sem penalidade (`rebreak`; a mesa não se mexe).
+
+Fim: acabadas as bolas, vence quem tem mais pontos. A partida acaba antes quando a vantagem passa de 46 com a 5 na vez, 27 com a 6 ou 7 com a 7. No empate volta só a 7, com a branca na mão, e um sorteio diz quem sai.
+
+Simplificações e escolhas em relação à CBBS:
+
+| Regra da CBBS | Aqui |
+|---|---|
+| A saída é repetida quantas vezes for preciso (art. 2, 3) | Depois de 3 repetições seguidas ela passa ao adversário, sem pontos, para a mesa não travar. É escolha nossa |
+| Saída impedida por outras bolas: o adversário pode optar por jogar (art. 2, 3c e 4) | Não existe |
+| Recusa: depois de falta ou colorida não convertida, o jogador devolve a vez (art. 4) | Não existe |
+| Situação de sinuca e bola livre depois de falta (art. 3) | Não existem |
+| Cantar a bola e a caçapa não evidentes | Não se canta |
+| Jogar colorida em defesa, faltas do jogador e faltas intencionais | Não existem |
+| Desistir da partida | É sair da sala (`forfeit`) |
+| As marcas estão no Regulamento dos Esportes do Bilhar, fora deste documento; o texto só descreve a da vermelha e o ponto neutro | Posições abaixo, no padrão do snooker |
+
+Quem sai é o menor `seat`. No tempo esgotado a vez passa com a branca no semicírculo, sem pontos.
+
 ## Mesa (copiar no Godot)
 
 Unidades da mesa: 2000 x 1000, `x` para a direita, `y` para baixo. O bico das tabelas fica nas bordas (`x` = 0 e 2000, `y` = 0 e 1000).
@@ -34,6 +86,16 @@ Unidades da mesa: 2000 x 1000, `x` para a direita, `y` para baixo. O bico das ta
 | Boca das caçapas de canto | 165 (cada ponta da tabela a 116,7 do canto, ao longo da borda) |
 | Boca das caçapas do meio | 175 (pontas em `x` = 912,5 e 1087,5) |
 | Caçapas, para `calledPocket` | 0 (0,0), 1 (1000,0), 2 (2000,0), 3 (0,1000), 4 (1000,1000), 5 (2000,1000) |
+
+Só na regra brasileira (`y` = 0 é o alto):
+
+| Item | Valor |
+|---|---|
+| Semicírculo "D" | centro (400, 500), raio 170, do lado de `x` menor |
+| Marcas | 1 (1500, 250), 2 (400, 670), 3 (400, 330), 4 (400, 500), 5 (1000, 500), 6 (1500, 500), 7 (1820, 500) |
+| Ponto neutro | (230, 500) |
+
+A bola que volta vai para a própria marca; ocupada, para a marca livre de uma bola de valor maior; todas ocupadas, para o ponto neutro. Voltando várias, a de maior valor vai primeiro.
 
 A bola cai quando o centro passa da linha reta entre as duas pontas da caçapa. As pontas rebatem a bola. O desenho da UX (furo de raio 56) pode ficar; o que precisa bater são as pontas das tabelas.
 
