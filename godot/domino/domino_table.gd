@@ -565,7 +565,7 @@ func _draw_reveal() -> void:
 		var team := ""
 		for entry: Dictionary in _ordered_teams():
 			if not winners.is_empty() and entry["seats"].has(winners[0]):
-				team = _team_name(entry["seats"], 17.0, 220.0)
+				team = _team_name(entry["seats"], 17.0, 270.0)
 		_text(_overlay, Vector2(middle, panel.position.y + 46), Duplas.award(_reveal["points"], team), 17.0, Tiles.GOLD)
 		_text(_overlay, Vector2(middle, panel.end.y - 12), "Toque para fechar", 13.0, Color(Tiles.TEXT, 0.75))
 	_text(_overlay, Vector2(middle, panel.position.y + 21), title, 18.0, Tiles.TEXT)
