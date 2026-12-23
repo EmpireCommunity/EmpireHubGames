@@ -21,6 +21,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 `rules/<jogo>/` guarda as regras em TypeScript puro, executadas só no `EmpireServer` (contrato: `docs/specs/002-playable-activity/contracts.md` do EmpireHub). Cada pasta é um pacote `@empirehub/rules-<jogo>` do workspace do EmpireHub e exporta `rules` por `src/index.ts`; lint, tipos e testes rodam a partir de `source/` do Hub.
 
 - `rules/domino`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares.
+- `rules/checkers`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](rules/checkers/README.md)).
 
 ## Visão Geral
 
