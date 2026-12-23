@@ -4,6 +4,9 @@
 
 ### Added
 
+- Dominoes table: tiles drawn as slabs with bevels, sunken pips, a brass pin and contact shadows, lit from the top left, that
+  lift while dragged or played; a wooden table with relief, a rim and a rack under the hand, and the boneyard as a pile.
+  Drawn in code, with no image files.
 - Dominoes table for Duplas: chips with names, partner across, each pair's score and the end of a hand with who went
   out, the points and the hands by pair. Seats now follow ux.md section 5 (next player on the right) in every mode.
 - Dominoes table, all modes: every other seat's chip carries the player's name; the hand's closing tile is seen before

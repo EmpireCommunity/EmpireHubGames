@@ -21,6 +21,9 @@ const TALL := {
 # Duplas keeps the score under the chips of the tall composition, so the chain gives up some room there.
 const TALL_PAIRS_CHAIN := Rect2(8, 90, 364, 262)
 const LIFT := 18.0
+# How high a tile of the hand is held above the table (TileView.lift).
+const RAISED := 0.3
+const CHOSEN := 0.65
 const DRAG_START := 8.0
 const MOVE := 0.22
 const PASS_HOLD := 0.6
@@ -57,6 +60,7 @@ var _targets := {} # end -> Rect2
 var _hits := {} # hand key -> Rect2
 var _goals := {} # id -> where each tile rests
 var _hand_top := 0.0
+var _rack := Rect2() # the ledge the hand stands on
 var _motion: Tween
 
 
@@ -305,6 +309,11 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 	var count := hand_keys.size() if not _spectating else backs
 	var hand := HandLayout.layout(count, wide, _metrics["hand_x"], _metrics["hand_width"], _metrics["baseline"])
 	_hand_top = hand["top"]
+	var rest: float = _metrics["baseline"] + (58.0 if wide else 56.0)
+	if count > 0:
+		rest = hand["slots"][-1].y + hand["width"]
+	var span: float = _metrics["hand_width"] + 12.0
+	_rack = Rect2(_metrics["hand_x"] - span / 2.0, rest - 4.0, span, 8.0)
 
 	var faces := {}
 	for tile: Array in _hand:
@@ -321,6 +330,8 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 		var playable := not _plays_of(key).is_empty()
 		var goal := _goal(slot - Vector2(0, lift), width, 0.0, faces[key],
 				Tiles.TURN if playable else Color.TRANSPARENT, my_plays and not playable)
+		if playable:
+			goal["raise"] = CHOSEN if key == _selected else RAISED
 		if key == _pending_key and _parked != null:
 			goal["position"] = _parked["position"]
 			goal["rotation"] = _parked["rotation"]
@@ -358,7 +369,7 @@ func _lift_of(key: int) -> float:
 
 
 static func _goal(at: Vector2, width: float, angle: float, values: Array, ring: Color, dim: bool) -> Dictionary:
-	return {"position": at, "width": width, "rotation": angle, "values": values, "ring": ring, "dim": dim}
+	return {"position": at, "width": width, "rotation": angle, "values": values, "ring": ring, "dim": dim, "raise": 0.0}
 
 
 func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) -> void:
@@ -395,6 +406,7 @@ func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) ->
 		var size := TileView.scale_for(goal["width"])
 		# The nearest equivalent angle, so that a tile never spins the long way round.
 		var angle: float = node.rotation + angle_difference(node.rotation, goal["rotation"])
+		var drawn := false
 		if fresh and animate:
 			var from: Variant = null
 			if sources.has(id):
@@ -402,23 +414,43 @@ func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) ->
 				from = chips[seat]["center"] if chips.has(seat) else Vector2(_metrics["hand_x"], _metrics["baseline"])
 			elif _hits.has(id) and events.any(func(event: Dictionary) -> bool: return event["type"] == "draw"):
 				from = deck
+				drawn = true
 			if from != null:
 				node.position = from
 				node.rotation = 0.0
 				node.scale = size * 0.5
 				fresh = false
 				angle = goal["rotation"]
+		var flies: bool = sources.has(id) or drawn
 		if fresh or not animate:
 			node.position = goal["position"]
 			node.rotation = goal["rotation"]
 			node.scale = size
+			node.lift = goal["raise"]
 		elif not (node.position.is_equal_approx(goal["position"]) and node.scale.is_equal_approx(size)
-				and is_equal_approx(node.rotation, angle)):
+				and is_equal_approx(node.rotation, angle) and is_equal_approx(node.lift, goal["raise"])):
 			if not _motion:
 				_motion = create_tween().set_parallel().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 			_motion.tween_property(node, "position", goal["position"], MOVE)
 			_motion.tween_property(node, "rotation", angle, MOVE)
 			_motion.tween_property(node, "scale", size, MOVE)
+			if flies:
+				_motion.tween_method(node.hop.bind(node.lift, goal["raise"]), 0.0, 1.0, MOVE) \
+						.set_trans(Tween.TRANS_LINEAR)
+			else:
+				_motion.tween_property(node, "lift", goal["raise"], MOVE)
+	_stack(goals)
+
+
+## Lower tiles are drawn over the side of the ones above them.
+func _stack(goals: Dictionary) -> void:
+	var order: Array = goals.keys()
+	var place := func(id: int) -> Vector2:
+		var at: Vector2 = goals[id]["position"]
+		return Vector2(at.y, at.x).round()
+	order.sort_custom(func(a: int, b: int) -> bool: return place.call(a) < place.call(b))
+	for id: int in order:
+		_tiles_root.move_child(_nodes[id], -1)
 
 
 ## A face-down tile going from the boneyard to another seat.
@@ -429,6 +461,7 @@ func _fly_back(from: Vector2, to: Vector2) -> void:
 	_overlay.add_child(node)
 	var tween := node.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(node, "position", to, MOVE)
+	tween.parallel().tween_method(node.hop.bind(0.0, 0.0), 0.0, 1.0, MOVE).set_trans(Tween.TRANS_LINEAR)
 	tween.tween_callback(node.queue_free)
 
 
@@ -499,28 +532,48 @@ func _build_reveal() -> void:
 # --- drawing ----------------------------------------------------------------
 
 func _back(canvas: CanvasItem, center: Vector2, width: float, alpha := 1.0) -> void:
-	var rect := Rect2(center - Vector2(width / 2.0, width), Vector2(width, width * 2.0))
-	_panel(canvas, rect, Color(Tiles.BACK, alpha), Color(Tiles.BACK_LINE, alpha), 2)
+	canvas.draw_set_transform(center, 0.0, TileView.scale_for(width))
+	TileView.draw_tile(canvas, [], 0.0, 0.0, Color.TRANSPARENT, alpha)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
+## A panel that stands above the table.
+func _raised_panel(canvas: CanvasItem, rect: Rect2, fill: Color, border := Color.TRANSPARENT,
+		border_width := 0) -> void:
+	_panel(canvas, Rect2(rect.position + Vector2(3, 5), rect.size), Color(Tiles.SHADOW, 0.6 * fill.a))
+	_panel(canvas, rect, fill, border, border_width)
+	canvas.draw_line(rect.position + Vector2(6, 1), Vector2(rect.end.x - 6, rect.position.y + 1),
+			Color(1, 1, 1, 0.22 * fill.a), 1.5, true)
+
+
+## The ledge under the hand: a lit top, a front in shadow and the shadow it casts.
+func _draw_rack() -> void:
+	_panel(_underlay, Rect2(_rack.position + Vector2(4, 7), _rack.size), Color(Tiles.SHADOW, 0.55))
+	_panel(_underlay, Rect2(_rack.position + Vector2(0, 4), _rack.size), Color("3b281a"))
+	_panel(_underlay, _rack, Color("96704c"))
+	_underlay.draw_line(_rack.position + Vector2(5, 1), Vector2(_rack.end.x - 5, _rack.position.y + 1),
+			Color(1, 0.92, 0.75, 0.6), 1.5, true)
 
 
 func _draw_underlay() -> void:
 	if _view.is_empty():
 		return
+	_draw_rack()
 	if _view["mode"] == "draw":
 		var spot: Rect2 = _metrics["boneyard"]
 		var left: int = _view["boneyard"]
 		# Backs above the count, both centred in the spot.
 		var width := 28.0 if _wide else 12.0
 		var center := Vector2(spot.get_center().x, spot.position.y + width + 6.0)
-		for i in mini(left, 4):
-			_back(_underlay, center + Vector2((i - 1.5) * width / 4.0, 0), width)
+		for i in mini(left, 4): # a pile
+			_back(_underlay, center + Vector2((i - 1.5) * width / 5.0, (1.5 - i) * width * 0.11), width)
 		var label := Vector2(center.x, spot.end.y - (14.0 if _wide else 11.0))
 		_text(_underlay, label, "Monte: %d" % left, 18.0 if _wide else 14.0, Tiles.TEXT)
 		if _offers("draw"):
 			_panel(_underlay, spot.grow(-1), Color(Tiles.TURN, 0.12), Tiles.TURN, 4)
 	if _offers("pass"):
 		var button := _pass_rect()
-		_panel(_underlay, button, Tiles.TURN)
+		_raised_panel(_underlay, button, Tiles.TURN)
 		_text(_underlay, button.get_center(), "Passar", 18.0, Tiles.INK)
 	if _offers("play"):
 		var dragged: int = _press["key"] if _press.get("dragging", false) else _selected
@@ -568,7 +621,7 @@ func _draw_chip(seat: int, chip: Dictionary) -> void:
 	var alpha := 1.0 if connected and not player["out"] else 0.45
 	var size := Vector2(84, 104) if upright else Vector2(110 if _wide else 84, 52 if _wide else 48)
 	var turn := _turn_seats.has(seat)
-	_panel(_overlay, Rect2(center - size / 2.0, size), Color(Tiles.INK, 0.82 * alpha),
+	_raised_panel(_overlay, Rect2(center - size / 2.0, size), Color(Tiles.INK, 0.82 * alpha),
 			Tiles.TURN if turn else Color.TRANSPARENT, 4 if turn else 0)
 	var label := "saiu" if player["out"] else "×%d" % player["tiles"]
 	var color := Color(Tiles.TEXT, alpha)
@@ -605,7 +658,7 @@ func _draw_score() -> void:
 	var size := 15.0 if _wide else 14.0
 	for i in teams.size():
 		var box := _score_box(i)
-		_panel(_overlay, box, Tiles.PANEL, Tiles.TEXT if i == 0 else Color.TRANSPARENT, 2 if i == 0 else 0)
+		_raised_panel(_overlay, box, Tiles.PANEL, Tiles.TEXT if i == 0 else Color.TRANSPARENT, 2 if i == 0 else 0)
 		var y := box.get_center().y
 		var label := _team_name(teams[i]["seats"], size, box.size.x - 42.0)
 		_text(_overlay, Vector2(box.position.x + 8, y), label, size, Tiles.TEXT, -1)
@@ -696,6 +749,7 @@ func _drag_to(at: Vector2) -> void:
 	if _nodes.has(key):
 		_nodes[key].position = at
 		_nodes[key].z_index = 5
+		_nodes[key].lift = 1.0
 
 
 func _release_at(at: Vector2, canceled: bool) -> void:
