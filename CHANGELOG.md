@@ -4,6 +4,9 @@
 
 ### Added
 
+- Checkers table: a wooden frame with relief and thickness, squares set into it, pieces with height and contact shadows lit
+  from the top left, a piece that lifts while it moves, kings as two stacked discs with a crown, and a tray for each side's
+  captured pieces that is always on screen. Drawn in code and one shader, with no image files.
 - Pool table: a strip with the pocketed balls, each player's group and what is left to pot, or the open table.
 - Pool table: balls drawn as lit spheres that roll with their number and stripe, contact shadows, relief on the wood,
   cushions and pockets, and a cue with a shadow and height. Drawn in code and one shader, with no image files.
