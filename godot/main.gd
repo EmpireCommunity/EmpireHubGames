@@ -44,6 +44,10 @@ func _on_message(message: Dictionary) -> void:
 
 func _load(game_id: String) -> void:
 	if _game:
+		# A deferred "animated" of the old table must not reach the hub as if it were the new one's.
+		_game.intent.disconnect(_bridge.send_intent)
+		_game.animated.disconnect(_bridge.send_animated)
+		_game.failed.disconnect(_bridge.send_error)
 		remove_child(_game)
 		_game.queue_free()
 		_game = null

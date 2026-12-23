@@ -192,7 +192,7 @@ func apply_update(message: Dictionary) -> void:
 			and cue_on_screen.distance_to(_balls[0].position) > 1.0 and _legal.is_empty():
 		var to: Vector2 = _balls[0].position
 		_balls[0].position = cue_on_screen
-		_balls[0].create_tween().tween_property(_balls[0], "position", to, PLACE_SECONDS)
+		_feedback_tween(_balls[0]).tween_property(_balls[0], "position", to, PLACE_SECONDS)
 		hold = PLACE_SECONDS
 	_settle_after(hold, _seq)
 
@@ -234,12 +234,14 @@ func _keep_balls(numbers: Array) -> void:
 
 
 func _rest_balls() -> void:
+	_stop_feedback()
 	_keep_balls(_view["balls"].keys())
 	for n: int in _balls:
 		_balls[n].position = _to_design * (_cue_position() if n == 0 else _view["balls"][n])
 
 
 func _start_play(shot: Dictionary, mine: bool) -> void:
+	_stop_feedback()
 	var tracks := {}
 	for track: Dictionary in shot["tracks"]:
 		tracks[track["n"]] = track

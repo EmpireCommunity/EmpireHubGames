@@ -18,6 +18,7 @@ var _legal: Array = [] # what the server offers this seat, in the shape of each 
 var _pending := false # an intent waits for the server
 var _settle_round := 0
 var _bold := FontVariation.new()
+var _feedback: Array[Tween] = [] # shakes, returns and the like, outside the main motion of a move
 
 
 func _ready() -> void:
@@ -141,10 +142,24 @@ func _settle(round_id: int, seq: int) -> void:
 
 ## A refused piece or tile goes back to where it was and shakes once.
 func _shake(node: Node2D, rest: Vector2, wait: float) -> void:
-	var tween := node.create_tween()
+	var tween := _feedback_tween(node)
 	tween.tween_interval(wait)
 	for offset: float in [-6.0, 6.0, -3.0, 0.0]:
 		tween.tween_property(node, "position", rest + Vector2(offset, 0), 0.04)
+
+
+## A tween of one node that stops when the table is placed again: it holds positions of the old layout.
+func _feedback_tween(node: Node2D) -> Tween:
+	_feedback = _feedback.filter(func(tween: Tween) -> bool: return tween.is_valid())
+	var tween := node.create_tween()
+	_feedback.append(tween)
+	return tween
+
+
+func _stop_feedback() -> void:
+	for tween in _feedback:
+		tween.kill()
+	_feedback.clear()
 
 
 func _resize() -> void:
@@ -159,6 +174,7 @@ func _resize() -> void:
 	position = (canvas - design * unit) / 2.0
 	_set_visible_area(Rect2(-position / unit, canvas / unit))
 	_cancel_input()
+	_stop_feedback()
 	_refresh(false)
 
 
