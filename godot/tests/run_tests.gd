@@ -6,6 +6,9 @@ const Messages := preload("res://bridge/messages.gd")
 const Model := preload("res://domino/model.gd")
 const ChainLayout := preload("res://domino/chain_layout.gd")
 const HandLayout := preload("res://domino/hand_layout.gd")
+const Seats := preload("res://domino/seats.gd")
+const Duplas := preload("res://domino/duplas.gd")
+const DominoTable := preload("res://domino/domino_table.gd")
 const PathChoice := preload("res://checkers/path_choice.gd")
 const Geometry := preload("res://checkers/geometry.gd")
 const PoolTable := preload("res://pool/geometry.gd")
@@ -17,6 +20,10 @@ var _failures := 0
 
 
 func _init() -> void:
+	_run.call_deferred() # the scene test needs a running tree
+
+
+func _run() -> void:
 	_test_messages()
 	_test_model()
 	_test_chain_layout()
@@ -27,6 +34,9 @@ func _init() -> void:
 	_test_tracks()
 	_test_touch_to_intent()
 	_test_pool_parsing()
+	_test_seats()
+	_test_duplas()
+	await _test_duplas_table()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -82,7 +92,8 @@ func _test_chain_layout() -> void:
 	# The chain areas of the two compositions. The shorter ones sit behind a two-row hand (9 tiles or more),
 	# which leaves at most 18 of the 28 tiles for the chain.
 	var areas := [[Rect2(60, 44, 600, 316), 40.0, 28], [Rect2(60, 44, 600, 258), 40.0, 18],
-			[Rect2(8, 56, 364, 296), 32.0, 28], [Rect2(8, 56, 364, 240), 32.0, 18]]
+			[Rect2(8, 56, 364, 296), 32.0, 28], [Rect2(8, 56, 364, 240), 32.0, 18],
+			[DominoTable.WIDE_PAIRS_CHAIN, 40.0, 28], [DominoTable.TALL_PAIRS_CHAIN, 32.0, 28]]
 	for run in 60:
 		for i in range(tiles.size() - 1, 0, -1):
 			var j := random.randi_range(0, i)
@@ -224,3 +235,60 @@ func _test_pool_parsing() -> void:
 	_check(PoolModel.shot([event]).get("tracks", []).size() == 1, "a shot parses")
 	event["tracks"][0]["keys"] = [[10.0, 1.0, 2.0], [0.0, 3.0, 4.0]]
 	_check(PoolModel.shot([event]).is_empty(), "keys out of order")
+
+
+func _test_seats() -> void:
+	var players := [{"seat": 0}, {"seat": 1}, {"seat": 2}, {"seat": 3}]
+	var order := Seats.order(players, 1).map(func(player: Dictionary) -> int: return player["seat"])
+	_check(order == [1, 2, 3, 0], "own seat first, then the playing order")
+	for wide: bool in [true, false]:
+		for pairs: bool in [true, false]:
+			var places := Seats.places(3, wide, pairs)
+			var right: Vector2 = places[0]["center"]
+			var across: Vector2 = places[1]["center"]
+			var left: Vector2 = places[2]["center"]
+			_check(left.x < across.x and across.x < right.x, "next player right, partner across, previous left")
+
+
+func _test_duplas() -> void:
+	var teams := [{"seats": [0, 2], "score": 3}, {"seats": [1, 3], "score": 1}]
+	var ordered := Duplas.teams_in_order(teams, 3)
+	_check(ordered == [{"seats": [3, 1], "score": 1}, {"seats": [0, 2], "score": 3}], "the bottom seat's team first")
+	_check(Duplas.headline("out", "la_e_lo", "Bia") == "Bia bateu lá e lô", "the way of going out is named")
+	_check(Duplas.headline("blocked", "", "") == "Jogo travado", "a blocked hand names nobody")
+	_check(Duplas.award(2, "Você + Bia") == "+2 para Você + Bia", "points and who got them")
+	_check(Duplas.award(0, "") == "Empate: ninguém pontua", "a tie gives nothing")
+
+
+## The pairs table takes a whole hand ending from parsed messages, and the reveal closes on a tap.
+func _test_duplas_table() -> void:
+	var view := {
+		"mode": "duplas", "round": 1, "chain": [[6, 6]], "boneyard": 0, "scores": [],
+		"players": [0, 1, 2, 3].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 6, "out": false}),
+		"teams": [{"team": 0, "seats": [0, 2], "score": 0}, {"team": 1, "seats": [1, 3], "score": 0}],
+	}
+	_check(Model.view(view.merged({"teams": [{"seats": [0, 2]}]}, true)).is_empty(), "a team without score is refused")
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	var failures: Array[String] = []
+	table.failed.connect(func(message: String) -> void: failures.append(message))
+	root.add_child(table)
+	var update := {
+		"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false,
+		"secret": {"seq": 1, "view": {"hand": [[1, 2]]}, "legal": null},
+	}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	update["seq"] = 2
+	update["view"] = view.merged({"round": 2, "chain": []}, true)
+	update["events"] = [{
+		"type": "round_end", "reason": "out", "winners": [2, 0], "points": 2, "knock": "carroca",
+		"hands": [0, 1, 2, 3].map(func(seat: int) -> Dictionary:
+			return {"seat": seat, "tiles": [] if seat == 2 else [[3, 4]], "pips": 0 if seat == 2 else 7}),
+	}]
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	await process_frame
+	await process_frame
+	_check(failures.is_empty(), "the pairs view is accepted")
+	_check(table._reveal.get("points") == 2 and table._reveal.get("knock") == "carroca", "the hand's end is kept")
+	table._press_at(table._reveal_panel().get_center())
+	_check(table._reveal.is_empty(), "a tap closes the reveal, over the next hand")
+	table.queue_free()

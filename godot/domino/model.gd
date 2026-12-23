@@ -32,7 +32,8 @@ static func tiles(value: Variant) -> Variant:
 	return parsed
 
 
-## {mode, chain, boneyard, players: [{seat, tiles, out}]} or {}.
+## {mode, round, chain, boneyard, players: [{seat, tiles, out}], teams: [{seats, score}]} or {}. Only Duplas
+## has teams.
 static func view(value: Dictionary) -> Dictionary:
 	var chain: Variant = tiles(value.get("chain"))
 	if chain == null or not value.get("mode") is String or not Messages.is_natural(value.get("boneyard")) \
@@ -44,7 +45,30 @@ static func view(value: Dictionary) -> Dictionary:
 				or not Messages.is_natural(entry.get("tiles")) or not entry.get("out") is bool:
 			return {}
 		players.append({"seat": int(entry["seat"]), "tiles": mini(int(entry["tiles"]), 28), "out": entry["out"]})
-	return {"mode": value["mode"], "chain": chain, "boneyard": int(value["boneyard"]), "players": players}
+	var teams: Variant = _teams(value.get("teams", []))
+	if teams == null:
+		return {}
+	var round_number := int(value["round"]) if Messages.is_natural(value.get("round")) else 0
+	return {
+		"mode": value["mode"], "round": round_number, "chain": chain, "boneyard": int(value["boneyard"]),
+		"players": players, "teams": teams,
+	}
+
+
+static func _teams(value: Variant) -> Variant:
+	if not value is Array:
+		return null
+	var teams: Array[Dictionary] = []
+	for entry: Variant in value:
+		if not entry is Dictionary or not entry.get("seats") is Array or not Messages.is_natural(entry.get("score")):
+			return null
+		var seats: Array[int] = []
+		for seat: Variant in entry["seats"]:
+			if not Messages.is_natural(seat):
+				return null
+			seats.append(int(seat))
+		teams.append({"seats": seats, "score": int(entry["score"])})
+	return teams
 
 
 ## {hand, legal} from a SeatSecret, or {} when malformed. A null legal is an empty list.
@@ -116,4 +140,9 @@ static func _round_end(entry: Dictionary) -> Dictionary:
 	for seat: Variant in entry["winners"]:
 		if Messages.is_natural(seat):
 			winners.append(int(seat))
-	return {"type": "round_end", "reason": entry["reason"], "hands": hands, "winners": winners}
+	var points := int(entry["points"]) if Messages.is_natural(entry.get("points")) else 0
+	var knock: String = entry["knock"] if entry.get("knock") is String else ""
+	return {
+		"type": "round_end", "reason": entry["reason"], "hands": hands, "winners": winners,
+		"points": points, "knock": knock,
+	}
