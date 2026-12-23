@@ -78,6 +78,7 @@ func apply_update(message: Dictionary) -> void:
 	var move := Model.move(message["events"])
 	var arrived: bool = _dragged and not move.is_empty() and move["path"] == _sent
 
+	var crowned := _crowns(move, view["board"])
 	_seq = message["seq"]
 	_view = view
 	_legal = secret.get("legal", [])
@@ -93,7 +94,25 @@ func apply_update(message: Dictionary) -> void:
 	var duration := _sync_pieces(move if moving else {}, arrived)
 	_auto_select()
 	_redraw()
+	if message["animate"] and not move.is_empty():
+		# The mover lands first; what it took reaches the tray CAPTURE later.
+		var taken: bool = not move["captured"].is_empty()
+		var landing := maxf(duration - CAPTURE, 0.0) if taken else duration
+		if not taken or landing < duration:
+			_sounds.play("tile", landing)
+		if taken:
+			_sounds.play("capture", duration)
+		if crowned:
+			_sounds.play("points", duration + 0.1)
 	_settle_after(duration, _seq)
+
+
+## Whether this move turns a man into a king, seen on the board still shown.
+func _crowns(move: Dictionary, board: String) -> bool:
+	if move.is_empty() or _view.is_empty():
+		return false
+	var was: String = _view["board"][move["path"][0]]
+	return was in ["w", "b"] and board[move["path"][-1]] == was.to_upper()
 
 
 func _refresh(_animate: bool) -> void:

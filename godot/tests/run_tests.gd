@@ -46,6 +46,8 @@ func _run() -> void:
 	await _test_pool_table()
 	_test_shot_sounds()
 	await _test_sounds()
+	await _test_checkers_sounds()
+	await _test_domino_sounds()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -476,6 +478,52 @@ func _test_sounds() -> void:
 	_check(played == ["strike"] and table._sounds.volume == 0.5, "the shot is heard at the hub's volume")
 	table.queue_free()
 	await create_timer(0.3).timeout # the audio server lets go of stopped voices a moment later
+
+
+## A piece is heard when it lands, what it took when it reaches the tray, then the crowning.
+func _test_checkers_sounds() -> void:
+	var board := ".".repeat(64)
+	board[45] = "w"
+	board[54] = "b"
+	var view := {"mode": "brasileira", "white": 0, "black": 1, "board": board, "lastMove": null}
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	var played: Array[String] = []
+	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "secret": null, "animate": false}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	var after := ".".repeat(64)
+	after[63] = "W"
+	update.merge({"seq": 2, "view": view.merged({"board": after}, true), "animate": true,
+		"events": [{"type": "move", "seat": 0, "path": [45, 63], "captured": [54], "promoted": true}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(played.is_empty(), "nothing is heard while the piece is in the air")
+	await create_timer(0.8).timeout
+	_check(played == ["tile", "capture", "points"], "landing, capture and crown: %s" % str(played))
+	table.queue_free()
+	await create_timer(0.3).timeout
+
+
+## A tile is heard when it lands, not when the update arrives.
+func _test_domino_sounds() -> void:
+	var view := {
+		"mode": "draw", "chain": [[6, 6]], "boneyard": 14, "scores": [],
+		"players": [0, 1].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 6, "out": false}),
+	}
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	var played: Array[String] = []
+	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "secret": null, "animate": false}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	update.merge({"seq": 2, "view": view.merged({"chain": [[6, 6], [6, 1]]}, true), "animate": true,
+		"events": [{"type": "play", "seat": 1, "tile": [6, 1], "end": "right"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(played.is_empty(), "the tile is not heard before it lands")
+	await create_timer(0.5).timeout
+	_check(played == ["tile"], "the tile is heard as it lands: %s" % str(played))
+	table.queue_free()
+	await create_timer(0.3).timeout
 
 
 ## The last hand's result goes away with a rematch, and a table opened right after a hand still closes its own.
