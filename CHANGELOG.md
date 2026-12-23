@@ -4,6 +4,9 @@
 
 ### Added
 
+- Checkers table: a wooden frame with relief and thickness, squares set into it, pieces with height and contact shadows lit
+  from the top left, a piece that lifts while it moves, kings as two stacked discs with a crown, and a tray for each side's
+  captured pieces that is always on screen. Drawn in code and one shader, with no image files.
 - Dominoes table for Duplas: chips with names, partner across, each pair's score and the end of a hand with who went
   out, the points and the hands by pair. Seats now follow ux.md section 5 (next player on the right) in every mode.
 - Dominoes table, all modes: every other seat's chip carries the player's name; the hand's closing tile is seen before
