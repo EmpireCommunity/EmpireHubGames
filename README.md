@@ -16,6 +16,12 @@ godot --headless --path godot --export-release Web ../build/web/index.html
 
 O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 
+## Regras
+
+`rules/<jogo>/` guarda as regras em TypeScript puro, executadas só no `EmpireServer` (contrato: `docs/specs/002-playable-activity/contracts.md` do EmpireHub). Cada pasta é um pacote `@empirehub/rules-<jogo>` do workspace do EmpireHub e exporta `rules` por `src/index.ts`; lint, tipos e testes rodam a partir de `source/` do Hub.
+
+- `rules/domino`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares.
+
 ## Visão Geral
 
 Guarda os **cartuchos** do EmpireHub: cada jogo é praticamente só lógica/regras (`GameLogic.ts`) — quem renderiza é o `EmpireClient` usando os templates da `EmpireEngine` (veja [`ARCHITECTURE.md`](../../../docs/project-planning-and-instructions/ARCHITECTURE.md)). Um jogo pode trazer cena e/ou assets próprios quando precisar de algo fora do repertório genérico da Engine — é uma válvula de escape, não a regra. Hoje o diretório só contém a documentação/template de referência (`EmpireGamesDevelopment/`); ainda não existe uma pasta de jogo real.
