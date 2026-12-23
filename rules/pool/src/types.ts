@@ -20,6 +20,12 @@ export type PoolIntent =
   | ({ type: "shot"; calledPocket?: number } & Shot)
   | { type: "place"; x: number; y: number };
 
+/**
+ * What the other seat sees while a move is prepared. `power` 0 is an aim before the cue is pulled; `cue` is the spot
+ * where the cue ball is being placed with ball in hand.
+ */
+export type PoolPreview = Shot & { cue?: { x: number; y: number } };
+
 export interface Track {
   n: number;
   /** [milliseconds, x, y]; the client interpolates between keys. */
