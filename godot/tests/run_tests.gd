@@ -12,11 +12,17 @@ const PoolTable := preload("res://pool/geometry.gd")
 const Aim := preload("res://pool/aim.gd")
 const Tracks := preload("res://pool/tracks.gd")
 const PoolModel := preload("res://pool/model.gd")
+const Modes := preload("res://pool/modes.gd")
+const LiveAim := preload("res://pool/live_aim.gd")
 
 var _failures := 0
 
 
 func _init() -> void:
+	_run.call_deferred() # the scene test needs a running tree
+
+
+func _run() -> void:
 	_test_messages()
 	_test_model()
 	_test_chain_layout()
@@ -27,6 +33,9 @@ func _init() -> void:
 	_test_tracks()
 	_test_touch_to_intent()
 	_test_pool_parsing()
+	_test_trays()
+	_test_live_aim()
+	await _test_pool_table()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -224,3 +233,70 @@ func _test_pool_parsing() -> void:
 	_check(PoolModel.shot([event]).get("tracks", []).size() == 1, "a shot parses")
 	event["tracks"][0]["keys"] = [[10.0, 1.0, 2.0], [0.0, 3.0, 4.0]]
 	_check(PoolModel.shot([event]).is_empty(), "keys out of order")
+
+
+func _test_trays() -> void:
+	var view := {"mode": "bola-8", "groups": [{"seat": 0, "group": "solids"}, {"seat": 1, "group": "stripes"}]}
+	var trays := Modes.trays(view, [0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15], 1)
+	_check(trays[0]["seat"] == 1 and trays[0]["group"] == "stripes" and trays[0]["left"] == 7, "own group first")
+	_check(trays[1]["left"] == 2, "balls left to pot")
+	var down: Array = trays[1]["balls"].filter(func(ball: Dictionary) -> bool: return ball["down"])
+	_check(down.map(func(ball: Dictionary) -> int: return ball["n"]) == [3, 4, 5, 6, 7], "the pocketed ones")
+	var open := Modes.trays({"mode": "bola-8", "groups": []}, [0, 1, 8, 9], 0)
+	_check(open.size() == 1 and open[0]["group"] == "open" and open[0]["balls"].size() == 12,
+			"an open table keeps one row with what is down, the 8 apart")
+	var nine := Modes.trays({"mode": "bola-9", "groups": []}, [0, 9], 0)
+	_check(nine[0]["balls"].size() == 8, "bola 9 counts only its nine balls")
+
+
+func _test_live_aim() -> void:
+	var live := LiveAim.new()
+	var first := LiveAim.preview(1.0, 0.0, Vector2.ZERO, Vector2.INF)
+	var second := LiveAim.preview(1.1, 0.5, Vector2.ZERO, Vector2.INF)
+	_check(first.keys() == ["angle", "power", "spin"], "no cue key unless it is being placed")
+	_check(LiveAim.preview(0.0, 0.0, Vector2.ZERO, Vector2(10.4, 20.6))["cue"] == {"x": 10, "y": 21}, "cue spot")
+	_check(live.to_send(first, 1000) == first, "a new aim is sent")
+	_check(live.to_send(second, 1199).is_empty(), "not twice within 200 ms")
+	_check(live.to_send(second, 1200) == second, "the change goes out after that")
+	_check(live.to_send(second, 5000).is_empty(), "nothing when nothing changed")
+	_check(not live.receive({"angle": "left", "power": 0, "spin": {"x": 0, "y": 0}}), "a malformed aim is refused")
+	_check(live.receive({"angle": 3.1, "power": 0.0, "spin": {"x": 0, "y": 0}}), "an aim is taken")
+	live.receive({"angle": -3.1, "power": 1.0, "spin": {"x": 0, "y": 0}})
+	live.step(0.05, false)
+	_check(absf(live.shown["angle"]) > 3.1, "it eases the short way round")
+	for i in 60:
+		live.step(0.05, false)
+	_check(is_equal_approx(live.shown["angle"], -3.1) and live.shown["power"] == 1.0, "and arrives")
+	live.reset()
+	_check(live.shown.is_empty(), "the next update clears it")
+	var message := {"v": 1, "type": "preview", "seq": 2, "seat": 1, "preview": {}}
+	_check(Messages.parse(JSON.stringify(message)).get("seat") == 1, "a preview message parses")
+	_check(Messages.parse(JSON.stringify(message.merged({"preview": 3}, true))).is_empty(), "a broken one is ignored")
+
+
+## The other seat's aim is shown for this update only; a late one is dropped.
+func _test_pool_table() -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	var failures: Array[String] = []
+	table.failed.connect(func(message: String) -> void: failures.append(message))
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": []})
+	var view := {
+		"mode": "bola-8", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 3, "x": 900, "y": 500}], "ballInHand": null,
+		"groups": [{"seat": 0, "group": "solids"}, {"seat": 1, "group": "stripes"}], "scores": [],
+	}
+	var update := {"v": 1, "type": "update", "seq": 4, "view": view, "events": [], "secret": null, "animate": false}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	var aim := {"angle": 1.0, "power": 0.4, "spin": {"x": 0.0, "y": 0.0}}
+	table.apply_preview({"seq": 3, "seat": 1, "preview": aim})
+	_check(table._live.shown.is_empty(), "a preview of an older update is dropped")
+	table.apply_preview({"seq": 4, "seat": 1, "preview": aim})
+	_check(table._live.shown.get("power") == 0.4, "the other seat's aim is shown")
+	await process_frame
+	update["seq"] = 5
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._live.shown.is_empty(), "and cleared by the next update")
+	await process_frame
+	_check(failures.is_empty(), "the pool view is accepted")
+	table.queue_free()
+

@@ -4,6 +4,10 @@
 
 ### Added
 
+- Pool table: a strip with the pocketed balls, each player's group and what is left to pot, or the open table.
+- Pool table: balls drawn as lit spheres that roll with their number and stripe, contact shadows, relief on the wood,
+  cushions and pockets, and a cue with a shadow and height. Drawn in code and one shader, with no image files.
+- Pool table: the other player sees the aim being taken (`preview` of the bridge, at most 5 a second, only on change).
 - Dominoes table in Godot, driven only by the hub bridge: bridge client, scene loader, chain that folds at the table
   edge, hand, draw, pass, spectator view, round-end reveal, wide and tall layouts, reduced motion.
 - Checkers table in Godot for the three modes: board turned towards the person, movable pieces, capture paths chosen

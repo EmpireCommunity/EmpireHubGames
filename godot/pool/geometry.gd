@@ -25,14 +25,17 @@ const CLOTH := Rect2(56, 56, 888, 444)
 const PER_UNIT := 0.444 # table units in one sim unit
 
 const WIDE := {
-	"size": Vector2(800, 510), "table_at": Vector2(40, 8), "table_angle": 0.0, "table_scale": 0.72,
+	"size": Vector2(800, 548), "table_at": Vector2(40, 8), "table_angle": 0.0, "table_scale": 0.72,
 	"spin": Vector2(80, 440), "spin_radius": 30.0, "left": Rect2(142, 411, 58, 58), "right": Rect2(208, 411, 58, 58),
 	"bar": Rect2(290, 411, 450, 58),
+	# The pocketed balls, one place per row: side by side under the controls, or one row across.
+	"trays": [Rect2(4, 504, 392, 42), Rect2(404, 504, 392, 42)], "tray": Rect2(4, 504, 792, 42),
 }
 const TALL := {
-	"size": Vector2(380, 528), "table_at": Vector2(272, 6), "table_angle": PI / 2.0, "table_scale": 0.488,
+	"size": Vector2(380, 610), "table_at": Vector2(272, 6), "table_angle": PI / 2.0, "table_scale": 0.488,
 	"spin": Vector2(326, 44), "spin_radius": 31.0, "left": Rect2(280, 112, 44, 44), "right": Rect2(330, 112, 44, 44),
 	"bar": Rect2(304, 176, 44, 270),
+	"trays": [Rect2(4, 528, 372, 40), Rect2(4, 570, 372, 40)], "tray": Rect2(4, 528, 372, 40),
 }
 
 

@@ -32,6 +32,30 @@ static func look(mode: String, n: int) -> Dictionary:
 	return {"colour": POOL_COLOURS[(n - 9 if striped else n - 1) % POOL_COLOURS.size()], "striped": striped, "number": n}
 
 
+## What is off the table, always on show (the strip under the controls). In Bola 8 with groups, one row per player:
+## {seat, group, left, balls: [{n, down}]}, this person's first. Otherwise a single row with seat -1: the pocketed
+## balls only, group "open" while the table of Bola 8 is open.
+static func trays(view: Dictionary, on_table: Array, your_seat: Variant) -> Array:
+	if view["mode"] == "bola-8" and not view["groups"].is_empty():
+		return _mine_first(view["groups"], your_seat).map(func(entry: Dictionary) -> Dictionary:
+			var span: Array = GROUPS[entry["group"]]["balls"]
+			var balls: Array = range(span[0], span[1] + 1).map(func(n: int) -> Dictionary:
+				return {"n": n, "down": not n in on_table})
+			return {
+				"seat": entry["seat"], "group": entry["group"], "balls": balls,
+				"left": balls.filter(func(ball: Dictionary) -> bool: return not ball["down"]).size(),
+			})
+	var numbers: Array = range(1, 16)
+	if view["mode"] == BRASILEIRA:
+		numbers = range(1, 8)
+	elif view["mode"] == "bola-9":
+		numbers = range(1, 10)
+	var down: Array = numbers.filter(func(n: int) -> bool: return not n in on_table).map(
+			func(n: int) -> Dictionary: return {"n": n, "down": true})
+	var group := "open" if view["mode"] == "bola-8" else ""
+	return [{"seat": -1, "group": group, "balls": down, "left": -1}]
+
+
 ## The line that says what is left, or what comes next. This person's numbers come first.
 static func status(view: Dictionary, your_seat: Variant) -> String:
 	var parts: Array[String] = []

@@ -25,6 +25,11 @@ func send_intent(seq: int, intent: Dictionary) -> void:
 	_send("intent", {"seq": seq, "intent": intent})
 
 
+## A move being prepared, for the others to see; the caller keeps it under 5 a second.
+func send_preview(seq: int, preview: Dictionary) -> void:
+	_send("preview", {"seq": seq, "preview": preview})
+
+
 func send_animated(seq: int) -> void:
 	_send("animated", {"seq": seq})
 

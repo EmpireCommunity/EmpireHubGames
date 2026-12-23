@@ -8,6 +8,9 @@ const Model := preload("res://pool/model.gd")
 const Tracks := preload("res://pool/tracks.gd")
 const Aim := preload("res://pool/aim.gd")
 const Ball := preload("res://pool/ball.gd")
+const LiveAim := preload("res://pool/live_aim.gd")
+const Numbers := preload("res://pool/numbers.gd")
+const Hud := preload("res://pool/hud.gd")
 
 const BACKGROUND := Color("241a3a")
 const BUTTON := Color("5b3e96")
@@ -26,6 +29,7 @@ const LENS_BELOW := 24.0 # ball size on screen, in CSS pixels, under which the m
 const LENS_SIZE := 96.0
 const LENS_ZOOM := 2.5
 const KEY_POWER := 0.02
+const FACE_UP_SECONDS := 0.35
 
 var _view := {}
 var _balls := {} # number -> Ball node
@@ -43,6 +47,11 @@ var _status := ""
 var _area := Rect2()
 var _to_design := Transform2D.IDENTITY # from sim units
 var _metrics := Table.WIDE
+var _live := LiveAim.new()
+var _numbers := Numbers.new()
+var _hud := Hud.new()
+var _before := {} # the view before the shot being shown: the strip fills as the balls drop
+var _hud_down := -1 # how many balls of that shot the strip already counts
 
 @onready var _cloth: Node2D = $Cloth
 @onready var _under: Node2D = $Under
@@ -56,6 +65,11 @@ func _ready() -> void:
 	_under.draw.connect(_draw_under)
 	_over.draw.connect(_draw_over)
 	_popup.draw.connect(_draw_popup)
+	_numbers.setup(ThemeDB.fallback_font)
+	add_child(_numbers)
+	_hud.setup(_text)
+	add_child(_hud)
+	move_child(_hud, _popup.get_index())
 	super()
 
 
@@ -63,7 +77,14 @@ func _draw() -> void:
 	draw_rect(_area, BACKGROUND)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _live.step(delta, _reduced):
+		_place_remote_cue()
+		_over.queue_redraw()
+	if _play.is_empty() and _my_turn() and _can_act():
+		var changed := _live.to_send(_preview_now(), Time.get_ticks_msec())
+		if not changed.is_empty():
+			preview.emit(_seq, changed)
 	if not _play.is_empty():
 		var at := Time.get_ticks_msec() - float(_play["start"])
 		if at >= _play["end"]:
@@ -122,10 +143,12 @@ func _refresh(_animate: bool) -> void:
 		_rest_balls()
 	else:
 		_move_balls(Time.get_ticks_msec() - float(_play["start"]))
+	_fill_hud()
 	_redraw()
 
 
 func _on_table_changed() -> void:
+	_fill_hud() # names and whose turn
 	if not _view.is_empty() and _play.is_empty():
 		_status = Modes.status(_view, _your_seat)
 		_redraw()
@@ -157,6 +180,8 @@ func apply_update(message: Dictionary) -> void:
 	var mine := _sent == "shot"
 	var cue_was: Vector2 = _cue_at_rest() if not _view.is_empty() else Vector2.INF
 	var cue_on_screen: Vector2 = _balls[0].position if _balls.has(0) else Vector2.INF
+	_before = _view
+	_live.reset() # the other seat's aim goes with the next update
 
 	_seq = message["seq"]
 	_view = view
@@ -185,6 +210,9 @@ func apply_update(message: Dictionary) -> void:
 		return
 	_status = Modes.status(_view, _your_seat)
 	_rest_balls()
+	for n: int in _balls:
+		_balls[n].face_up(0.0) # an update may cut a shot short
+	_fill_hud()
 	_redraw()
 	var hold := 0.0
 	# Somebody else's ball in hand: the cue ball travels to where it was put.
@@ -198,6 +226,38 @@ func apply_update(message: Dictionary) -> void:
 
 
 # --- balls and playback -------------------------------------------------------
+
+func apply_preview(message: Dictionary) -> void:
+	# Late ones, and this person's own, are normal and dropped.
+	if _view.is_empty() or not _play.is_empty() or message["seq"] != _seq or message["seat"] == _your_seat \
+			or not _turn_seats.has(message["seat"]):
+		return
+	if _live.receive(message["preview"]):
+		_live.step(0.0, _reduced)
+		_place_remote_cue()
+		_over.queue_redraw()
+
+
+func apply_result(message: Dictionary) -> void:
+	_live.reset()
+	super(message)
+	_redraw()
+
+
+## Ball in hand of the other seat: the cue ball follows where they hold it.
+func _place_remote_cue() -> void:
+	if _live.shown.is_empty() or _view["ball_in_hand"].is_empty() or not _balls.has(0):
+		return
+	var cue: Vector2 = _live.shown["cue"]
+	_balls[0].position = _to_design * (cue if cue.is_finite() else _cue_at_rest())
+
+
+func _preview_now() -> Dictionary:
+	var cue := Vector2.INF
+	if _drag == "place" and Aim.spot_is_free(_held, _view["balls"], _view["ball_in_hand"]):
+		cue = _held
+	return LiveAim.preview(_angle, _power, _spin, cue)
+
 
 func _cue_at_rest() -> Vector2:
 	return _view["balls"][0] if not _view.is_empty() else Vector2.ZERO
@@ -213,7 +273,7 @@ func _place_cue_node() -> void:
 
 
 func _style(n: int) -> void:
-	_balls[n].setup(Modes.look(_view.get("mode", ""), n), Table.ball_radius(_wide), scale.x, _bold)
+	_balls[n].setup(Modes.look(_view.get("mode", ""), n), Table.ball_radius(_wide), _numbers.get_texture())
 
 
 ## One node for each of these numbers, and no other.
@@ -259,10 +319,13 @@ func _start_play(shot: Dictionary, mine: bool) -> void:
 		"angle": leaving.angle(), "power": clampf(leaving.length() / TOP_SPEED, 0.05, 1.0), "mine": mine,
 		"cue": not leaving.is_zero_approx(),
 	}
+	_hud_down = -1
+	_fill_hud()
 	_redraw()
 
 
 func _move_balls(at: float) -> void:
+	var down := 0
 	for n: int in _play["tracks"]:
 		var track: Dictionary = _play["tracks"][n]
 		var keys: PackedVector3Array = track["keys"]
@@ -273,18 +336,77 @@ func _move_balls(at: float) -> void:
 		var spot := _to_design * Tracks.sample(keys, maxf(at, 0.0))
 		if sunk > 0.0:
 			spot = spot.lerp(_cloth.transform * Table.POCKET_SPOTS[track["pocket"]], sunk)
+		if sunk >= 1.0:
+			down += 1
+		if ball.visible:
+			ball.roll(spot - ball.position)
 		ball.position = spot
 		ball.scale = Vector2.ONE * (1.0 - 0.5 * sunk)
 		ball.modulate.a = 1.0 - sunk
 		ball.visible = sunk < 1.0
+	if down != _hud_down:
+		_hud_down = down
+		_fill_hud()
 
 
 func _finish_play() -> void:
 	_play = {}
 	_status = Modes.status(_view, _your_seat)
 	_rest_balls()
+	for n: int in _balls:
+		_balls[n].face_up(FACE_UP_SECONDS)
+	_fill_hud()
 	_redraw()
 	_settle(_settle_round, _seq)
+
+
+# --- pocketed balls -----------------------------------------------------------
+
+## While a shot plays, the strip shows the table before it, less the balls that have dropped so far.
+func _fill_hud() -> void:
+	if _view.is_empty():
+		return
+	var view := _view
+	var on_table: Array = _view["balls"].keys()
+	if not _play.is_empty() and not _before.is_empty():
+		view = _before
+		var at := Time.get_ticks_msec() - float(_play["start"])
+		on_table = _before["balls"].keys().filter(func(n: int) -> bool:
+			var track: Variant = _play["tracks"].get(n)
+			return track == null or track["pocket"] < 0 or at < track["keys"][track["keys"].size() - 1].x + DROP_MS)
+	var trays := Modes.trays(view, on_table, _your_seat)
+	var places: Array = _metrics["trays"] if trays.size() > 1 else [_metrics["tray"]]
+	var label_width := 150.0 if trays.size() > 1 else 118.0
+	var rows: Array = []
+	for i in mini(trays.size(), places.size()):
+		var tray: Dictionary = trays[i]
+		var label := "Encaçapadas"
+		var note := ""
+		var border := Color.TRANSPARENT
+		if tray["group"] == "open":
+			label = "Mesa aberta"
+			note = "Lisas ou listradas"
+		elif tray["seat"] >= 0:
+			var group: String = Modes.GROUPS[tray["group"]]["name"]
+			label = _player_name(tray["seat"], label_width - 16.0)
+			note = "%s: falta a 8" % group if tray["left"] == 0 else "%s: faltam %d" % [group, tray["left"]]
+			if _turn_seats.has(tray["seat"]):
+				border = Palette.TURN
+		rows.append({"rect": places[i], "border": border, "label": label, "note": note, "balls": tray["balls"]})
+	_hud.show_rows(rows, view["mode"], _numbers.get_texture(), label_width)
+
+
+## Names are user input: plain text, on one line, shortened to the width.
+func _player_name(seat: int, width: float) -> String:
+	if seat == _your_seat:
+		return "Você"
+	var shown: String = _seats.get(seat, {}).get("name", "Lugar %d" % (seat + 1))
+	shown = shown.replace("\n", " ").left(32)
+	if _text_width(shown, 14.0) <= width:
+		return shown
+	while shown.length() > 1 and _text_width(shown + "…", 14.0) > width:
+		shown = shown.left(shown.length() - 1)
+	return shown + "…"
 
 
 # --- turn ---------------------------------------------------------------------
@@ -526,10 +648,40 @@ func _draw_over() -> void:
 				_over.draw_arc(cue, radius + 4.0 + beat, 0.0, TAU, 32, Palette.TURN, 2.5, true)
 		if _drag != "place":
 			_draw_cue(cue, _angle, 8.0 + _power * 90.0)
+	elif not _live.shown.is_empty():
+		_draw_other_aim(_live.shown["angle"], _live.shown["power"])
 	_draw_backdrop()
 	if mine:
 		_draw_controls()
+	elif not _live.shown.is_empty() and _play.is_empty():
+		_draw_other_spin(_live.shown["spin"])
 	_draw_status()
+
+
+## Where the other seat is aiming: their cue, pulled as far as their power, and the line to the first contact.
+func _draw_other_aim(angle: float, power: float) -> void:
+	var radius := Table.ball_radius(_wide)
+	var balls: Dictionary = _view["balls"].duplicate()
+	balls[0] = _to_design.affine_inverse() * _balls[0].position
+	var cue: Vector2 = _balls[0].position
+	var ghost: Vector2 = _to_design * Aim.ghost(balls, angle)["point"]
+	var soft := Color(Palette.TEXT, 0.6)
+	if cue.distance_to(ghost) > radius * 2.0:
+		var towards := cue.direction_to(ghost)
+		_over.draw_dashed_line(cue + towards * radius, ghost - towards * radius, soft, 1.5, 5.0, true, true)
+	_over.draw_arc(ghost, radius, 0.0, TAU, 32, soft, 1.5, true)
+	_draw_cue(cue, angle, 8.0 + power * 90.0)
+
+
+## Their effect on the cue ball, shown faded where this person's own control sits.
+func _draw_other_spin(spin: Vector2) -> void:
+	if spin.is_zero_approx():
+		return
+	var centre: Vector2 = _metrics["spin"]
+	var radius: float = _metrics["spin_radius"] * 0.8
+	_over.draw_circle(centre, radius, Color("fbf8f2", 0.5), true, -1.0, true)
+	_over.draw_circle(centre + Vector2(spin.x, -spin.y) * (radius - 7.0), 4.5, SPIN_DOT, true, -1.0, true)
+	_text(_over, centre + Vector2(0, radius + 15.0), "Efeito", 13, Color(Palette.TEXT, 0.7))
 
 
 ## The cue is long: it passes under the strips that hold the controls and the text.
@@ -555,23 +707,34 @@ func _draw_strike() -> void:
 	_draw_cue(at, _play["angle"], lerpf(lerpf(8.0, pull, back), 0.0, thrust * thrust))
 
 
-## gap is the distance from the ball to the tip, in table units.
+## gap is the distance from the ball to the tip, in table units. The butt is held above the cloth: the shadow runs
+## further from the cue the further along it is.
 func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
 	var unit: float = _cloth.scale.x
 	var back := -(_to_design.basis_xform(Vector2.from_angle(angle))).normalized()
 	var side := back.orthogonal()
+	if side.dot(Vector2(-1, -1)) < 0.0:
+		side = -side # towards the light
 	var tip := ball + back * (Table.ball_radius(_wide) + gap * unit)
-	var part := func(from: float, to: float, colour: Color, shift := Vector2.ZERO) -> void:
-		# The cue widens from 5 table units at the tip to 12 at the butt, over 500 of length.
-		var near := (2.5 + 3.5 * from / 500.0) * unit
-		var far := (2.5 + 3.5 * to / 500.0) * unit
-		var a := tip + shift + back * from * unit
-		var b := tip + shift + back * to * unit
-		_over.draw_colored_polygon(PackedVector2Array([a + side * near, b + side * far, b - side * far, a - side * near]),
-				colour)
-	part.call(0.0, 500.0, Color(0, 0, 0, 0.25), Vector2(4, 8) * unit)
-	part.call(0.0, 8.0, Color("5ec8e5"))
-	part.call(8.0, 320.0, Color("d9a05b"))
+	# The cue widens from 5 table units at the tip to 13 at the butt, over 500 of length.
+	var half := func(along: float) -> float: return (2.5 + 4.0 * along / 500.0) * unit
+	var spot := func(along: float, across: float) -> Vector2:
+		return tip + back * along * unit + side * across * half.call(along)
+	for layer: Array in [[1.9, 0.10], [1.0, 0.24]]:
+		var near: float = half.call(0.0) * layer[0]
+		var far: float = half.call(500.0) * layer[0]
+		var from := tip + Vector2(3, 5) * unit
+		var to := tip + back * 500.0 * unit + Vector2(20, 32) * unit
+		_over.draw_colored_polygon(PackedVector2Array([from + side * near, to + side * far, to - side * far,
+				from - side * near]), Color(0, 0, 0, layer[1]))
+	var part := func(from: float, to: float, colour: Color) -> void:
+		# A round rod: dark under, the colour in the middle, a shine towards the light.
+		for band: Array in [[-1.0, 1.0, colour.darkened(0.42)], [-0.45, 1.0, colour], [0.25, 0.62, colour.lightened(0.38)]]:
+			_over.draw_colored_polygon(PackedVector2Array([spot.call(from, band[1]), spot.call(to, band[1]),
+					spot.call(to, band[0]), spot.call(from, band[0])]), band[2])
+	part.call(0.0, 7.0, Color("5ec8e5"))
+	part.call(7.0, 20.0, Color("f4effa"))
+	part.call(20.0, 320.0, Color("d9a05b"))
 	part.call(320.0, 332.0, Color("d4af37"))
 	part.call(332.0, 500.0, BUTTON)
 
@@ -605,7 +768,7 @@ func _draw_controls() -> void:
 		var label := "Força: %d%%. Puxe e solte para tacar" % percent
 		if _must_call() and _pocket < 0:
 			label = "Toque na caçapa antes de tacar"
-		elif _text_width(label, 15) + _text_width(_status, 15) + 24.0 > bar.size.x:
+		elif _view["mode"] != "bola-8" and _text_width(label, 15) + _text_width(_status, 15) + 24.0 > bar.size.x:
 			label = "Força: %d%%" % percent # the status line needs the room
 		_text(_over, Vector2(bar.position.x, 490), label, 15, Palette.TEXT, -1)
 	else:
@@ -615,13 +778,16 @@ func _draw_controls() -> void:
 
 ## The line about the balls, always visible; on a narrow table it also asks for the pocket.
 func _draw_status() -> void:
-	if _wide:
+	# In Bola 8 the strip below already says it.
+	if _wide and _view["mode"] != "bola-8":
 		if _my_turn():
 			_text(_over, Vector2(_metrics["bar"].end.x, 490), _status, 15, Palette.TEXT, 1)
 		else:
 			_text(_over, Vector2(400, 446), _status, 18, Palette.TEXT)
 		return
-	var line := _status
+	if _wide:
+		return
+	var line := "" if _view["mode"] == "bola-8" else _status
 	if _must_call() and _pocket < 0:
 		line = "Toque na caçapa antes de tacar"
 	_text(_over, Vector2(190, 514), line, 16, Palette.TEXT)
