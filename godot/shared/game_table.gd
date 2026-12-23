@@ -8,6 +8,7 @@ signal animated(seq: int)
 signal failed(message: String)
 
 const Palette := preload("res://shared/palette.gd")
+const Sounds := preload("res://shared/sounds.gd")
 
 var _seq := 0
 var _your_seat: Variant = null
@@ -20,11 +21,13 @@ var _pending := false # an intent waits for the server
 var _settle_round := 0
 var _bold := FontVariation.new()
 var _feedback: Array[Tween] = [] # shakes, returns and the like, outside the main motion of a move
+var _sounds := Sounds.new()
 
 
 func _ready() -> void:
 	_bold.base_font = ThemeDB.fallback_font
 	_bold.variation_embolden = 0.8
+	add_child(_sounds)
 	get_viewport().size_changed.connect(_resize)
 	_resize()
 
@@ -84,6 +87,7 @@ func _on_settled() -> void:
 
 func apply_settings(message: Dictionary) -> void:
 	_reduced = message["reducedMotion"]
+	_sounds.volume = message["sfxVolume"]
 
 
 func apply_table(message: Dictionary) -> void:

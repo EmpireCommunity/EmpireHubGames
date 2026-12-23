@@ -17,6 +17,8 @@ const Tracks := preload("res://pool/tracks.gd")
 const PoolModel := preload("res://pool/model.gd")
 const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
+const ShotSounds := preload("res://pool/shot_sounds.gd")
+const Sounds := preload("res://shared/sounds.gd")
 
 var _failures := 0
 
@@ -42,6 +44,8 @@ func _run() -> void:
 	_test_trays()
 	_test_live_aim()
 	await _test_pool_table()
+	_test_shot_sounds()
+	await _test_sounds()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -404,6 +408,76 @@ func _test_pool_table() -> void:
 	table.queue_free()
 
 
+
+func _test_shot_sounds() -> void:
+	var track := func(keys: Array, pocket := -1) -> Dictionary:
+		var packed := PackedVector3Array()
+		for key: Array in keys:
+			packed.append(Vector3(key[0], key[1], key[2]))
+		return {"keys": packed, "pocket": pocket}
+	# As the server sends them: a still ball's first key is the blow that moves it.
+	var heard := ShotSounds.of({
+		0: track.call([[0, 500, 500], [100, 700, 500], [200, 800, 500], [260, 800, 500]]),
+		1: track.call([[200, 876, 500], [450, 1962, 500], [750, 1500, 500]]),
+		2: track.call([[0, 300, 300], [325, 40, 40]], 0),
+	})
+	_check(heard.map(func(entry: Dictionary) -> String: return entry["sound"]) == ["ball", "pocket", "rail"],
+			"a meeting on a sample's time, a pot and a rail, in time order")
+	_check(heard[0]["at"] == 200 and heard[0]["strength"] > 0.3, "the meeting is as loud as the faster ball")
+	var rolling := ShotSounds.of({
+		4: track.call([[0, 300, 500], [100, 400, 500], [200, 500, 500]]),
+		5: track.call([[0, 376, 500], [100, 476, 500], [200, 576, 500]]),
+	})
+	_check(rolling.is_empty(), "two balls rolling on together are not heard at every sample")
+	var straight := ShotSounds.of({
+		6: track.call([[0, 100, 500], [100, 300, 500], [200, 330, 500]]),
+		7: track.call([[0, 376, 500], [100, 376, 500], [200, 540, 500]]),
+	})
+	_check(straight.any(func(entry: Dictionary) -> bool: return entry["sound"] == "ball" and entry["at"] == 100),
+			"a straight-on blow is heard though nothing turns")
+	var resting := ShotSounds.of({3: track.call([[0, 40, 500], [1555, 40, 500]])})
+	_check(resting.is_empty(), "a ball that lies against a rail is silent")
+
+
+## Volume zero is silence, a hushed delay never plays, and a shot is heard at the hub's volume.
+func _test_sounds() -> void:
+	var sounds := Sounds.new()
+	var played: Array[String] = []
+	sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	root.add_child(sounds)
+	for sound: String in Sounds.STREAMS:
+		sounds.play(sound)
+	_check(played.size() == Sounds.STREAMS.size(), "every sound has a stream that plays")
+	played.clear()
+	sounds.volume = 0.0
+	sounds.play("tile")
+	sounds.volume = 1.0
+	sounds.play("ball", 0.05)
+	sounds.hush()
+	await create_timer(0.15).timeout
+	_check(played.is_empty(), "nothing at volume zero, nothing after a hush")
+	sounds.play("points")
+	sounds.volume = 0.0
+	_check(not sounds._voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "muting stops a clip")
+	played.clear()
+	sounds.queue_free()
+
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.5})
+	var view := {
+		"mode": "bola-8", "balls": [{"n": 0, "x": 450, "y": 500}], "ballInHand": null, "groups": [], "scores": [],
+	}
+	table.apply_update(Messages.parse(JSON.stringify({
+		"v": 1, "type": "update", "seq": 1, "view": view, "secret": null, "animate": true,
+		"events": [{"type": "shot", "seat": 1, "durationMs": 100, "tracks": [{"n": 0, "keys": [[0, 450, 500]]}]}],
+	})))
+	_check(played == ["strike"] and table._sounds.volume == 0.5, "the shot is heard at the hub's volume")
+	table.queue_free()
+	await create_timer(0.3).timeout # the audio server lets go of stopped voices a moment later
+
+
 ## The last hand's result goes away with a rematch, and a table opened right after a hand still closes its own.
 func _test_match_ending(view: Dictionary) -> void:
 	var ended := {"type": "round_end", "reason": "out", "winners": [0, 2], "points": 1, "knock": "simples",
@@ -425,4 +499,3 @@ func _test_match_ending(view: Dictionary) -> void:
 	late.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(late._reveal_shown and late._reveal_closes, "a late entry's panel closes by itself too")
 	late.queue_free()
-

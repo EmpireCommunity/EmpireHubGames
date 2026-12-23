@@ -4,6 +4,8 @@
 
 ### Added
 
+- Table sounds (Kenney, CC0, from EmpireAssets; `godot/sounds/CREDITS.md`) at the hub's `sfxVolume`, and the pool's
+  calls: the shot is heard from the server's track, with balls meeting, rails and pockets.
 - Dominoes table: tiles drawn as slabs with bevels, sunken pips, a brass pin and contact shadows, lit from the top left, that
   lift while dragged or played; a wooden table with relief, a rim and a rack under the hand, and the boneyard as a pile.
   Drawn in code, with no image files.

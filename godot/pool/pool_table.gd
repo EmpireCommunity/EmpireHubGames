@@ -9,6 +9,7 @@ const Tracks := preload("res://pool/tracks.gd")
 const Aim := preload("res://pool/aim.gd")
 const Ball := preload("res://pool/ball.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
+const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Numbers := preload("res://pool/numbers.gd")
 const Hud := preload("res://pool/hud.gd")
 
@@ -192,6 +193,7 @@ func apply_update(message: Dictionary) -> void:
 	_power = 0.0
 	_play = {}
 	_settle_round += 1
+	_sounds.hush() # a shot cut short stops being heard
 	_lens.close()
 	var legal: Dictionary = secret.get("legal", {})
 	_legal = [legal] if not legal.is_empty() and (legal["shot"] or legal["place"]) else []
@@ -208,6 +210,8 @@ func apply_update(message: Dictionary) -> void:
 	if not shot.is_empty() and message["animate"] and not _reduced:
 		_start_play(shot, mine)
 		return
+	if not shot.is_empty() and message["animate"]:
+		_sounds.play("strike") # reduced motion: the shot is heard once
 	_status = Modes.status(_view, _your_seat)
 	_rest_balls()
 	for n: int in _balls:
@@ -322,6 +326,11 @@ func _start_play(shot: Dictionary, mine: bool) -> void:
 	_hud_down = -1
 	_fill_hud()
 	_redraw()
+	var blow := STRIKE_MS / 1000.0
+	if _play["cue"]:
+		_sounds.play("strike", blow, maxf(_play["power"], 0.3))
+	for entry in ShotSounds.of(tracks):
+		_sounds.play(entry["sound"], blow + entry["at"] / 1000.0, entry["strength"])
 
 
 func _move_balls(at: float) -> void:
@@ -464,6 +473,7 @@ func _press_at(at: Vector2) -> void:
 	if not _play.is_empty():
 		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
 		if not _legal.is_empty():
+			_sounds.hush()
 			_finish_play()
 		return
 	if not _my_turn() or not _can_act():

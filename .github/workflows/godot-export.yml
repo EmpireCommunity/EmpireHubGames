@@ -47,6 +47,8 @@ jobs:
       - name: Test
         run: |
           set -euo pipefail
+          # Assets such as the sounds load only once imported, and a fresh checkout has nothing imported.
+          "$GODOT" --headless --path godot --import
           "$GODOT" --headless --path godot --script res://tests/run_tests.gd 2>&1 | tee test.log
           # Godot can exit 0 when a script fails to load or stops half way.
           if grep -qE '^(SCRIPT )?ERROR:' test.log; then exit 1; fi
