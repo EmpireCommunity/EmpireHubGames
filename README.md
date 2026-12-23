@@ -20,7 +20,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 |---|---|
 | `godot/main.gd` | Carregador: troca de cena a cada `load` |
 | `godot/shared/` | O que as mesas usam: mensagens do hub, composição larga e alta, toque, intenção pendente e texto |
-| `godot/pool/` | Cena da sinuca: mira, guia, força, efeito, caçapa indicada, bola na mão, lupa e a reprodução dos trajetos do servidor. A guia é só desenho: o cliente não simula física |
+| `godot/pool/` | Cena da sinuca: mira, guia, força, efeito, caçapa indicada, bola na mão, lupa, a reprodução dos trajetos do servidor, a faixa das bolas encaçapadas e a mira do outro jogador (`preview`). As bolas são um shader (`ball.gdshader`). A guia é só desenho: o cliente não simula física |
 | `godot/bridge/` | Cliente da ponte e leitura das mensagens; mensagem malformada é ignorada |
 | `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações; no modo Duplas, o placar de cada dupla e o fim de cada mão (`duplas.gd`; os lugares em `seats.gd`, parceiro à frente) |
 | `godot/checkers/` | Cena das damas, para os três modos: tabuleiro virado para quem joga, escolha do caminho, capturadas, animações |

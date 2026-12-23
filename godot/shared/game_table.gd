@@ -3,6 +3,7 @@ extends Node2D
 ## input in design units, the pending intent and the "animated" report. It knows no game.
 
 signal intent(seq: int, intent: Dictionary)
+signal preview(seq: int, preview: Dictionary)
 signal animated(seq: int)
 signal failed(message: String)
 
@@ -104,6 +105,11 @@ func apply_rejected(message: Dictionary) -> void:
 		return
 	_pending = false
 	_on_rejected()
+
+
+## Only games that show a move being prepared use it.
+func apply_preview(_message: Dictionary) -> void:
+	pass
 
 
 func apply_result(_message: Dictionary) -> void:

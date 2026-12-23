@@ -6,6 +6,10 @@
 
 - Dominoes table for Duplas: chips with names, partner across, each pair's score and the end of a hand with who went
   out, the points and the hands by pair. Seats now follow ux.md section 5 (next player on the right) in every mode.
+- Pool table: a strip with the pocketed balls, each player's group and what is left to pot, or the open table.
+- Pool table: balls drawn as lit spheres that roll with their number and stripe, contact shadows, relief on the wood,
+  cushions and pockets, and a cue with a shadow and height. Drawn in code and one shader, with no image files.
+- Pool table: the other player sees the aim being taken (`preview` of the bridge, at most 5 a second, only on change).
 - Godot skills for the agents, copied from hibi/godot-claude-kit at a fixed commit (`.claude/skills/README.md`), and LF line
   endings on every system.
 - `@empirehub/rules-pool` 0.3.0: `preview()` for the live aim of the seat to act, and a new turn on every shot and

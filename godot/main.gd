@@ -37,6 +37,9 @@ func _on_message(message: Dictionary) -> void:
 		"rejected":
 			if _game:
 				_game.apply_rejected(message)
+		"preview":
+			if _game:
+				_game.apply_preview(message)
 		"result":
 			if _game:
 				_game.apply_result(message)
@@ -47,6 +50,7 @@ func _load(game_id: String) -> void:
 		# A deferred "animated" of the old table must not reach the hub as if it were the new one's.
 		_game.intent.disconnect(_bridge.send_intent)
 		_game.animated.disconnect(_bridge.send_animated)
+		_game.preview.disconnect(_bridge.send_preview)
 		_game.failed.disconnect(_bridge.send_error)
 		remove_child(_game)
 		_game.queue_free()
@@ -57,6 +61,7 @@ func _load(game_id: String) -> void:
 	_game = SCENES[game_id].instantiate()
 	_game.intent.connect(_bridge.send_intent)
 	_game.animated.connect(_bridge.send_animated)
+	_game.preview.connect(_bridge.send_preview)
 	_game.failed.connect(_bridge.send_error)
 	add_child(_game)
 	if not _settings.is_empty():
