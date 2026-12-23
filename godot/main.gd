@@ -1,0 +1,57 @@
+extends Node
+## Scene loader: one scene per game, switched by the hub's "load".
+
+const SCENES := {"domino": preload("res://domino/domino.tscn")}
+
+@onready var _bridge: Node = $Bridge
+
+var _game: Node
+var _table := {}
+var _settings := {}
+
+
+func _ready() -> void:
+	_bridge.received.connect(_on_message)
+	_bridge.start()
+
+
+func _on_message(message: Dictionary) -> void:
+	match message["type"]:
+		"load":
+			_load(message["gameId"])
+		"table":
+			_table = message
+			if _game:
+				_game.apply_table(message)
+		"settings":
+			_settings = message
+			if _game:
+				_game.apply_settings(message)
+		"update":
+			if _game:
+				_game.apply_update(message)
+		"rejected":
+			if _game:
+				_game.apply_rejected(message)
+		"result":
+			if _game:
+				_game.apply_result(message)
+
+
+func _load(game_id: String) -> void:
+	if _game:
+		remove_child(_game)
+		_game.queue_free()
+		_game = null
+	if not SCENES.has(game_id):
+		_bridge.send_error("unknown game: " + game_id.left(64))
+		return
+	_game = SCENES[game_id].instantiate()
+	_game.intent.connect(_bridge.send_intent)
+	_game.animated.connect(_bridge.send_animated)
+	_game.failed.connect(_bridge.send_error)
+	add_child(_game)
+	if not _settings.is_empty():
+		_game.apply_settings(_settings)
+	if not _table.is_empty():
+		_game.apply_table(_table)
