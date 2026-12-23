@@ -2,6 +2,8 @@
 
 Games application for EmpireHub.
 
+> **Estado (2026-12-23):** nenhum jogo criado. Os jogos serão feitos em Godot e exportados para a web (`docs/project-planning-and-instructions/REPLANNING.md` do EmpireHub); o texto abaixo descreve o desenho anterior, com templates da `EmpireEngine`. A pasta `EmpireGamesDevelopment/` daqui é uma cópia vazia: o guia fica no repositório EmpireHubGamesDevelopment.
+
 ## Visão Geral
 
 Guarda os **cartuchos** do EmpireHub: cada jogo é praticamente só lógica/regras (`GameLogic.ts`) — quem renderiza é o `EmpireClient` usando os templates da `EmpireEngine` (veja [`ARCHITECTURE.md`](../../../docs/project-planning-and-instructions/ARCHITECTURE.md)). Um jogo pode trazer cena e/ou assets próprios quando precisar de algo fora do repertório genérico da Engine — é uma válvula de escape, não a regra. Hoje o diretório só contém a documentação/template de referência (`EmpireGamesDevelopment/`); ainda não existe uma pasta de jogo real.
