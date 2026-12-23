@@ -24,7 +24,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/bridge/` | Cliente da ponte e leitura das mensagens; mensagem malformada é ignorada |
 | `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações; no modo Duplas, o placar de cada dupla e o fim de cada mão (`duplas.gd`; os lugares em `seats.gd`, parceiro à frente) |
 | `godot/checkers/` | Cena das damas, para os três modos: tabuleiro virado para quem joga, escolha do caminho, capturadas, animações |
-| `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho, da orientação, da bola fantasma, dos trajetos e do toque até a intenção: `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
+| `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho, da orientação, da bola fantasma, dos trajetos e do toque até a intenção: `godot --headless --path godot --import` (num checkout novo, para os sons) e `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
 | `godot/sounds/` | Os sons das mesas, com licenças e `assets.lock.json`; vêm do EmpireAssets por `tools/sounds.sh`, sem edição (quem toca é `shared/sounds.gd`) |
 | `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers` e `rules/pool` (fora do export) |
 
