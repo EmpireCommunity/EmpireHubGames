@@ -1,0 +1,72 @@
+name: Godot web export
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8-stable
+  # From SHA512-SUMS.txt of the 4.8-stable release in godotengine/godot-builds.
+  GODOT_EDITOR_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+  GODOT_TEMPLATES_SHA512: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
+
+jobs:
+  export:
+    name: Export web build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Godot and the web templates
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          editor="Godot_v${GODOT_VERSION}_linux.x86_64"
+          templates="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -O "$base/$editor.zip" -O "$base/$templates"
+          echo "$GODOT_EDITOR_SHA512  $editor.zip" | sha512sum -c -
+          echo "$GODOT_TEMPLATES_SHA512  $templates" | sha512sum -c -
+          unzip -q "$editor.zip"
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$dest"
+          unzip -q -j "$templates" 'templates/web_nothreads_*' templates/version.txt -d "$dest"
+          echo "GODOT=$RUNNER_TEMP/$editor" >> "$GITHUB_ENV"
+
+      - name: Export
+        run: |
+          set -euo pipefail
+          mkdir -p build/web
+          "$GODOT" --headless --path godot --import
+          "$GODOT" --headless --path godot --export-release Web ../build/web/index.html 2>&1 | tee export.log
+          # Godot can exit 0 after a failed export.
+          ! grep -q '^ERROR:' export.log
+          for f in index.html index.js index.wasm index.pck; do test -s "build/web/$f"; done
+
+      - name: Report size
+        run: |
+          {
+            echo "| File | Bytes | gzip -9 |"
+            echo "|---|---:|---:|"
+            for f in build/web/*; do
+              echo "| ${f##*/} | $(stat -c %s "$f") | $(gzip -9 -c "$f" | wc -c) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-build
+          path: build/web
+          if-no-files-found: error
+          retention-days: 7
