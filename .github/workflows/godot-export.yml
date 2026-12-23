@@ -51,7 +51,7 @@ jobs:
           "$GODOT" --headless --path godot --import
           "$GODOT" --headless --path godot --export-release Web ../build/web/index.html 2>&1 | tee export.log
           # Godot can exit 0 after a failed export.
-          ! grep -q '^ERROR:' export.log
+          if grep -q '^ERROR:' export.log; then exit 1; fi
           for f in index.html index.js index.wasm index.pck; do test -s "build/web/$f"; done
 
       - name: Report size
