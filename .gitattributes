@@ -1,0 +1,2 @@
+# The bash scripts and GDScript need LF on Windows too.
+* text=auto eol=lf

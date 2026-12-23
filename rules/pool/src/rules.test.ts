@@ -287,6 +287,63 @@ describe("ball in hand", () => {
   });
 });
 
+describe("preview of a move", () => {
+  const balls = [ball(0, 450, 500), ball(1, 1000, 500), ball(9, 1400, 800), ball(8, 1700, 200)];
+  const aiming = { angle: 1.2, power: 0, spin: { x: 0.3, y: -0.4 } };
+  const inHand = position(balls, { ballInHand: "anywhere" });
+
+  it("lets the aim and a free spot for the cue ball through, rebuilt and without touching the state", () => {
+    const raw = { ...aiming, cue: { x: 600, y: 600 } };
+    const shown = rules.preview!(inHand, 0, raw);
+    expect(shown).toEqual(raw);
+    expect(shown).not.toBe(raw);
+    expect(rules.preview!(position(balls), 0, aiming)).toEqual(aiming);
+  });
+
+  it.each([
+    ["is not an object", "aim"],
+    ["carries another key", { ...aiming, type: "shot" }],
+    ["has an angle that is not a number", { ...aiming, angle: "1.2" }],
+    ["has a power above 1", { ...aiming, power: 1.01 }],
+    ["has spin outside the circle", { ...aiming, spin: { x: 1, y: 1 } }],
+    ["has an extra key in the spin", { ...aiming, spin: { x: 0, y: 0, z: 0 } }],
+    ["puts the cue ball on another ball", { ...aiming, cue: { x: 1010, y: 500 } }],
+    ["puts the cue ball off the table", { ...aiming, cue: { x: -5, y: 500 } }],
+  ])("drops one that %s", (_name, raw) => {
+    expect(rules.preview!(inHand, 0, raw)).toBeNull();
+  });
+
+  it("drops one from the other seat, one after the match and a placement without ball in hand", () => {
+    expect(rules.preview!(inHand, 1, aiming)).toBeNull();
+    expect(rules.preview!(rules.forfeit(inHand, 1, ctx).state, 0, aiming)).toBeNull();
+    expect(rules.preview!(position(balls), 0, { ...aiming, cue: { x: 600, y: 600 } })).toBeNull();
+  });
+});
+
+describe("the clock of a turn", () => {
+  const balls = [ball(0, 1500, 750), ball(1, 1800, 900), ball(2, 300, 300), ball(10, 300, 700), ball(8, 1000, 200)];
+
+  it.each([
+    ["keeps the table", strike(Math.atan2(1, 2), 0.25), 0],
+    ["passes the turn", strike(Math.PI, 0.1), 1],
+  ])("starts again after the balls of a shot that %s", (_name, intent, turn) => {
+    const after = play(position(balls, { groups: GROUPS }), intent);
+    expect(after.state.turn).toBe(turn);
+    const [shown] = after.events;
+    expect(shown?.type === "shot" && shown.durationMs).toBeGreaterThan(0);
+    expect(after.newTurn).toEqual({ delayMs: shown?.type === "shot" && shown.durationMs });
+  });
+
+  it("does not start again when the cue ball is only placed", () => {
+    const moved = play(position(balls, { ballInHand: "anywhere" }), { type: "place", x: 600, y: 600 });
+    expect(moved.newTurn).toBeUndefined();
+  });
+
+  it("starts at once after a timeout", () => {
+    expect(rules.timeout(position(balls), 0, ctx).newTurn).toEqual({ delayMs: 0 });
+  });
+});
+
 describe("groups and turns", () => {
   // Each object ball sits on the line from the cue ball to the bottom right pocket.
   const inLine = (n: number) => [ball(0, 1500, 750), ball(n, 1800, 900), ball(2, 300, 300), ball(10, 300, 700)];
