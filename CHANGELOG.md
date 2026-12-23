@@ -7,4 +7,9 @@
 - Dominoes table in Godot, driven only by the hub bridge: bridge client, scene loader, chain that folds at the table
   edge, hand, draw, pass, spectator view, round-end reveal, wide and tall layouts, reduced motion.
 - Development page (`godot/dev/`) that plays the hub side of the bridge with recorded messages, outside the export.
+- `@empirehub/rules-pool` 0.2.0: the `bola-9` mode after the WPA rules and the `regra-brasileira` mode after the CBBS rules.
+- `@empirehub/rules-domino` 0.2.0: the `duplas` mode, two against two to 6 points, with a README citing its sources.
+- `@empirehub/rules-pool` 0.1.0 in `rules/pool/`: pool with the `bola-8` mode after the WPA rules, and the server side shot simulation with tracks.
+- `@empirehub/rules-checkers` 0.1.0 in `rules/checkers/`: Brazilian draughts after the IDF rules, with the `brasileira`, `relampago` and `perde-ganha` modes, the official draw counters and repetition.
+- `@empirehub/rules-domino` 0.1.0 in `rules/domino/`: dominoes rules with the Compra (`draw`) and Bloqueio (`block`) modes for 2 to 4 seats, including blocked rounds, leavers and timeouts.
 - Godot 4.8 project in `godot/` with an empty scene and a CI job that exports it for the web, and a secret scan job.

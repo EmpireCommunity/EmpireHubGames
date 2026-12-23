@@ -1,0 +1,13 @@
+{
+  "name": "@empirehub/rules-pool",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@empirehub/shared-types": "workspace:*"
+  }
+}
