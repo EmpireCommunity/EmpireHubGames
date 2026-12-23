@@ -6,6 +6,8 @@
 
 - Dominoes table for Duplas: chips with names, partner across, each pair's score and the end of a hand with who went
   out, the points and the hands by pair. Seats now follow ux.md section 5 (next player on the right) in every mode.
+- Dominoes table, all modes: every other seat's chip carries the player's name; the hand's closing tile is seen before
+  the next hand, and its result stays for 6 s or until tapped.
 - Pool table: a strip with the pocketed balls, each player's group and what is left to pot, or the open table.
 - Pool table: balls drawn as lit spheres that roll with their number and stripe, contact shadows, relief on the wood,
   cushions and pockets, and a cue with a shadow and height. Drawn in code and one shader, with no image files.

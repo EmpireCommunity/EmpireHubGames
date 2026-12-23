@@ -30,3 +30,17 @@ static func award(points: int, team: String) -> String:
 	if points <= 0 or team.is_empty():
 		return "Empate: ninguém pontua"
 	return "+%d para %s" % [points, team]
+
+
+## The chain with the tile that closed the hand on its end, turned so that the pips meet. The update that
+## ends a hand already deals the next one, so the table builds this from what it was showing.
+static func closed_chain(chain: Array, tile: Array, end: String) -> Array:
+	var closed := chain.duplicate()
+	if closed.is_empty():
+		return [tile]
+	var turned := [tile[1], tile[0]]
+	if end == "left":
+		closed.push_front(tile if tile[1] == closed[0][0] else turned)
+	else:
+		closed.push_back(tile if tile[0] == closed[-1][1] else turned)
+	return closed

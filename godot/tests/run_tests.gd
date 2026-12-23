@@ -96,9 +96,9 @@ func _test_chain_layout() -> void:
 			tiles.append([a, b])
 	# The chain areas of the two compositions. The shorter ones sit behind a two-row hand (9 tiles or more),
 	# which leaves at most 18 of the 28 tiles for the chain.
-	var areas := [[Rect2(60, 44, 600, 316), 40.0, 28], [Rect2(60, 44, 600, 258), 40.0, 18],
+	var areas := [[DominoTable.WIDE["chain"], 40.0, 28], [Rect2(96, 64, 564, 238), 40.0, 18],
 			[Rect2(8, 56, 364, 296), 32.0, 28], [Rect2(8, 56, 364, 240), 32.0, 18],
-			[DominoTable.WIDE_PAIRS_CHAIN, 40.0, 28], [DominoTable.TALL_PAIRS_CHAIN, 32.0, 28]]
+			[DominoTable.TALL_PAIRS_CHAIN, 32.0, 28]]
 	for run in 60:
 		for i in range(tiles.size() - 1, 0, -1):
 			var j := random.randi_range(0, i)
@@ -247,12 +247,11 @@ func _test_seats() -> void:
 	var order := Seats.order(players, 1).map(func(player: Dictionary) -> int: return player["seat"])
 	_check(order == [1, 2, 3, 0], "own seat first, then the playing order")
 	for wide: bool in [true, false]:
-		for pairs: bool in [true, false]:
-			var places := Seats.places(3, wide, pairs)
-			var right: Vector2 = places[0]["center"]
-			var across: Vector2 = places[1]["center"]
-			var left: Vector2 = places[2]["center"]
-			_check(left.x < across.x and across.x < right.x, "next player right, partner across, previous left")
+		var places := Seats.places(3, wide)
+		var right: Vector2 = places[0]["center"]
+		var across: Vector2 = places[1]["center"]
+		var left: Vector2 = places[2]["center"]
+		_check(left.x < across.x and across.x < right.x, "next player right, partner across, previous left")
 
 
 func _test_duplas() -> void:
@@ -296,6 +295,45 @@ func _test_duplas_table() -> void:
 	_check(table._reveal.get("points") == 2 and table._reveal.get("knock") == "carroca", "the hand's end is kept")
 	table._press_at(table._reveal_panel().get_center())
 	_check(table._reveal.is_empty(), "a tap closes the reveal, over the next hand")
+	table.queue_free()
+	await _test_hand_ending(view)
+
+
+## The closing tile is seen before the next hand, and the result outlives the next player's move.
+func _test_hand_ending(view: Dictionary) -> void:
+	_check(Duplas.closed_chain([[6, 6]], [3, 6], "right") == [[6, 6], [6, 3]], "turned to meet on the right")
+	_check(Duplas.closed_chain([[6, 6]], [6, 3], "left") == [[3, 6], [6, 6]], "and on the left")
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 1, "turnSeats": [2], "seats": [0, 1, 2, 3].map(
+			func(seat: int) -> Dictionary: return {"seat": seat, "name": "P%d" % seat, "connected": true})})
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	for wide: bool in [true, false]:
+		table._wide = wide
+		var chips: Dictionary = table._chips()
+		_check(chips.keys() == [2, 3, 0], "chips follow the playing order from the bottom seat")
+		_check(chips[0]["center"].x < chips[3]["center"].x and chips[3]["center"].x < chips[2]["center"].x,
+				"next on the right, partner across")
+	update.merge({"seq": 2, "animate": true, "view": view.merged({"round": 2, "chain": []}, true), "events": [
+		{"type": "play", "seat": 2, "tile": [6, 1], "end": "right"},
+		{"type": "round_end", "reason": "out", "winners": [2, 0], "points": 1, "knock": "simples",
+			"hands": [{"seat": 2, "tiles": [], "pips": 0}]},
+	]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._view["chain"] == [[6, 6], [6, 1]] and not table._reveal_shown,
+			"the finished chain stays, with the closing tile")
+	await create_timer(table.MOVE + table.CLOSE_HOLD + 0.1).timeout
+	_check(table._view["round"] == 2 and table._reveal_shown, "then the next hand, under the result")
+	update.merge({"seq": 3, "view": view.merged({"round": 2, "chain": [[5, 5]]}, true),
+			"events": [{"type": "play", "seat": 0, "tile": [5, 5], "end": "right"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._reveal_shown and not table._reveal.is_empty(), "the opener's play does not close the result")
+	table._close_reveal(table._reveal_id)
+	_check(table._reveal.is_empty(), "its time does")
+	_check(table._name_fit(0, 15.0, 4000.0) == "P0", "a short name is whole")
+	table._seats[0] = {"name": "x".repeat(40)}
+	_check(table._name_fit(0, 15.0, 4000.0) == "x".repeat(32) + "…", "a cut name says so")
 	table.queue_free()
 
 

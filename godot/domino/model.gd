@@ -99,8 +99,8 @@ static func events(value: Array) -> Array[Dictionary]:
 		match entry["type"]:
 			"play":
 				var played := tile(entry.get("tile"))
-				if not played.is_empty() and Messages.is_natural(entry.get("seat")):
-					parsed.append({"type": "play", "seat": int(entry["seat"]), "tile": played})
+				if not played.is_empty() and Messages.is_natural(entry.get("seat")) and entry.get("end") in ["left", "right"]:
+					parsed.append({"type": "play", "seat": int(entry["seat"]), "tile": played, "end": entry["end"]})
 			"draw", "pass", "eliminated":
 				if Messages.is_natural(entry.get("seat")):
 					parsed.append({"type": entry["type"], "seat": int(entry["seat"])})
