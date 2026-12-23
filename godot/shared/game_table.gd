@@ -187,6 +187,12 @@ func _text(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Co
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
+## The width of a text in design units.
+func _text_width(text: String, size: float) -> float:
+	var pixels := maxi(1, roundi(size * scale.x))
+	return _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x / scale.x
+
+
 func _panel(canvas: CanvasItem, rect: Rect2, fill: Color, border := Color.TRANSPARENT, border_width := 0) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill

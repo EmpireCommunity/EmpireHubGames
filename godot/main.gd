@@ -4,6 +4,7 @@ extends Node
 const SCENES := {
 	"domino": preload("res://domino/domino.tscn"),
 	"checkers": preload("res://checkers/checkers.tscn"),
+	"pool": preload("res://pool/pool.tscn"),
 }
 
 @onready var _bridge: Node = $Bridge
