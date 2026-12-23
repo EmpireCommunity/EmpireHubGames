@@ -356,4 +356,4 @@ func _test_sounds() -> void:
 	})))
 	_check(played == ["strike"] and table._sounds.volume == 0.5, "the shot is heard at the hub's volume")
 	table.queue_free()
-	await process_frame
+	await create_timer(0.3).timeout # the audio server lets go of stopped voices a moment later
