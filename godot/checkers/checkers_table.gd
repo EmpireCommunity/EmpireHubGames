@@ -24,6 +24,7 @@ const CAPTURE := 0.3
 
 @onready var _board: Node2D = $Board
 @onready var _underlay: Node2D = $Underlay
+@onready var _piles: Node2D = $Piles
 @onready var _pieces: Node2D = $Pieces
 @onready var _overlay: Node2D = $Overlay
 
@@ -42,6 +43,8 @@ var _dragged := false # the sent piece already stands at its destination
 
 func _ready() -> void:
 	_underlay.draw.connect(_draw_underlay)
+	_piles.material = Piece.disc_material()
+	_piles.draw.connect(_draw_piles)
 	_overlay.draw.connect(_draw_overlay)
 	super()
 
@@ -85,7 +88,7 @@ func apply_update(message: Dictionary) -> void:
 	_settle_round += 1
 
 	var moving: bool = message["animate"] and not _reduced
-	_board.place(_metrics["origin"], _metrics["cell"])
+	_board.place(_metrics["origin"], _metrics["cell"], _trays())
 	_flipped = _your_seat != null and _view["black"] == _your_seat
 	var duration := _sync_pieces(move if moving else {}, arrived)
 	_auto_select()
@@ -96,7 +99,7 @@ func apply_update(message: Dictionary) -> void:
 func _refresh(_animate: bool) -> void:
 	if not is_node_ready():
 		return
-	_board.place(_metrics["origin"], _metrics["cell"])
+	_board.place(_metrics["origin"], _metrics["cell"], _trays())
 	if _view.is_empty():
 		return
 	_flipped = _your_seat != null and _view["black"] == _your_seat
@@ -122,7 +125,7 @@ func _on_rejected() -> void:
 	if _reduced:
 		node.position = rest
 		return
-	_feedback_tween(node).tween_property(node, "position", rest, MOVE)
+	_glide(_feedback_tween(node), node, rest, MOVE, 0.0)
 	_shake(node, rest, MOVE)
 
 
@@ -178,6 +181,7 @@ func _sync_pieces(move: Dictionary, arrived: bool) -> float:
 		node.position = _center(square)
 		node.scale = size
 		node.z_index = 0
+		node.lift = 0.0
 
 	if mover == null:
 		return 0.0
@@ -192,13 +196,10 @@ func _walk(mover: Node2D, path: Array, arrived: bool, becomes: String) -> float:
 		mover.position = _center(path[0])
 		var step := minf(MOVE, PATH_MAX / (path.size() - 1))
 		for i in range(1, path.size()):
-			_motion.tween_property(mover, "position", _center(path[i]), step).set_trans(Tween.TRANS_SINE)
+			_glide(_motion, mover, _center(path[i]), step, 0.0)
 			duration += step
 	if not _leaving.is_empty():
-		var taken := {"w": PIECES_PER_SIDE, "b": PIECES_PER_SIDE}
-		for piece: String in _view["board"]:
-			if piece != ".":
-				taken[piece.to_lower()] -= 1
+		var taken := _taken()
 		var placed := {"w": 0, "b": 0}
 		for i in _leaving.size():
 			var node := _leaving[i]
@@ -206,8 +207,10 @@ func _walk(mover: Node2D, path: Array, arrived: bool, becomes: String) -> float:
 			var index: int = taken[side] - _in_flight[side] + placed[side]
 			placed[side] += 1
 			var tweener := _motion if i == 0 else _motion.parallel()
+			node.z_index = 1
 			tweener.tween_property(node, "position", _pile_spot(side, index), CAPTURE)
-			_motion.parallel().tween_property(node, "scale", Piece.scale_for(_metrics["radius"] / 0.34), CAPTURE)
+			_motion.parallel().tween_property(node, "scale", Piece.scale_for(_metrics["radius"] / Piece.SIZE), CAPTURE)
+			_motion.parallel().tween_method(node.hop.bind(0.0), 0.0, 1.0, CAPTURE)
 		duration += CAPTURE
 	_motion.tween_callback(_land.bind(mover, becomes))
 	# Keeps the tween valid when nothing else moves.
@@ -243,6 +246,37 @@ func _pile_spot(side: String, index: int) -> Vector2:
 	return first + step * index
 
 
+## A piece on its way: it rises and comes down on arrival. `from` is how high it starts.
+func _glide(tween: Tween, node: Node2D, to: Vector2, seconds: float, from: float) -> void:
+	tween.tween_property(node, "position", to, seconds).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_method(node.hop.bind(from), 0.0, 1.0, seconds)
+
+
+## How many pieces of each colour are off the board.
+func _taken() -> Dictionary:
+	var taken := {"w": PIECES_PER_SIDE, "b": PIECES_PER_SIDE}
+	for piece: String in _view["board"]:
+		if piece != ".":
+			taken[piece.to_lower()] -= 1
+	return taken
+
+
+## The same, without the ones still flying to their tray.
+func _resting(side: String) -> int:
+	return maxi(0, _taken()[side] - _in_flight[side])
+
+
+## The slot behind each pile, long enough for every piece of a colour and the count.
+func _trays() -> Array[Rect2]:
+	var trays: Array[Rect2] = []
+	for end: String in ["top", "bottom"]:
+		var first: Vector2 = _metrics[end]
+		var step: Vector2 = _metrics[end + "_step"]
+		var last := first + step * (PIECES_PER_SIDE - 1) + step.normalized() * (36.0 if _wide else 30.0)
+		trays.append(Rect2(first, Vector2.ZERO).expand(last).grow(_metrics["radius"] + 6.0))
+	return trays
+
+
 # --- choosing -----------------------------------------------------------------
 
 ## With a single piece able to move there is nothing to choose: its squares show at once.
@@ -257,6 +291,7 @@ func _redraw() -> void:
 		var node: Node2D = _nodes[square]
 		node.set_look(node.side, node.king, Palette.TURN if starts.has(square) else Color.TRANSPARENT)
 	_underlay.queue_redraw()
+	_piles.queue_redraw()
 	_overlay.queue_redraw()
 
 
@@ -271,20 +306,14 @@ func _draw_underlay() -> void:
 	for square: int in ([_view["last"][0], _view["last"][-1]] if not _view["last"].is_empty() else []):
 		_underlay.draw_rect(_square_rect(square, 0.04), Palette.LAST, false, _metrics["cell"] * 0.065)
 
-	var taken := {"w": PIECES_PER_SIDE, "b": PIECES_PER_SIDE}
-	for piece: String in _view["board"]:
-		if piece != ".":
-			taken[piece.to_lower()] -= 1
 	for side: String in ["w", "b"]:
-		var shown: int = maxi(0, taken[side] - _in_flight[side])
-		for i in shown:
-			Piece.draw_disc(_underlay, _pile_spot(side, i), _metrics["radius"], side)
-		if shown > 0:
-			var last := _pile_spot(side, shown - 1)
-			var beside := Vector2(28, 0)
-			if _wide:
-				beside = Vector2(0, 32 if side == _bottom_side() else -32)
-			_text(_underlay, last + beside, str(shown), 18.0, Palette.TEXT)
+		var shown := _resting(side)
+		var beside := Vector2(28, 0)
+		if _wide:
+			beside = Vector2(0, 32 if side == _bottom_side() else -32)
+		# An empty tray says so where its first piece will rest.
+		var at := _pile_spot(side, shown - 1) + beside if shown > 0 else _pile_spot(side, 0)
+		_text(_underlay, at, str(shown), 18.0, Palette.TEXT)
 
 	if _prefix.is_empty():
 		return
@@ -295,6 +324,16 @@ func _draw_underlay() -> void:
 		_underlay.draw_rect(_square_rect(_prefix[i], 0.06), Color(Palette.TURN, 0.45))
 	for square: int in way.slice(_prefix.size()) + offered["forks"]:
 		_dashed(_underlay, _square_rect(square, 0.06), 0.22)
+
+
+func _draw_piles() -> void:
+	if _view.is_empty():
+		return
+	for side: String in ["w", "b"]:
+		for i in _resting(side):
+			var at := _pile_spot(side, i)
+			Piece.draw_shadow(_piles, at, _metrics["radius"])
+			Piece.draw_disc(_piles, at, _metrics["radius"], side)
 
 
 ## The squares of a multiple capture carry their order along the path.
@@ -357,6 +396,7 @@ func _drag_to(at: Vector2) -> void:
 	var node: Node2D = _nodes[_press["square"]]
 	node.position = at
 	node.z_index = 5
+	node.lift = 1.0
 
 
 func _release_at(at: Vector2, canceled: bool) -> void:
@@ -373,8 +413,9 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 			return
 		if _reduced:
 			node.position = _center(square)
+			node.lift = 0.0
 		else:
-			_feedback_tween(node).tween_property(node, "position", _center(square), MOVE)
+			_glide(_feedback_tween(node), node, _center(square), MOVE, node.lift)
 	elif not canceled and press["chosen"]:
 		# A second tap on the piece: its own square may end a capture; otherwise start over.
 		if _choose(PathChoice.tap(_legal, _prefix, square)):
@@ -401,7 +442,12 @@ func _send(path: Array, dragged: bool) -> void:
 	_sent = path
 	_dragged = dragged
 	if dragged:
-		_nodes[path[0]].position = _center(path[-1])
+		var node: Node2D = _nodes[path[0]]
+		node.position = _center(path[-1])
+		if _reduced:
+			node.lift = 0.0
+		else:
+			_feedback_tween(node).tween_property(node, "lift", 0.0, 0.12)
 	_emit_intent({"type": "move", "path": path})
 	_auto_select()
 	_redraw()
