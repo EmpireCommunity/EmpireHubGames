@@ -4,6 +4,7 @@
 
 ### Added
 
+- CI fails when `index.pck` passes 2 MiB or the compressed web download passes 12 MiB, and shows both sizes.
 - Pool table: a strip with the pocketed balls, each player's group and what is left to pot, or the open table.
 - Pool table: balls drawn as lit spheres that roll with their number and stripe, contact shadows, relief on the wood,
   cushions and pockets, and a cue with a shadow and height. Drawn in code and one shader, with no image files.
