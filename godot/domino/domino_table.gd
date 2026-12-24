@@ -8,6 +8,8 @@ const Tiles := preload("res://domino/palette.gd")
 const TileView := preload("res://domino/tile_view.gd")
 const Seats := preload("res://domino/seats.gd")
 const Duplas := preload("res://domino/duplas.gd")
+const TileArt := preload("res://domino/tile_art.gd")
+const Baked := preload("res://baked.gd")
 
 # Safe areas (ux.md): wide when the canvas is at least as wide as it is tall.
 const WIDE := {
@@ -62,9 +64,15 @@ var _goals := {} # id -> where each tile rests
 var _hand_top := 0.0
 var _rack := Rect2() # the ledge the hand stands on
 var _motion: Tween
+var _art := TileArt.new()
+var _table_art: Node2D # the wooden table, drawn once
 
 
 func _ready() -> void:
+	_table_art = Baked.new(_board)
+	add_child(_table_art)
+	move_child(_table_art, 0)
+	add_child(_art)
 	_underlay.draw.connect(_draw_underlay)
 	_overlay.draw.connect(_draw_overlay)
 	super()
@@ -77,6 +85,10 @@ func _design_size() -> Vector2:
 
 func _set_visible_area(area: Rect2) -> void:
 	_board.visible_area = area
+	_table_art.fit(area, scale.x)
+	if _art.fit(scale.x):
+		for node: Node2D in _nodes.values():
+			node.queue_redraw()
 
 
 func _on_table_changed() -> void:
@@ -412,10 +424,11 @@ func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) ->
 		var node: Node2D = _nodes.get(id)
 		var fresh := node == null
 		if fresh:
-			node = TileView.new()
+			node = TileView.new(_art)
 			_tiles_root.add_child(node)
 			_nodes[id] = node
 		node.set_values(goal["values"])
+		node.rest_width = goal["width"]
 		node.ring = goal["ring"]
 		node.modulate = Color(0.66, 0.66, 0.66) if goal["dim"] else Color.WHITE
 		node.z_index = 0
@@ -471,8 +484,9 @@ func _stack(goals: Dictionary) -> void:
 
 ## A face-down tile going from the boneyard to another seat.
 func _fly_back(from: Vector2, to: Vector2) -> void:
-	var node: Node2D = TileView.new()
+	var node := TileView.new(_art)
 	node.position = from
+	node.rest_width = 24.0
 	node.scale = TileView.scale_for(24.0)
 	_overlay.add_child(node)
 	var tween := node.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
@@ -537,10 +551,11 @@ func _build_reveal() -> void:
 		var room := row.size.x - names - _pips_width()
 		var step := minf(24.0, room / maxi(held.size(), 1))
 		for j in held.size():
-			var node: Node2D = TileView.new()
+			var node := TileView.new(_art)
 			node.set_values(held[j])
 			node.position = Vector2(row.position.x + names + step * (j + 0.5), row.get_center().y)
-			node.scale = TileView.scale_for(minf(step - 2.0, 20.0 if not _pairs() else 18.0))
+			node.rest_width = minf(step - 2.0, 20.0 if not _pairs() else 18.0)
+			node.scale = TileView.scale_for(node.rest_width)
 			_overlay.add_child(node)
 			_reveal_nodes.append(node)
 
@@ -548,8 +563,11 @@ func _build_reveal() -> void:
 # --- drawing ----------------------------------------------------------------
 
 func _back(canvas: CanvasItem, center: Vector2, width: float, alpha := 1.0) -> void:
-	canvas.draw_set_transform(center, 0.0, TileView.scale_for(width))
-	TileView.draw_tile(canvas, [], 0.0, 0.0, Color.TRANSPARENT, alpha)
+	var unit := TileView.scale_for(width)
+	canvas.draw_set_transform(center, 0.0, unit)
+	TileView.draw_shadow(canvas, 0.0, 0.0, alpha)
+	var baked: Dictionary = _art.slab([], 0.0, width)
+	canvas.draw_texture_rect(baked["texture"], Rect2(-baked["size"] / 2.0, baked["size"]), false, Color(1, 1, 1, alpha))
 	canvas.draw_set_transform(Vector2.ZERO)
 
 

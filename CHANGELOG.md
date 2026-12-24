@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The tables are cheap to draw again: boards and table tops are drawn once into a texture, each domino face once per turn
+  and size, and no frame is drawn while nothing changes (`low_processor_mode`). The pool magnifier no longer keeps the
+  table rendering while closed.
+
 ### Added
 
 - Table sounds (Kenney, CC0, from EmpireAssets; `godot/sounds/CREDITS.md`) at the hub's `sfxVolume`, and the pool's
