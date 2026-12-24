@@ -4,6 +4,7 @@
 
 ### Added
 
+- Rules of the discard game (`rules/discard`, working title Última Carta), with a recorded match for the table.
 - Chess rules (`rules/chess`): `xadrez` and `xadrez-relampago`, with recorded matches for the table on the development
   page, which now also replays a whole match.
 - Ludo table (`godot/ludo`), for Ludo and Ludo rápido: the board turned so that yours is the bottom left yard, pawns told
