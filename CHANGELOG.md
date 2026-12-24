@@ -6,6 +6,8 @@
 
 - Truco on the wood: moves wait for the new hand to be face up, the TRUCO! paper keeps off the score slips, and the
   wide sheet and score have room for the three answers and the names.
+- Card tables: a tap on a card that no move takes (too early, out of turn, a card that does not fit) shakes it
+  instead of doing nothing.
 - Card games: the end's words no longer cover Duno's winner row, capote's call stays off the last trick, and truco
   leaves out the plate that lies under a call.
 - Pool on a phone: with the controls gone the table takes the middle. Domino: the turn line and the sentence stay
