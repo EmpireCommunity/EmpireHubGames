@@ -43,6 +43,7 @@ var _face := 0 # the last number the server sent: where the die rests
 var _motion: Tween
 var _busy := false # the last update is still being shown
 var _note := ""
+var _words := "" # what the update being shown will say
 var _last := {} # the move of the last update: {seat, pawn, from, to, colour}, marked until the next one
 var _again := false # whoever rolled rolls once more, so the die keeps their number
 var _sent_pawn := -1 # the pawn whose move waits for the server
@@ -69,6 +70,11 @@ func _ready() -> void:
 func apply_result(message: Dictionary) -> void:
 	super(message)
 	_redraw()
+
+
+## Over every neighbour, which stand up to 32 deep.
+func _end_depth() -> int:
+	return 34
 
 
 ## The pawn whose arrival won.
@@ -157,6 +163,7 @@ func apply_update(message: Dictionary) -> void:
 	_place_board()
 	_place_die()
 
+	_words = _words_of(events)
 	var duration := 0.0
 	if message["animate"] and not _reduced:
 		duration = _play(events)
@@ -180,11 +187,14 @@ func _on_settled() -> void:
 func _refresh(_animate: bool) -> void:
 	if not is_node_ready():
 		return
+	var showing := _busy # cut short by a turned phone: the words still say what was rolled
 	_stop_motion()
 	_place_die()
 	if not _view.is_empty():
 		_turns = _turns_of_view()
 		_busy = false
+		if showing:
+			_note = _words
 		_die_at_rest()
 		_arrange(0.0)
 	_place_board()
