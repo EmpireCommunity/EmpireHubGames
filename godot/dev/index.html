@@ -30,6 +30,7 @@
 <script src="recorded-checkers.js"></script>
 <script src="recorded-pool.js"></script>
 <script src="recorded-chess.js"></script>
+<script src="recorded-ludo.js"></script>
 <script>
   const query = new URLSearchParams(location.search);
   const log = document.getElementById("log");
@@ -56,6 +57,8 @@
     send(current.load);
     settings();
     current.messages.forEach(send);
+    // A whole match: one state at a time, ?delay= ms apart.
+    current.steps?.forEach((step, index) => later((index + 1) * Number(query.get("delay") ?? 2500), () => step.forEach(send)));
     if (current.later) later(Number(query.get("delay") ?? 600), () => current.later.forEach(send));
     // A whole match, one move at a time.
     current.replay?.forEach((batch, index) => later((index + 1) * Number(query.get("step") ?? 900), () => batch.forEach(send)));
@@ -86,7 +89,9 @@
         return;
       }
       const { type, tile, path, move, end } = message.intent;
-      const reply = type === "place" ? placed(message) : current.replies?.[[type, tile ?? path ?? move, end].join()];
+      const reply = type === "place"
+        ? placed(message)
+        : (current.replies?.[JSON.stringify(message.intent)] ?? current.replies?.[[type, tile ?? path ?? move, end].join()]);
       if (reply) later(150, () => reply.forEach(send));
     },
   };
