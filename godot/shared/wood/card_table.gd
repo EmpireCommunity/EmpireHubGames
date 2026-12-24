@@ -84,6 +84,8 @@ func _put_paper_away() -> void:
 func _resize() -> void:
 	_drop_leaving()
 	super()
+	for node: Node2D in _nodes.values():
+		node.face_up = 1.0
 	if not _paper_words.is_empty(): # the end goes on from where it was, cut for the new width
 		_ending._words = _end_words(_outcome())
 		_ending._options["room"] = _design_size().x - 40.0
@@ -199,7 +201,7 @@ func _turn_over(id: String, after: float) -> void:
 	if node == null:
 		return
 	node.face_up = -1.0
-	var turn := node.create_tween()
+	var turn := _feedback_tween(node)
 	turn.tween_property(node, "face_up", 1.0, Wood.TURN_TIME).set_delay(after).set_trans(Tween.TRANS_CUBIC) \
 			.set_ease(Tween.EASE_IN_OUT)
 	turn.finished.connect(_over.queue_redraw) # the manilha's star waits for the face
