@@ -4,6 +4,8 @@
 
 ### Added
 
+- `DESIGN.md`: the visual and sound language of the eight tables, and `godot/shared/effects.gd` with the effects they
+  share: your turn, capture, points, win, loss and draw. No table calls it yet.
 - Checkers: the move that draws a match says which rule did it, in a `draw` event (`repetition`, `king_moves`,
   `material` or `endgame`).
 - Pool rules: the called pocket in the preview and in the shot event, a `tiebreak` event, and `ended` in the view
@@ -30,6 +32,8 @@
 - Dominoes in Duplas: the next hand starts with a full clock, also when whoever closed the last one opens it.
 - Pool, Regra brasileira: the black of a tie is no longer judged as a break; its first legal pot or the first foul
   ends the match.
+- Truco and capote: after a rematch, or in a series, the winner of the last match no longer stays on the table
+  hiding whose turn it is.
 - Pool and truco say who won when the match ends.
 - No text on any table is under 12 px, the winner's name is no longer cut beside empty room, and the line that names them
   stays clear of the board.
