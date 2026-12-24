@@ -48,6 +48,7 @@ func _run() -> void:
 	await _test_sounds()
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
+	await _test_mode_looks()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -56,6 +57,52 @@ func _check(condition: bool, what: String) -> void:
 	if not condition:
 		_failures += 1
 		printerr("FAIL: " + what)
+
+
+## What sets Relâmpago and Bloqueio apart is kept by the table: the two clocks and who passed.
+func _test_mode_looks() -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	var board := ".".repeat(64)
+	board[45] = "w"
+	board[18] = "b"
+	var view := {"mode": "relampago", "white": 0, "black": 1, "board": board, "lastMove": null}
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [1],
+		"turnMsLeft": 9000, "seats": [{"seat": 0, "name": "a", "connected": true, "bankMs": 102000},
+			{"seat": 1, "name": "b", "connected": true, "bankMs": 9400}]})))
+	table.apply_update(Messages.parse(JSON.stringify(
+			{"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "secret": null, "animate": false})))
+	var said: int = table._turn_at
+	_check(table._time_left(1, said + 2000) == 7000, "the running clock counts down from what the hub said")
+	_check(table._time_left(0, said + 2000) == 102000, "the other one stands at its bank")
+	_check(table._side_at("bottom_note") == "w" and table._side_at("top_note") == "b", "each clock at its own end")
+	table.apply_result({"result": {}})
+	var stopped: int = table._time_left(1, said + 60000)
+	_check(stopped > 0 and stopped <= 9000, "the clock stops at the result")
+	table.queue_free()
+
+	table = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	var domino := {"mode": "block", "round": 1, "chain": [[6, 6]], "ends": [6, 6], "boneyard": 14, "scores": [],
+		"players": [{"seat": 0, "tiles": 7, "out": false}, {"seat": 1, "tiles": 6, "out": false}]}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": domino, "animate": false, "secret": null,
+		"events": [{"type": "pass", "seat": 1}]}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._sat_out.keys() == [1], "who passed is remembered")
+	update.merge({"seq": 2, "events": [{"type": "play", "seat": 0, "tile": [6, 1], "end": "right"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._sat_out.keys() == [1], "and stays while others play")
+	update.merge({"seq": 3, "events": [{"type": "play", "seat": 1, "tile": [6, 2], "end": "left"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._sat_out.is_empty(), "until they play")
+	update.merge({"seq": 4, "events": [{"type": "pass", "seat": 1}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	update.merge({"seq": 5, "events": [], "view": domino.merged({"round": 2, "chain": []}, true)}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._sat_out.is_empty(), "a new hand starts clean")
+	await create_timer(0.3).timeout
+	table.queue_free()
+	await create_timer(0.3).timeout
 
 
 func _test_messages() -> void:

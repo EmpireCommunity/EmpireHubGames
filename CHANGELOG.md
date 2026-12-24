@@ -4,6 +4,9 @@
 
 ### Added
 
+- Checkers: Relâmpago shows both clocks at their ends of the board, with a warning in the last 20 s, and Perde-ganha
+  how many pieces each side has left to lose, each under the mode's name and rule.
+- Dominoes, Bloqueio: "sem monte" where the pile would be, and who passed stays marked until they play.
 - Pool, Regra brasileira: the colours that are a foul if missed carry a warning mark, on the table and in the strip,
   before the shot.
 - Rules: `init` takes an optional `first`, the seat that opens a game of a series: white in checkers, the break in pool.

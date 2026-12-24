@@ -72,13 +72,20 @@ static func _table(data: Dictionary) -> Dictionary:
 		if not entry is Dictionary or not is_natural(entry.get("seat")) or not entry.get("name") is String \
 				or not entry.get("connected") is bool:
 			return {}
-		seats.append({"seat": int(entry["seat"]), "name": entry["name"], "connected": entry["connected"]})
+		seats.append({"seat": int(entry["seat"]), "name": entry["name"], "connected": entry["connected"],
+				"bankMs": _ms(entry.get("bankMs"))})
 	var turn_seats: Array[int] = []
 	for seat: Variant in data["turnSeats"]:
 		if not is_natural(seat):
 			return {}
 		turn_seats.append(int(seat))
-	return {"type": "table", "yourSeat": your_seat, "seats": seats, "turnSeats": turn_seats}
+	return {"type": "table", "yourSeat": your_seat, "seats": seats, "turnSeats": turn_seats,
+			"turnMsLeft": _ms(data.get("turnMsLeft"))}
+
+
+## A time in milliseconds; 0 when the hub sent none that makes sense.
+static func _ms(value: Variant) -> int:
+	return int(value) if is_number(value) and value > 0 else 0
 
 
 static func _update(data: Dictionary) -> Dictionary:

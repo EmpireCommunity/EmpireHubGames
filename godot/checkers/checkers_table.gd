@@ -11,12 +11,23 @@ const Piece := preload("res://checkers/piece.gd")
 const WIDE := {
 	"size": Vector2(800, 510), "origin": Vector2(164.8, 19.8), "cell": 58.8, "radius": 12.0,
 	"top": Vector2(61, 58), "top_step": Vector2(0, 14), "bottom": Vector2(739, 470), "bottom_step": Vector2(0, -14),
+	# The mode's name and rule, and what each end of the board is told: opposite corners, clear of the trays.
+	"title": Vector2(718, 30), "top_note": Vector2(718, 132), "bottom_note": Vector2(82, 462),
 }
 const TALL := {
 	"size": Vector2(380, 500), "origin": Vector2(16.4, 76), "cell": 43.4, "radius": 12.0,
 	"top": Vector2(27, 29), "top_step": Vector2(18, 0), "bottom": Vector2(27, 474), "bottom_step": Vector2(18, 0),
+	"title": Vector2(190, 445), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 474),
 }
 const PIECES_PER_SIDE := 12
+# What sets a mode apart, said on the table: the name, then the rule. Brasileira is the plain game.
+const TITLES := {
+	"relampago": ["Relâmpago", "quem zerar o tempo", "perde"],
+	"perde-ganha": ["Perde-ganha", "quem ficar sem", "peças vence"],
+}
+const NOTE := Vector2(92, 34)
+const LOW_MS := 20_000 # a clock below this warns
+const WARNING := Color("ff8080")
 const DRAG_START := 8.0
 const MOVE := 0.22 # one step of the path
 const PATH_MAX := 0.9 # a long capture shortens its steps
@@ -35,6 +46,9 @@ var _nodes := {} # square -> Piece
 var _leaving: Array[Node2D] = [] # captured pieces on their way out
 var _in_flight := {"w": 0, "b": 0}
 var _motion: Tween
+var _turn_left := 0 # ms on the running clock when the hub last said
+var _turn_at := -1 # ticks of that moment, -1 when nothing runs
+var _second := -1
 var _prefix: Array = [] # empty: no piece chosen
 var _press := {}
 var _sent: Array = [] # path waiting for the server
@@ -47,6 +61,77 @@ func _ready() -> void:
 	_piles.draw.connect(_draw_piles)
 	_overlay.draw.connect(_draw_overlay)
 	super()
+
+
+func apply_table(message: Dictionary) -> void:
+	_turn_left = message.get("turnMsLeft", 0)
+	_turn_at = Time.get_ticks_msec()
+	super(message)
+
+
+func apply_result(message: Dictionary) -> void:
+	# The running clock stops where it was.
+	_turn_left = _time_left_of_turn(Time.get_ticks_msec())
+	_turn_at = -1
+	super(message)
+
+
+## Only Relâmpago has something that moves on its own: redraw when the second shown changes, not every frame.
+func _process(_delta: float) -> void:
+	if _view.is_empty() or _view["mode"] != "relampago" or _turn_at < 0 or _turn_seats.is_empty():
+		return
+	var second := ceili(_time_left_of_turn(Time.get_ticks_msec()) / 1000.0)
+	if second != _second:
+		_second = second
+		_underlay.queue_redraw()
+
+
+func _time_left_of_turn(now: int) -> int:
+	return _turn_left if _turn_at < 0 else maxi(0, _turn_left - (now - _turn_at))
+
+
+## A seat's clock: the one running for whoever plays, the bank the hub sent for the other.
+func _time_left(seat: int, now: int) -> int:
+	if _turn_seats.has(seat):
+		return _time_left_of_turn(now)
+	return _seats.get(seat, {}).get("bankMs", 0)
+
+
+## The colour, "w" or "b", of whoever sits at the top or bottom end of the board.
+func _side_at(note: String) -> String:
+	var bottom := _bottom_side()
+	if note == "bottom_note":
+		return bottom
+	return "w" if bottom == "b" else "b"
+
+
+## Name and rule of the mode, and each end's clock (Relâmpago) or pieces still to lose (Perde-ganha).
+func _draw_mode() -> void:
+	var mode: String = _view["mode"]
+	if not TITLES.has(mode):
+		return
+	var lines: Array = TITLES[mode]
+	var title: Vector2 = _metrics["title"]
+	if _wide:
+		for i in lines.size():
+			_text(_underlay, title + Vector2(0, 0 if i == 0 else 6.0 + 17.0 * i), lines[i], 18 if i == 0 else 14, Palette.TEXT)
+	else:
+		_text(_underlay, title, "%s: %s %s" % [lines[0], lines[1], lines[2]], 15, Palette.TEXT)
+	for note: String in ["top_note", "bottom_note"]:
+		var side := _side_at(note)
+		var rect := Rect2(_metrics[note] - NOTE / 2.0, NOTE)
+		var at := Vector2(rect.position.x + 28.0, rect.get_center().y)
+		if mode == "perde-ganha":
+			var left: int = PIECES_PER_SIDE - _taken()[side]
+			_text(_underlay, at, "%s %d" % ["falta" if left == 1 else "faltam", left], 15, Palette.TEXT, -1)
+			continue
+		var seat: int = _view["white" if side == "w" else "black"]
+		var ms := _time_left(seat, Time.get_ticks_msec())
+		var seconds := ceili(ms / 1000.0)
+		var low := ms < LOW_MS
+		_panel(_underlay, rect, Color("0d0a14", 0.85), Palette.TURN if _turn_seats.has(seat) else Color.TRANSPARENT, 2)
+		_text(_underlay, at, ("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60], 19,
+				WARNING if low else Palette.TEXT, -1)
 
 
 func _design_size() -> Vector2:
@@ -322,6 +407,7 @@ func _square_rect(square: int, inset: float) -> Rect2:
 func _draw_underlay() -> void:
 	if _view.is_empty():
 		return
+	_draw_mode()
 	for square: int in ([_view["last"][0], _view["last"][-1]] if not _view["last"].is_empty() else []):
 		_underlay.draw_rect(_square_rect(square, 0.04), Palette.LAST, false, _metrics["cell"] * 0.065)
 
@@ -353,6 +439,9 @@ func _draw_piles() -> void:
 			var at := _pile_spot(side, i)
 			Piece.draw_shadow(_piles, at, _metrics["radius"])
 			Piece.draw_disc(_piles, at, _metrics["radius"], side)
+	if TITLES.has(_view["mode"]):
+		for note: String in ["top_note", "bottom_note"]:
+			Piece.draw_disc(_piles, _metrics[note] - Vector2(NOTE.x / 2.0 - 15.0, 0), 9.0, _side_at(note))
 
 
 ## The squares of a multiple capture carry their order along the path.
