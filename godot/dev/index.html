@@ -18,7 +18,7 @@
 <body>
 <!-- Plays the hub side of the bridge (contracts.md section 8) with recorded messages. Not part of the export.
      Serve the repository root (python3 -m http.server --bind 127.0.0.1) and open /godot/dev/ after exporting.
-     ?bare hides the controls, ?s=<scenario> picks one, ?reduced turns motion off. -->
+     ?bare hides the controls, ?s=<scenario> picks one, ?reduced turns motion off, ?step=<ms> paces a replayed match. -->
 <header id="controls">
   <label><input type="checkbox" id="reduced"> Reduced motion</label>
   <button type="button" data-send='{"v":1,"type":"load","gameId":"chess","mode":"classic"}'>Unknown game</button>
@@ -29,6 +29,7 @@
 <script src="recorded.js"></script>
 <script src="recorded-checkers.js"></script>
 <script src="recorded-pool.js"></script>
+<script src="recorded-chess.js"></script>
 <script src="recorded-truco.js"></script>
 <script src="recorded-ludo.js"></script>
 <script>
@@ -60,6 +61,8 @@
     // A whole match: one state at a time, ?delay= ms apart.
     current.steps?.forEach((step, index) => later((index + 1) * Number(query.get("delay") ?? 2500), () => step.forEach(send)));
     if (current.later) later(Number(query.get("delay") ?? 600), () => current.later.forEach(send));
+    // A whole match, one move at a time.
+    current.replay?.forEach((batch, index) => later((index + 1) * Number(query.get("step") ?? 900), () => batch.forEach(send)));
   }
 
   // Ball in hand: the same snapshot again, with the cue ball where it was put.
@@ -86,10 +89,10 @@
         later(400, () => send({ v: 1, type: "rejected", seq: message.seq, code: current.reject }));
         return;
       }
-      const { type, tile, path, end } = message.intent;
+      const { type, tile, path, move, end } = message.intent;
       const reply = type === "place"
         ? placed(message)
-        : (current.replies?.[JSON.stringify(message.intent)] ?? current.replies?.[[type, tile ?? path, end].join()]);
+        : (current.replies?.[JSON.stringify(message.intent)] ?? current.replies?.[[type, tile ?? path ?? move, end].join()]);
       if (reply) later(150, () => reply.forEach(send));
     },
   };

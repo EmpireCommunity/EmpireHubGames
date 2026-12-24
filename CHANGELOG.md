@@ -4,6 +4,8 @@
 
 ### Added
 
+- Chess rules (`rules/chess`): `xadrez` and `xadrez-relampago`, with recorded matches for the table on the development
+  page, which now also replays a whole match.
 - Ludo table (`godot/ludo`), for Ludo and Ludo rápido: the board turned so that yours is the bottom left yard, pawns told
   apart by symbol as well as colour, pawns sharing a cell side by side, safe cells starred, the pawns that can move and
   where they would land marked, and a die that rolls in under a second. Drawn in code; the die's sound is from EmpireAssets.
