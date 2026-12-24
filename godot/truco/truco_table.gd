@@ -91,7 +91,6 @@ func apply_update(message: Dictionary) -> void:
 	_sounds.hush()
 	if not message["animate"] or _shown.is_empty():
 		_arrive(after, legal, false)
-		_cue_turn(not _legal.is_empty(), false)
 		_settle_after(0.0, _seq)
 		return
 	_legal = [] # nothing to tap while the table is still showing what happened
@@ -100,9 +99,7 @@ func apply_update(message: Dictionary) -> void:
 	var at := 0.0
 	for event in events:
 		at = _stage(event, at, after, legal.get("answer", false))
-	_later(at, func() -> void:
-		_arrive(after, legal, not _reduced)
-		_cue_turn(not _legal.is_empty(), true))
+	_later(at, _arrive.bind(after, legal, not _reduced))
 	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
 
 
@@ -293,6 +290,10 @@ func _design_size() -> Vector2:
 
 func _heart() -> Vector2:
 	return _metrics["heart"]
+
+
+func _turn_spot() -> Vector2:
+	return _above(_metrics["hand"], _metrics["hand_card"])
 
 
 func apply_result(message: Dictionary) -> void:

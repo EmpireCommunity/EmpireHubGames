@@ -79,7 +79,7 @@ static func _end_said_once(runner: SceneTree) -> void:
 		truco.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
 		truco.before_update({"animate": live})
 		truco.apply_result(_won())
-		var quiet: bool = Time.get_ticks_msec() < truco._quiet_until
+		var quiet: bool = truco._quiet
 		runner._check(quiet == live, "the pill is quiet %s while the effect runs, not %s" % [live, quiet])
 		truco.queue_free()
 	await runner.process_frame

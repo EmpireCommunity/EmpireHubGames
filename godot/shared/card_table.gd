@@ -38,9 +38,8 @@ var _pressed := ""
 var _call_text := {} # {title, sub, color, size}
 var _call_tween: Tween
 var _visible := Rect2()
-var _my_turn := false # this person had something to do when the table last rested
 var _light := _felt_light()
-var _quiet_until := 0 # ticks: the end effect says it, so the pill does not
+var _quiet := false # the end effect is saying how it ended, so the pill does not
 
 
 func _ready() -> void:
@@ -219,14 +218,6 @@ func _star(canvas: CanvasItem, at: Vector2, radius: float) -> void:
 
 # --- the turn and the end -----------------------------------------------------
 
-## A line on this person's side when the turn comes to them; not for a snapshot (`live` false).
-func _cue_turn(mine: bool, live: bool) -> void:
-	if mine and not _my_turn and live:
-		var design := _design_size()
-		_effects.play("turn", Vector2(design.x / 2.0, design.y - 3.0), {"radius": design.x * 0.35})
-	_my_turn = mine
-
-
 ## Where each seat sits, for the end effect to open there; each game overrides it.
 func _seat_spot(_seat: int) -> Vector2:
 	return _heart()
@@ -238,7 +229,7 @@ func _winner_spot(seat: int) -> Vector2:
 
 func before_update(message: Dictionary) -> void:
 	super(message)
-	_quiet_until = 0
+	_quiet = false
 
 
 ## The end is said once: the pill stays silent while the effect runs, and keeps the line after it.
@@ -247,9 +238,19 @@ func _play_end() -> void:
 	if _replayed:
 		return
 	var wait: float = maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0) + Effects.LIFE["win"]
-	_quiet_until = Time.get_ticks_msec() + int(wait * 1000.0)
+	_quiet = true
 	_over.queue_redraw()
-	get_tree().create_timer(wait).timeout.connect(_over.queue_redraw)
+	_later(wait, _speak)
+
+
+func _speak() -> void:
+	_quiet = false
+	_over.queue_redraw()
+
+
+## Just above a hand of cards this wide, centred at `hand`: where the turn's line opens.
+static func _above(hand: Vector2, width: float) -> Vector2:
+	return hand - Vector2(0, CardView.size_of(width).y / 2.0 + 10.0)
 
 
 ## This person's outcome in the match that ended, "" while only watching.
@@ -280,7 +281,7 @@ func _end_line() -> String:
 ## The sentence that says whose turn it is and what is asked; yellow when it is this person's to act, gold
 ## when it says they won.
 func _status_pill(canvas: CanvasItem, at: Vector2, text: String, mine: bool, won := false) -> void:
-	if text.is_empty() or Time.get_ticks_msec() < _quiet_until:
+	if text.is_empty() or _quiet:
 		return
 	var room: float = _design_size().x - 20.0
 	var size := _fit_size(text, 19.0, room - 24.0, 16.0)
