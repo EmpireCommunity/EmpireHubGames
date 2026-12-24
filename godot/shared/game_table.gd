@@ -446,6 +446,9 @@ func _stop_feedback() -> void:
 
 
 func _resize() -> void:
+	# A table on its way out, when a load and a resize share a frame.
+	if not is_inside_tree():
+		return
 	var canvas := get_viewport_rect().size
 	if canvas.x <= 0.0 or canvas.y <= 0.0:
 		return
