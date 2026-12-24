@@ -34,7 +34,7 @@ molduras se soltam na vitória. Nada de confete, clarão em volta de elemento ou
 
 > A linguagem escolhida pelo dono em 2026-12-24 para as oito mesas. **O truco já a usa; as outras sete seguem as seções de
 > baixo até a sua vez.** Onde as duas divergem, numa mesa já trocada vale esta. As imagens, medidas e cores já iluminadas estão
-> em `godot/art/wood/README.md`.
+> em `godot/shared/wood/README.md`.
 
 Uma mesa de madeira de verdade, à tarde, perto de uma janela. As cartas, o tabuleiro e as peças estão pousados nela. **Toda
 palavra está num papel, toda ação é um bloco pintado, e mais nada existe.**

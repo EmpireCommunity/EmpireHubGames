@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c44ib2iwje6se"
-path="res://.godot/imported/shadow-rest.png-f94ad8a230b0bb957d9bed791d82a3a6.ctex"
+uid="uid://ew4jdwmpabvt"
+path="res://.godot/imported/block-brick.png-b7e90a6ef68013e28f740462b94a2ca6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/shadow-rest.png"
-dest_files=["res://.godot/imported/shadow-rest.png-f94ad8a230b0bb957d9bed791d82a3a6.ctex"]
+source_file="res://shared/wood/block-brick.png"
+dest_files=["res://.godot/imported/block-brick.png-b7e90a6ef68013e28f740462b94a2ca6.ctex"]
 
 [params]
 

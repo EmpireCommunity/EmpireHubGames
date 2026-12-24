@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5nhit5fghgm5"
-path="res://.godot/imported/light.png-b192255b64afe2e47b8d4386f9dfc9ec.ctex"
+uid="uid://c2u52som3852f"
+path="res://.godot/imported/card.png-8f8c1067102b3404d74a8b4aec3abbc3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/light.png"
-dest_files=["res://.godot/imported/light.png-b192255b64afe2e47b8d4386f9dfc9ec.ctex"]
+source_file="res://shared/wood/card.png"
+dest_files=["res://.godot/imported/card.png-8f8c1067102b3404d74a8b4aec3abbc3.ctex"]
 
 [params]
 

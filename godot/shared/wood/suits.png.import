@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mia6t76hc7bt"
-path="res://.godot/imported/figures.png-ac77898a1155f4ff4764cfac452405a0.ctex"
+uid="uid://c8bjp7gbj28nq"
+path="res://.godot/imported/suits.png-15914c8cbbfa5e8827de282b27a79e0c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/figures.png"
-dest_files=["res://.godot/imported/figures.png-ac77898a1155f4ff4764cfac452405a0.ctex"]
+source_file="res://shared/wood/suits.png"
+dest_files=["res://.godot/imported/suits.png-15914c8cbbfa5e8827de282b27a79e0c.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.8

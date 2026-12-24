@@ -1,18 +1,18 @@
 extends RefCounted
 ## The wooden table of direction A (DESIGN.md), for any table that asks: the wood under one window, paper, painted
-## blocks, their shadows and the type. Pictures from res://art/wood, fonts from res://fonts. README.md here.
+## blocks, their shadows and the type. Pictures beside this file, fonts from res://fonts. README.md here.
 
-const TABLE := preload("res://art/wood/table.webp")
-const LIGHT := preload("res://art/wood/light.png")
-const PAPER_SHEET := preload("res://art/wood/paper.png")
-const SHADOW_REST := preload("res://art/wood/shadow-rest.png")
-const SHADOW_LIFT := preload("res://art/wood/shadow-lift.png")
-const BLOCKS := {"violet": preload("res://art/wood/block-violet.png"), "brick": preload("res://art/wood/block-brick.png"),
-		"tan": preload("res://art/wood/block-tan.png")}
+const TABLE := preload("res://shared/wood/table.webp")
+const LIGHT := preload("res://shared/wood/light.png")
+const PAPER_SHEET := preload("res://shared/wood/paper.png")
+const SHADOW_REST := preload("res://shared/wood/shadow-rest.png")
+const SHADOW_LIFT := preload("res://shared/wood/shadow-lift.png")
+const BLOCKS := {"violet": preload("res://shared/wood/block-violet.png"), "brick": preload("res://shared/wood/block-brick.png"),
+		"tan": preload("res://shared/wood/block-tan.png")}
 const FACE := preload("res://fonts/alegreya-sans-800-latin.woff2")
 const HEAVY := preload("res://fonts/alegreya-sans-900-latin.woff2") # the one word that matters
 
-# Ink on paper, violet for what you choose, brick for the raise, tan for the way out. Lit colours (art/wood/README.md).
+# Ink on paper, violet for what you choose, brick for the raise, tan for the way out. Lit colours (shared/wood/README.md).
 const INK := Color("241a3d")
 const SOFT_INK := Color("5a4a3a")
 const PAPER := Color("fbf9f3")
@@ -21,6 +21,13 @@ const CHOICE := Color("3d2c7a")
 const BRICK := Color("a3231b")
 
 const REPEAT := 760.0 # units one tile of the wood covers
+
+# Motion (hub42/a): weight, never effects. A dealt card slides, the next one a gap later; then the faces turn.
+const DEAL_TIME := 0.36
+const DEAL_GAP := 0.1
+const TURN_TIME := 0.26
+const VIRA_TURNS := 0.72
+const HAND_TURNS := 1.0
 
 
 ## The table under everything, `area` in the caller's units. The window's falloff lies on the wood alone: the colours

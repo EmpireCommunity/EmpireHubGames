@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8bjp7gbj28nq"
-path="res://.godot/imported/suits.png-766081797fe12a28cb01715187c224c9.ctex"
+uid="uid://eqcyx8p8bqju"
+path="res://.godot/imported/shadow-lift.png-0351b89bf3371be4afe6ceaa3441c956.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/suits.png"
-dest_files=["res://.godot/imported/suits.png-766081797fe12a28cb01715187c224c9.ctex"]
+source_file="res://shared/wood/shadow-lift.png"
+dest_files=["res://.godot/imported/shadow-lift.png-0351b89bf3371be4afe6ceaa3441c956.ctex"]
 
 [params]
 

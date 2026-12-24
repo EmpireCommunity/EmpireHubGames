@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bcelrp3vrksnt"
-path="res://.godot/imported/block-tan.png-35cd82d6a7e66cbe733526dd62ba9843.ctex"
+uid="uid://c44ib2iwje6se"
+path="res://.godot/imported/shadow-rest.png-e2454948c6a149ad1af25d32413debce.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/block-tan.png"
-dest_files=["res://.godot/imported/block-tan.png-35cd82d6a7e66cbe733526dd62ba9843.ctex"]
+source_file="res://shared/wood/shadow-rest.png"
+dest_files=["res://.godot/imported/shadow-rest.png-e2454948c6a149ad1af25d32413debce.ctex"]
 
 [params]
 

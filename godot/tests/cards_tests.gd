@@ -147,10 +147,10 @@ static func _paper_says_it(runner: SceneTree) -> void:
 	var truco: Node2D = runner._truco_scene()[0]
 	truco.apply_update(runner._truco_update(1, runner._truco_view({"phase": "over", "turn": null}),
 			runner._truco_secret(null)))
-	runner._check(truco._ending.is_empty(), "no paper before the result")
+	runner._check(truco._paper_words.is_empty(), "no paper before the result")
 	truco.apply_result(_won())
-	runner._check(truco._ending.get("title") == "Você venceu!", "the paper says it: %s" % str(truco._ending))
+	runner._check(truco._paper_words.get("title") == "Você venceu!", "the paper says it: %s" % str(truco._paper_words))
 	truco.apply_update(runner._truco_update(2, runner._truco_view(), runner._truco_secret(null)))
-	runner._check(truco._ending.is_empty(), "and goes with the next match")
+	runner._check(truco._paper_words.is_empty(), "and goes with the next match")
 	truco.queue_free()
 	await runner.process_frame
