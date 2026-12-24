@@ -4,23 +4,19 @@ extends "res://shared/card_table.gd"
 const Model := preload("res://truco/model.gd")
 
 const WoodCards := preload("res://truco/wood_cards.gd")
-const WOOD := preload("res://art/wood/table.webp")
-const LIGHT := preload("res://art/wood/light.png")
-const PAPER_SHEET := preload("res://art/wood/paper.png")
-const BLOCKS := {"go": preload("res://art/wood/block-violet.png"), "call": preload("res://art/wood/block-brick.png"),
-		"stop": preload("res://art/wood/block-tan.png"), "quiet": preload("res://art/wood/block-tan.png")}
-
-# Direction A (DESIGN.md): ink on paper, violet for what you choose, brick for the raise, tan for the way out. Lit
-# colours (art/wood/README.md).
-const INK_WOOD := Color("241a3d")
-const PAPER := Color("fbf9f3")
-const ON_BLOCK := Color("f6f0e2")
-const CHOICE := Color("3d2c7a")
-const BRICK := Color("a3231b")
-const SOFT_INK := Color("5a4a3a")
-const WOOD_REPEAT := 760.0 # units one tile of the wood covers
+const Wood := preload("res://shared/wood/wood.gd")
+const PAINT := {"go": "violet", "call": "brick", "stop": "tan", "quiet": "tan"} # a button's style to its block
+const INK_WOOD := Wood.INK
+const PAPER := Wood.PAPER
+const ON_BLOCK := Wood.ON_BLOCK
+const CHOICE := Wood.CHOICE
+const BRICK := Wood.BRICK
+const SOFT_INK := Wood.SOFT_INK
 const DEAL_TIME := 0.36 # hub42/a, "Motion": each card slides for this long, the next one DEAL_GAP later
 const DEAL_GAP := 0.1
+const TURN_TIME := 0.26 # a card turns over: the vira first, then your three, one DEAL_GAP apart
+const VIRA_TURNS := 0.72
+const HAND_TURNS := 1.0
 const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
@@ -86,9 +82,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	super()
-	_bold.base_font = WoodCards.FACE
+	_bold.base_font = Wood.FACE
 	_bold.variation_embolden = 0.0
-	_heavy.base_font = WoodCards.HEAVY
+	_heavy.base_font = Wood.HEAVY
 	_end_paper.z_index = 22
 	_end_paper.draw.connect(_draw_end_paper)
 	add_child(_end_paper)
@@ -256,7 +252,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at if after["phase"] == "over" else at + POINTS_HOLD
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + DEAL_TIME + DEAL_GAP * 2.0
+			return at + DEAL_TIME + DEAL_GAP * 2.0 # the faces turn on their own, within the server's wait
 	return at
 
 
@@ -366,11 +362,29 @@ func _show_deal(after: Dictionary) -> void:
 		from[_hand_id(i, _shown["hand"][i])] = _metrics["deck"]
 	_sounds.play("deal")
 	_refresh(not _reduced, from)
+	if not _reduced:
+		_turn_over("vira", VIRA_TURNS)
+		var hand: Array = _shown["hand"]
+		for i in hand.size():
+			if not hand[i].is_empty(): # the iron hand stays face down
+				_turn_over(_hand_id(i, hand[i]), HAND_TURNS + i * DEAL_GAP)
 	if _shown["iron"] or after["phase"] == "eleven":
 		var whose := "" if _shown["iron"] else _side_name(_eleven_side(), 20.0, 220.0)
 		_show_call("Mão de ferro" if _shown["iron"] else "Mão de onze", whose, GOLD_SOFT, _metrics["call"], 40.0,
 				not _reduced)
 		_later(SAY_HOLD, _hide_call)
+
+
+## The card lies on its back until `after` seconds from now, then turns.
+func _turn_over(id: String, after: float) -> void:
+	var node: Node2D = _nodes.get(id)
+	if node == null:
+		return
+	node.face_up = -1.0
+	var turn := node.create_tween()
+	turn.tween_property(node, "face_up", 1.0, TURN_TIME).set_delay(after).set_trans(Tween.TRANS_CUBIC) \
+			.set_ease(Tween.EASE_IN_OUT)
+	turn.finished.connect(_over.queue_redraw) # the manilha's star waits for the face
 
 
 func _on_rejected() -> void:
@@ -630,28 +644,12 @@ func _send(move: Dictionary) -> void:
 # --- drawing ------------------------------------------------------------------
 
 func _draw_felt(canvas: Node2D) -> void:
-	canvas.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	var unit := WOOD_REPEAT / WOOD.get_width()
-	var area := _visible.grow(2.0)
-	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
-	canvas.draw_texture_rect(WOOD, Rect2(area.position / unit, area.size / unit), true)
-	canvas.draw_set_transform(Vector2.ZERO)
-	canvas.draw_texture_rect(LIGHT, area, false) # the window's falloff
-
-
-## A slip of paper lying on the wood, `angle` as it was put down.
-func _slip(canvas: CanvasItem, rect: Rect2, angle := 0.0) -> void:
-	var under := Transform2D(angle, rect.get_center())
-	var about := Rect2(-rect.size / 2.0, rect.size)
-	WoodCards.nine(canvas, WoodCards.SHADOW_REST, Rect2(about.position + Vector2(2, 2), about.size).grow(8.0), 0.5,
-			48.0, under)
-	WoodCards.nine(canvas, PAPER_SHEET, about, 1.0 / 3.0, 18.0, under)
-	canvas.draw_set_transform(Vector2.ZERO)
+	Wood.table(canvas, _visible.grow(2.0))
 
 
 func _tag(canvas: CanvasItem, at: Vector2, text: String, _fill: Color, ink: Color, size := 17.0) -> void:
 	var width := _text_width(text, size) + 22.0
-	_slip(canvas, Rect2(at - Vector2(width / 2.0, size * 0.85), Vector2(width, size * 1.7)), -0.025)
+	Wood.slip(canvas, Rect2(at - Vector2(width / 2.0, size * 0.85), Vector2(width, size * 1.7)), -0.025)
 	_text(canvas, at, text, size, BRICK if ink == BRICK else INK_WOOD)
 
 
@@ -683,7 +681,7 @@ func _draw_under(canvas: Node2D) -> void:
 
 func _draw_score(canvas: Node2D) -> void:
 	var box: Rect2 = _metrics["score"]
-	_slip(canvas, box, 0.03)
+	Wood.slip(canvas, box, 0.03)
 	for row in 2:
 		var side := _first_side() if row == 0 else 1 - _first_side()
 		var y := box.position.y + box.size.y * (0.29 + 0.42 * row)
@@ -697,7 +695,7 @@ func _draw_score(canvas: Node2D) -> void:
 func _draw_value(canvas: Node2D) -> void:
 	var box: Rect2 = _metrics["value"]
 	var value: int = _shown["value"]
-	_slip(canvas, box, -0.03)
+	Wood.slip(canvas, box, -0.03)
 	var middle := box.get_center().x
 	_text(canvas, Vector2(middle, box.position.y + 13), "Vale %d" % value, 17.0, BRICK if value > 1 else INK_WOOD)
 	var tricks: Array = _shown["tricks"]
@@ -742,7 +740,7 @@ func _draw_deck(canvas: Node2D) -> void:
 	for i in 3:
 		_lay_back(canvas, deck + Vector2(-2.0 + i * 1.2, -i * 1.8), width, 0.0)
 	var tag := _manilha_rect()
-	_slip(canvas, tag, -0.02)
+	Wood.slip(canvas, tag, -0.02)
 	_text(canvas, tag.get_center(), "Manilha: %s" % _shown["manilha"], 17.0, INK_WOOD)
 
 
@@ -757,7 +755,7 @@ func _draw_seat(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 	var said := _name_of(seat, 19.0, box.size.x - 14.0)
 	var width := clampf(_text_width(said, 19.0) + 30.0, 64.0, box.size.x)
 	var slip := Rect2(box.get_center() - Vector2(width / 2.0, box.size.y / 2.0), Vector2(width, box.size.y))
-	_slip(canvas, slip, -0.015 if side != "right" else 0.02)
+	Wood.slip(canvas, slip, -0.015 if side != "right" else 0.02)
 	if _turn_of(seat):
 		canvas.draw_rect(slip.grow(1.0), CHOICE, false, 3.0)
 	var note := ""
@@ -810,7 +808,8 @@ func _draw_marks(canvas: Node2D) -> void:
 func _starred() -> Array:
 	return _at_rest().filter(func(id: String) -> bool:
 		var card: String = _nodes[id].card
-		return id != "vira" and not card.is_empty() and card.left(card.length() - 1) == _shown["manilha"])
+		return id != "vira" and _nodes[id].face_up == 1.0 and not card.is_empty() \
+				and card.left(card.length() - 1) == _shown["manilha"])
 
 
 ## The sentence that says whose turn it is and what is asked; gold when it is this person's.
@@ -891,7 +890,7 @@ func _draw_sheet(canvas: Node2D) -> void:
 	if said.is_empty() and _buttons.is_empty():
 		return
 	var box := _sheet_rect()
-	_slip(canvas, box)
+	Wood.slip(canvas, box)
 	var room := box.size.x - 24.0
 	var at := Vector2(box.position.x + 14.0, box.position.y + (box.size.y / 2.0 if _buttons.is_empty() else 25.0))
 	_text(canvas, at, said, _fit_size(said, 22.0, room, 15.0), INK_WOOD, -1)
@@ -903,11 +902,7 @@ func _draw_buttons(canvas: Node2D) -> void:
 		var down: bool = _pressed == button["id"] or button["held"]
 		var style: String = button["style"]
 		var ink := INK_WOOD if style in ["stop", "quiet"] else ON_BLOCK
-		var face := Rect2(rect.position + Vector2(0, 2 if down else 0), rect.size - Vector2(0, 3))
-		var high := 3.0 if down else 9.0 # how far the block stands off the table
-		WoodCards.nine(canvas, WoodCards.SHADOW_REST,
-				Rect2(face.position + Vector2(0.65, 0.61) * high, face.size).grow(8.0), 0.5, 48.0)
-		WoodCards.nine(canvas, BLOCKS[style], face, 1.0 / 3.0, 42.0)
+		var face := Wood.block(canvas, rect, PAINT[style], down)
 		if button["held"]:
 			canvas.draw_rect(face.grow(1.0), CHOICE, false, 3.0)
 		var sub: String = button["sub"]
@@ -935,7 +930,7 @@ func _draw_call() -> void:
 		return
 	var box := _call_box()
 	var rect: Rect2 = box["rect"]
-	_slip(_call, rect, -0.07)
+	Wood.slip(_call, rect, -0.07)
 	_shout(_call, Vector2.ZERO, _call_text["title"], box["size"], BRICK)
 	if not _call_text["sub"].is_empty():
 		_text(_call, Vector2(0, box["size"] * 0.62 + 10.0), _call_text["sub"], box["small"], INK_WOOD)
@@ -949,7 +944,7 @@ func _draw_end_paper() -> void:
 	var why: String = _ending["why"]
 	var width := _text_width(_ending["title"], size) + 44.0
 	var high := size * 1.5 + (24.0 if not why.is_empty() else 0.0)
-	_slip(_end_paper, Rect2(-width / 2.0, -high / 2.0, width, high))
+	Wood.slip(_end_paper, Rect2(-width / 2.0, -high / 2.0, width, high))
 	_shout(_end_paper, Vector2(0, 0 if why.is_empty() else -12), _ending["title"], size, _ending["ink"])
 	if not why.is_empty():
 		_text(_end_paper, Vector2(0, size * 0.6), why, 17.0, INK_WOOD)

@@ -2,13 +2,10 @@ extends "res://shared/cards.gd"
 ## The wood table's cards, direction A: card stock with a big index, suit pictures, the kit's court figures in two
 ## halves and a lattice back. Pictures from res://art/wood (README.md and CREDITS.md there).
 
+const Wood := preload("res://shared/wood/wood.gd")
 const CARD := preload("res://art/wood/card.png")
 const SUIT_STRIP := preload("res://art/wood/suits.png") # d s h c, white
 const FIGURES_SHEET := preload("res://art/wood/figures.png") # J Q K, one bust each
-const SHADOW_REST := preload("res://art/wood/shadow-rest.png")
-const SHADOW_LIFT := preload("res://art/wood/shadow-lift.png")
-const FACE := preload("res://fonts/alegreya-sans-800-latin.woff2")
-const HEAVY := preload("res://fonts/alegreya-sans-900-latin.woff2")
 
 const RED_INK := Color("e03a30") # already lit (art/wood/README.md)
 const BLACK_INK := Color("352e3d")
@@ -26,25 +23,13 @@ const BIG_SUIT := Vector2(380.0 * FRACTION, 118.0 * FRACTION)
 const PAPER_UNIT := 12.0 / 36.0 * 100.0 / 130.0 # card units per pixel of card.png: 12 units of margin on 130
 
 
-## A nine-slice picture drawn at its own density: `rect` in the caller's units, `unit` of them to a picture pixel,
-## `margin` in picture pixels, `under` the transform already in force.
-static func nine(canvas: CanvasItem, picture: Texture2D, rect: Rect2, unit: float, margin: float,
-		under := Transform2D.IDENTITY) -> void:
-	var box := StyleBoxTexture.new()
-	box.texture = picture
-	box.set_texture_margin_all(margin)
-	canvas.draw_set_transform_matrix(under * Transform2D(0.0, Vector2.ONE * unit, 0.0, Vector2.ZERO))
-	canvas.draw_style_box(box, Rect2(rect.position / unit, rect.size / unit))
-	canvas.draw_set_transform_matrix(under)
-
-
 func _paint(canvas: CanvasItem, card: String, pixels: float) -> void:
 	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var what := parse(card)
 	if what["kind"] != "french":
 		_back_of(canvas)
 		return
-	nine(canvas, CARD, Rect2(Vector2.ZERO, SIZE), PAPER_UNIT, 36.0)
+	Wood.nine(canvas, CARD, Rect2(Vector2.ZERO, SIZE), PAPER_UNIT, 36.0)
 	var rank: String = what["rank"]
 	var suit: String = what["suit"]
 	var ink := RED_INK if suit == "d" or suit == "h" else BLACK_INK
@@ -65,10 +50,10 @@ func _paint(canvas: CanvasItem, card: String, pixels: float) -> void:
 ## Rank over suit in a corner; `corner` turns it round for the far one.
 func _index(canvas: CanvasItem, rank: String, suit: String, ink: Color, pixels: float, corner: Transform2D) -> void:
 	var size := maxi(1, roundi(28.0 * pixels))
-	var width := FACE.get_string_size(rank, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / pixels
+	var width := Wood.FACE.get_string_size(rank, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / pixels
 	# Lettered at the pixels of the texture and scaled back, so that it is sharp.
 	canvas.draw_set_transform_matrix(corner * Transform2D(0.0, Vector2.ONE / pixels, 0.0, Vector2(12.0 - width / 2.0, 24.0)))
-	canvas.draw_string(FACE, Vector2.ZERO, rank, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+	canvas.draw_string(Wood.FACE, Vector2.ZERO, rank, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
 	canvas.draw_set_transform_matrix(corner)
 	_suit(canvas, suit, Vector2(12.1, 33.0), 16.0, ink, false)
 	canvas.draw_set_transform(Vector2.ZERO)
@@ -97,7 +82,7 @@ func _figure(canvas: CanvasItem, rank: String) -> void:
 
 ## A violet lattice on the paper (art/wood/README.md, "The back").
 func _back_of(canvas: CanvasItem) -> void:
-	nine(canvas, CARD, Rect2(Vector2.ZERO, SIZE), PAPER_UNIT, 36.0)
+	Wood.nine(canvas, CARD, Rect2(Vector2.ZERO, SIZE), PAPER_UNIT, 36.0)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * FRACTION)
 	var box := StyleBoxFlat.new()
 	box.bg_color = BACK_VIOLET
@@ -126,12 +111,5 @@ func _back_of(canvas: CanvasItem) -> void:
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
-## The one window of the table, upper left: every shadow falls right and down, further the higher the card is.
 func shadow(canvas: CanvasItem, rect: Rect2, lift: float, turned: float, under := Transform2D.IDENTITY) -> void:
-	var high := lift * 14.0
-	var offset := Vector2(2.0, 2.0).max(Vector2(0.65, 0.61) * high).rotated(-turned)
-	var at := Rect2(rect.position + offset, rect.size)
-	if lift > 0.5: # density 1, 28 units of it outside the shape
-		nine(canvas, SHADOW_LIFT, at.grow(28.0), 1.0, 44.0, under)
-	else: # density 2, 8 units outside
-		nine(canvas, SHADOW_REST, at.grow(8.0), 0.5, 48.0, under)
+	Wood.shadow(canvas, rect, lift * 14.0, turned, under)

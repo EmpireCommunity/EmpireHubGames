@@ -449,8 +449,8 @@ func _test_truco_review() -> void:
 	var dealt := _truco_view({"hand": 2, "vira": "5c", "manilha": "6"})
 	table.apply_update(_truco_update(2, dealt, _truco_secret(offer, ["Kh", "6h", "Jh"]),
 			[{"type": "deal", "hand": 2, "vira": "5c", "first": 0}], true))
-	await create_timer(1.0).timeout
-	_check(starred == ["6h"], "a dealt manilha is marked once it lands: %s" % str(starred))
+	await create_timer(1.8).timeout
+	_check(starred == ["6h"], "a dealt manilha is marked once it lands and turns: %s" % str(starred))
 
 	table.apply_update(_truco_update(3, _truco_view({"sides": [{"side": 0, "seats": [0], "points": 11},
 		{"side": 1, "seats": [1], "points": 4}]}), _truco_secret(offer)))
