@@ -10,6 +10,8 @@
 ### Fixed
 
 - Chess: the last move shows on the light squares too, in violet.
+- The end of a match has one effect and one sound on every table (win, loss or tie, by your own outcome), after the
+  last move is at rest; a snapshot of a match already over shows none. Chess, checkers and ludo lose their own chime.
 
 ### Added
 

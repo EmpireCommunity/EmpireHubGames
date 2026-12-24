@@ -22,6 +22,7 @@ const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
+const EndTests := preload("res://tests/end_tests.gd")
 const SoundTests := preload("res://tests/sound_tests.gd")
 const Cards := preload("res://shared/cards.gd")
 const CardView := preload("res://shared/card_view.gd")
@@ -73,6 +74,7 @@ func _run() -> void:
 	await _test_pool_table()
 	_test_shot_sounds()
 	SoundTests.run(root, _check)
+	EndTests.run(root, _check)
 	await _test_sounds()
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
@@ -766,7 +768,7 @@ func _test_told_end() -> void:
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "normal",
 		"seats": [{"seat": 0, "outcome": "win", "score": null}, {"seat": 1, "outcome": "loss", "score": null}]}})))
 	await create_timer(0.4).timeout
-	_check(table._winner(15.0, 70.0) == "Ana venceu" and heard == ["points"], "checkers names the winner to who watches: %s" % str(heard))
+	_check(table._winner(15.0, 70.0) == "Ana venceu" and heard == ["win"], "checkers names the winner to who watches: %s" % str(heard))
 	table.queue_free()
 
 	table = load("res://ludo/ludo.tscn").instantiate()
@@ -785,7 +787,7 @@ func _test_told_end() -> void:
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "normal",
 		"seats": [{"seat": 0, "outcome": "loss", "score": 0}, {"seat": 1, "outcome": "win", "score": 4}]}})))
 	await create_timer(0.1).timeout
-	_check(table._winner(17.0, 110.0) == "Bia venceu" and played == ["knock", "points"], "the winner is named and heard: %s" % str(played))
+	_check(table._winner(17.0, 110.0) == "Bia venceu" and played == ["knock", "loss"], "the winner is named and heard: %s" % str(played))
 	table.queue_free()
 
 

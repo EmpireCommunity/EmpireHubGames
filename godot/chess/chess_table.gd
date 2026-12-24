@@ -81,9 +81,6 @@ func _process(_delta: float) -> void:
 ## The base stops the clock; with nothing offered (a spectator) nothing else would draw it again.
 func apply_result(message: Dictionary) -> void:
 	super(message)
-	if _winner_seat() >= 0:
-		# After the move that ended it has been heard.
-		_sounds.play("points", 0.0 if _reduced else 0.7)
 	_underlay.queue_redraw()
 
 

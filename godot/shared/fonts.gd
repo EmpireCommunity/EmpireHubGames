@@ -6,5 +6,6 @@ const INTER := preload("res://fonts/inter-700-latin.woff2")
 
 
 func _init() -> void:
-	INTER.fallbacks = [ThemeDB.fallback_font]
-	ThemeDB.fallback_font = INTER
+	var inter: Font = INTER
+	inter.fallbacks = [ThemeDB.fallback_font]
+	ThemeDB.fallback_font = inter
