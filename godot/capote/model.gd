@@ -53,7 +53,9 @@ static func view(value: Dictionary) -> Dictionary:
 		if not entry is Dictionary or not _is_seat(entry.get("seat")) or not _is_card(entry.get("card")):
 			return {}
 		trick.append({"seat": int(entry["seat"]), "card": entry["card"]})
-	return {"hand": int(value["hand"]), "vira": value["vira"], "manilha": value["manilha"].left(2),
+	var opener: Variant = value.get("opener")
+	return {"opener": int(opener) if _is_seat(opener) else -1,
+			"hand": int(value["hand"]), "vira": value["vira"], "manilha": value["manilha"].left(2),
 			"bidding": value["bidding"], "phase": value["phase"], "turn": -1 if turn == null else int(turn),
 			"limit": mini(int(value["limit"]), 9), "trick": trick, "players": players}
 
