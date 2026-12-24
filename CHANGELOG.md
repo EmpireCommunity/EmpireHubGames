@@ -4,6 +4,8 @@
 
 ### Added
 
+- Pool, Regra brasileira: the colours that are a foul if missed carry a warning mark, on the table and in the strip,
+  before the shot.
 - Pool, Bola 9 and Regra brasileira: each player's fouls or points by name, every ball in order with the next one marked,
   a ring round that ball on the table, and the D lit while the cue ball is placed.
 - Pool, every mode: who fouled and why, until the next shot.
