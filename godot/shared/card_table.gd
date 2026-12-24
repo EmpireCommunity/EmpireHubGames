@@ -163,6 +163,13 @@ func _connected(seat: int) -> bool:
 
 # --- words on the table -------------------------------------------------------
 
+## The largest size, from `size` down to `least`, at which the text is no wider than `room`.
+func _fit_size(text: String, size: float, room: float, least: float) -> float:
+	while size > least and _text_width(text, size) > room:
+		size -= 1.0
+	return size
+
+
 func _tag(canvas: CanvasItem, at: Vector2, text: String, fill: Color, ink: Color, size := 16.0) -> void:
 	var width := _text_width(text, size) + 18.0
 	_panel(canvas, Rect2(at - Vector2(width / 2.0, size * 0.75), Vector2(width, size * 1.5)), fill)
@@ -173,16 +180,19 @@ func _tag(canvas: CanvasItem, at: Vector2, text: String, fill: Color, ink: Color
 func _status_pill(canvas: CanvasItem, at: Vector2, text: String, mine: bool) -> void:
 	if text.is_empty():
 		return
-	var size := 19.0
 	var room: float = _design_size().x - 20.0
-	while size > 16.0 and _text_width(text, size) > room - 24.0:
-		size -= 1.0
+	var size := _fit_size(text, 19.0, room - 24.0, 16.0)
 	var width := minf(room, _text_width(text, size) + 30.0)
 	_panel(canvas, Rect2(at - Vector2(width / 2.0, 16), Vector2(width, 32)), TURN if mine else PANEL)
 	_text(canvas, at, text, size, INK if mine else TEXT)
 
 
 # --- cards --------------------------------------------------------------------
+
+## The ids of the cards that are not on their way somewhere.
+func _at_rest() -> Array:
+	return _nodes.keys().filter(func(id: String) -> bool:
+		return not _motion.has(id) or not _motion[id].is_valid() or not _motion[id].is_running())
 
 ## goals: id -> {card, position, width, rotation, ring, dim, lift, z}. What is not in goals goes away. A card
 ## that is new flies in from `from[id]` when it is there.
@@ -222,6 +232,8 @@ func _place(goals: Dictionary, motion: bool, from: Dictionary = {}) -> void:
 			tween.tween_property(node, "rotation", angle, MOVE)
 			tween.tween_property(node, "scale", Vector2.ONE, MOVE)
 			tween.tween_property(node, "lift", lift, MOVE)
+			# Marks over a card are drawn once it rests (`_at_rest`), so look again when it does.
+			tween.finished.connect(_over.queue_redraw)
 			_motion[id] = tween
 		else:
 			if _motion.has(id):
@@ -335,18 +347,21 @@ func _hide_call() -> void:
 func _draw_call() -> void:
 	if _call_text.is_empty():
 		return
-	var size: float = _call_text["size"]
 	var title: String = _call_text["title"]
-	var width := minf(_design_size().x - 24.0, maxf(_text_width(title, size), _text_width(_call_text["sub"], 20.0)) + 48.0)
-	var height := size * 1.2 + (42.0 if not _call_text["sub"].is_empty() else 0.0)
+	var sub: String = _call_text["sub"]
+	var room := _design_size().x - 48.0
+	var size := _fit_size(title, _call_text["size"], room, 24.0)
+	var small := _fit_size(sub, 20.0, room, 14.0)
+	var width := minf(_design_size().x - 24.0, maxf(_text_width(title, size), _text_width(sub, small)) + 48.0)
+	var height := size * 1.2 + (42.0 if not sub.is_empty() else 0.0)
 	var rect := Rect2(-width / 2.0, -size * 0.65, width, height)
 	_panel(_call, rect, Color(INK, 0.94), _call_text["color"], 4)
 	# A dark edge behind the letters, so that they read on anything.
 	for offset: Vector2 in [Vector2(0, 5), Vector2(3, 3), Vector2(-3, 3)]:
 		_text(_call, offset, title, size, Color(0, 0, 0, 0.55))
 	_text(_call, Vector2.ZERO, title, size, _call_text["color"])
-	if not _call_text["sub"].is_empty():
-		_text(_call, Vector2(0, size * 0.6 + 18.0), _call_text["sub"], 20.0, TEXT)
+	if not sub.is_empty():
+		_text(_call, Vector2(0, size * 0.6 + 18.0), sub, small, TEXT)
 
 
 ## The table jolts, as under a fist.
@@ -379,7 +394,8 @@ func _draw_buttons(canvas: Node2D) -> void:
 		var face := Rect2(rect.position + Vector2(0, 3 if down else 0), rect.size - Vector2(0, 4))
 		_panel(canvas, Rect2(rect.position + Vector2(0, 4), rect.size - Vector2(0, 4)), fill.darkened(0.45))
 		_panel(canvas, face, fill, edge, 3 if button["held"] else 2)
-		var size := 22.0 if rect.size.x >= 150.0 else 19.0
+		var room := rect.size.x - (48.0 if colour >= 0 else 10.0)
+		var size := _fit_size(button["label"], 22.0 if rect.size.x >= 150.0 else 19.0, room, 14.0)
 		var lift := 0.0 if button["sub"].is_empty() else 9.0
 		var centre := face.get_center()
 		if colour >= 0:
@@ -387,7 +403,8 @@ func _draw_buttons(canvas: Node2D) -> void:
 			centre.x += 18.0
 		_text(canvas, centre - Vector2(0, lift), button["label"], size, ink)
 		if not button["sub"].is_empty():
-			_text(canvas, face.get_center() + Vector2(0, 13), button["sub"], 16.0, ink)
+			_text(canvas, face.get_center() + Vector2(0, 13), button["sub"],
+					_fit_size(button["sub"], 16.0, rect.size.x - 10.0, 12.0), ink)
 
 
 func _button_at(at: Vector2) -> String:

@@ -48,6 +48,7 @@ func _run() -> void:
 	_test_truco_parsing()
 	await _test_truco_table()
 	await _test_truco_moments()
+	await _test_truco_review()
 	await _test_duplas_table()
 	_test_trays()
 	_test_ball_at_rest()
@@ -271,6 +272,36 @@ func _test_truco_moments() -> void:
 	await create_timer(1.5).timeout
 	_check(table._shown["vira"] == "Jd" and table._shown["tricks"] == [0] and table._call_text.is_empty(),
 			"a snapshot is not overwritten by older moments")
+	table.queue_free()
+	await create_timer(0.2).timeout
+
+
+## The manilha star is there once the card has landed, the score stops at 12 and a press does not outlive its hand.
+func _test_truco_review() -> void:
+	var made := _truco_scene()
+	var table: Node2D = made[0]
+	var sent: Array = made[1]
+	var offer := _truco_legal({"play": [0, 1, 2]})
+	var starred: Array = []
+	table._over.draw.connect(func() -> void: starred.assign(table._starred()))
+	table.apply_update(_truco_update(1, _truco_view(), _truco_secret(offer)))
+	var dealt := _truco_view({"hand": 2, "vira": "5c", "manilha": "6"})
+	table.apply_update(_truco_update(2, dealt, _truco_secret(offer, ["Kh", "6h", "Jh"]),
+			[{"type": "deal", "hand": 2, "vira": "5c", "first": 0}], true))
+	await create_timer(1.0).timeout
+	_check(starred == ["6h"], "a dealt manilha is marked once it lands: %s" % str(starred))
+
+	table.apply_update(_truco_update(3, _truco_view({"sides": [{"side": 0, "seats": [0], "points": 11},
+		{"side": 1, "seats": [1], "points": 4}]}), _truco_secret(offer)))
+	table._show_points(0, 3)
+	_check(table._shown["points"] == [12, 4], "the match ends at 12: %s" % str(table._shown["points"]))
+
+	table.apply_update(_truco_update(4, _truco_view(), _truco_secret(offer)))
+	var at: Vector2 = table._rests[0]
+	table._press_at(at)
+	table.apply_update(_truco_update(5, dealt, _truco_secret(offer, ["Kh", "6h", "Jh"])))
+	table._release_at(at, false)
+	_check(sent.is_empty(), "a press on the last hand plays nothing of this one: %s" % str(sent))
 	table.queue_free()
 	await create_timer(0.2).timeout
 

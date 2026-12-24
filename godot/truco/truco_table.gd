@@ -34,6 +34,7 @@ const SQUARE := {
 	"run": Rect2(6, 438, 160, 58), "accept": Rect2(170, 438, 160, 58), "raise": Rect2(334, 438, 160, 58),
 	"solo": Rect2(254, 438, 240, 58), "cover": Rect2(6, 438, 240, 58), "play": Rect2(254, 438, 240, 58),
 }
+const MATCH_POINTS := 12
 const CALLS := {3: "TRUCO!", 6: "SEIS!", 9: "NOVE!", 12: "DOZE!"}
 const RAISE_LABEL := {3: "TRUCO!", 6: "Pedir SEIS", 9: "Pedir NOVE", 12: "Pedir DOZE"}
 # How long each moment of an update stays before the next; the server's turn waits 1.5 s after a trick and 4 s
@@ -74,6 +75,7 @@ func apply_update(message: Dictionary) -> void:
 	after["seated"] = not secret.is_empty()
 	var legal: Dictionary = secret.get("legal", {})
 
+	_cancel_input() # a press began on the hand that was: its index means nothing now
 	_seq = message["seq"]
 	_settle_round += 1
 	_pending = false
@@ -190,7 +192,8 @@ func _show_raise(seat: int, to: int) -> void:
 	_shown["phase"] = "raise"
 	_shown["raise"] = {"by": seat, "to": to}
 	_shown["turn"] = -1
-	_show_call(CALLS[to], "%s · a mão pode valer %d" % [_who(seat, "pediu"), to], GOLD_SOFT,
+	var who := "Você" if seat == _your_seat else _name_of(seat, 20.0, 160.0)
+	_show_call(CALLS[to], "%s pediu · valendo %d" % [who, to], GOLD_SOFT,
 			_metrics["call"], _metrics["call_size"], not _reduced)
 	_later(CALL_STAY, _hide_call)
 	_sounds.play("knock")
@@ -215,7 +218,7 @@ func _show_points(winner: int, points: int) -> void:
 	var sub := "ninguém pontua"
 	if winner >= 0:
 		var score: Array = _shown["points"].duplicate()
-		score[winner] += points
+		score[winner] = mini(MATCH_POINTS, score[winner] + points)
 		_shown["points"] = score
 		title = "%s +%d" % [_side_name(winner, 46.0, 170.0), points]
 		sub = "%d x %d" % [score[_first_side()], score[1 - _first_side()]]
@@ -295,7 +298,8 @@ func _side_name(side: int, size: float, width: float) -> String:
 			return "Nós" if side == _first_side() else "Eles"
 		if seats.has(_your_seat):
 			return "Você"
-	var each := width / maxi(seats.size(), 1)
+	var count := maxi(seats.size(), 1)
+	var each := (width - _text_width(" + ", size) * (count - 1)) / count
 	return " + ".join(seats.map(func(seat: int) -> String: return _name_of(seat, size, each)))
 
 
@@ -409,7 +413,7 @@ func _build_buttons(offer: Dictionary) -> void:
 		if to > 0:
 			_button("raise", _metrics["solo"], RAISE_LABEL[to], "call", "a mão passa a valer %d" % to)
 		if offer["cover"]:
-			_button("cover", _metrics["cover"], "Jogar coberta", "quiet", "toque de novo para voltar" if _covering else "",
+			_button("cover", _metrics["cover"], "Jogar coberta", "quiet", "toque para voltar" if _covering else "",
 					_covering)
 
 
@@ -574,12 +578,10 @@ func _draw_over(canvas: Node2D) -> void:
 
 ## Small words on the cards: a manilha, a covered one, who takes the trick.
 func _draw_marks(canvas: Node2D) -> void:
-	for id: String in _goals_shown():
+	for id: String in _starred():
 		var node: Node2D = _nodes[id]
-		var card: String = node.card
 		var size := CardView.size_of(node.width)
-		if not card.is_empty() and id != "vira" and card.left(card.length() - 1) == _shown["manilha"]:
-			_star(canvas, node.position + Vector2(size.x / 2.0 - 3.0, -size.y / 2.0 + 3.0), 12.0)
+		_star(canvas, node.position + Vector2(size.x / 2.0 - 3.0, -size.y / 2.0 + 3.0), 12.0)
 	for entry: Dictionary in _shown["trick"]:
 		var side := _side_of(entry["seat"], _seat_list())
 		var at: Vector2 = _metrics["slots"][side]
@@ -596,10 +598,11 @@ func _draw_marks(canvas: Node2D) -> void:
 		_tag(canvas, middle - Vector2(0, half + 16.0), "Cartas do parceiro", PANEL, TEXT)
 
 
-## The ids of the cards at rest, for the marks over them.
-func _goals_shown() -> Array:
-	return _nodes.keys().filter(func(id: String) -> bool:
-		return not _motion.has(id) or not _motion[id].is_valid() or not _motion[id].is_running())
+## The cards that carry the manilha star now: those of its rank, at rest. The vira is the one before it.
+func _starred() -> Array:
+	return _at_rest().filter(func(id: String) -> bool:
+		var card: String = _nodes[id].card
+		return id != "vira" and not card.is_empty() and card.left(card.length() - 1) == _shown["manilha"])
 
 
 func _star(canvas: Node2D, at: Vector2, radius: float) -> void:
