@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ik7ptxhxdj87"
-path="res://.godot/imported/die-roll.png-f4e79cf1d919ccaaea3955a51727e9c0.ctex"
+uid="uid://dvr5qxguwaoud"
+path="res://.godot/imported/pawns.png-8c51191f92e913b030682da62a98f91c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ludo/die-roll.png"
-dest_files=["res://.godot/imported/die-roll.png-f4e79cf1d919ccaaea3955a51727e9c0.ctex"]
+source_file="res://ludo/pawns.png"
+dest_files=["res://.godot/imported/pawns.png-8c51191f92e913b030682da62a98f91c.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.75
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

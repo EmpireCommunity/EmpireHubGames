@@ -1,10 +1,9 @@
 extends RefCounted
-## The four colours and their symbols, so that no one needs to see colour, and the pawn token. Drawn in code.
+## The four colours and their symbols, so that no one needs to see colour, drawn in code on the board.
 
-const COLOURS := [Color("d0453a"), Color("23894f"), Color("e8890c"), Color("2f63c9")]
+const COLOURS := [Color("b5322a"), Color("2c7a55"), Color("df8a26"), Color("2d5da3")]
 const SYMBOLS := ["triangle", "square", "circle", "diamond"]
 const INK := Color("14101c")
-const PAPER := Color("f7f2ea")
 
 
 ## A colour's symbol, `size` from its middle to its edge.
@@ -26,12 +25,3 @@ static func symbol(canvas: CanvasItem, at: Vector2, size: float, colour: int, fi
 	if rim.a > 0.0:
 		points.append(points[0])
 		canvas.draw_polyline(points, rim, maxf(1.0, size * 0.16), true)
-
-
-## A pawn seen from above: a disc of its colour with its symbol, `radius` across the disc.
-static func pawn(canvas: CanvasItem, at: Vector2, radius: float, colour: int) -> void:
-	canvas.draw_circle(at + Vector2(radius * 0.12, radius * 0.22), radius, Color(0, 0, 0, 0.35), true, -1.0, true)
-	canvas.draw_circle(at, radius, PAPER, true, -1.0, true)
-	canvas.draw_circle(at, radius * 0.84, COLOURS[colour], true, -1.0, true)
-	canvas.draw_circle(at, radius, INK, false, maxf(1.0, radius * 0.16), true)
-	symbol(canvas, at, radius * 0.52, colour, PAPER, INK)
