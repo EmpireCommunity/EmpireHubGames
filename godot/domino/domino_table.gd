@@ -36,6 +36,7 @@ const CLOSE_HOLD := 0.5 # the finished chain stays this long before the next han
 const REVEAL_STAY := 6.0 # a Duplas hand's result, over the next hand, unless tapped before
 const TALL_MOST := 640.0 # a tall canvas is used up to here: more room for the chain
 const PILL := 32.0 # the sentence of the table, between the chain and the hand
+const PILL_GAP := 14.0 # under it, room for the raised tiles
 const DEAL := 0.6 # the hand flying in
 const REFUSAL := "Essa peça não encaixa"
 const UNFIT := 0.66 # shade of a tile that fits neither end
@@ -516,7 +517,7 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 
 	var chain: Array = _view["chain"]
 	var area: Rect2 = _metrics["chain"]
-	area.size.y = minf(area.size.y, _hand_top - LIFT - PILL - 12.0 - area.position.y)
+	area.size.y = minf(area.size.y, _hand_top - LIFT - PILL - PILL_GAP - 4.0 - area.position.y)
 	var anchor := 0
 	for i in chain.size():
 		if Model.key(chain[i]) == _anchor:
@@ -682,7 +683,7 @@ func _reveal_panel() -> Rect2:
 	var height: float = _reveal_head() + _row_step() * _reveal["hands"].size() + 24.0
 	var at := area.get_center() - Vector2(width, height) / 2.0
 	if _reveal_closes: # the sentence of the next hand stays clear under it
-		at.y = minf(at.y, _hand_top - LIFT - PILL - 12.0 - height)
+		at.y = minf(at.y, _hand_top - LIFT - PILL - PILL_GAP - 4.0 - height)
 	return Rect2(at, Vector2(width, height))
 
 
@@ -799,7 +800,7 @@ func _status() -> Array:
 ## Redraws the sentence; when the turn becomes this person's, the line of effects.gd opens under it.
 func _say() -> void:
 	var said := _status()
-	_pill.position = Vector2(_metrics["hand_x"], _hand_top - LIFT - 8.0 - PILL / 2.0)
+	_pill.position = Vector2(_metrics["hand_x"], _hand_top - LIFT - PILL_GAP - PILL / 2.0)
 	_pill.queue_redraw()
 	if said == _said:
 		return
@@ -807,7 +808,7 @@ func _say() -> void:
 	var was: bool = str(_said[0]).begins_with("Sua vez") or _said[0] == "Enviando…" or _said[0] == REFUSAL
 	_said = said
 	if turned and not was:
-		_effects.play("turn", _pill.position + Vector2(0, PILL / 2.0 + 4.0))
+		_effects.play("turn", _pill.position - Vector2(0, PILL / 2.0 + 6.0)) # over it: the raised tiles are under
 
 
 func _draw_pill() -> void:

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Pool on a phone: with the controls gone the table takes the middle. Domino: the turn line and the sentence stay
+  clear of the raised tiles.
 - Pool: the other seat's held cue ball is seen also when moved by keys; a fallen cue ball is heard; no points pop on the
   match's last shot; reduced motion rings what dropped; only your own call is yellow; the ball-in-hand ring stops pulsing;
   a match lost by a foul in Regra brasileira says the foul; the turn line no longer crosses the players' strip.
