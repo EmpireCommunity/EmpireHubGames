@@ -49,7 +49,7 @@ const PLAY_HOLD := 0.3
 const SEE_HOLD := 0.3
 const TRICK_HOLD := 0.65
 const BIDS_HOLD := 0.8
-const HAND_HOLD := 1.3 # the server holds 4 s after a hand, the gathering and the deal included; the errors stay on the plates
+const HAND_HOLD := 0.9 # the server holds 4 s after a hand, the gathering and the deal included; the errors stay on the plates
 const LAST_HOLD := 0.6 # the last hand, before the end effect
 const OUT_HOLD := 1.2
 const SEEN_HOLD := 0.5 # the least the errors of a hand are on screen before who went out is said
@@ -99,6 +99,7 @@ func apply_update(message: Dictionary) -> void:
 	_gains = {}
 	_seq = message["seq"]
 	_forget_result(_seq)
+	_animated = message["animate"]
 	_settle_round += 1
 	_won = -1
 	_tied = false
@@ -112,12 +113,14 @@ func apply_update(message: Dictionary) -> void:
 	if same:
 		_bid_goes_on(after, legal, Model.events(message["events"]))
 		return
+	if _reduced:
+		_arrive_at_once(after, legal, Model.events(message["events"]))
+		return
 	_legal = [] # nothing to tap while the table is still showing what happened
 	_shown["turn"] = -1
 	_refresh(false)
 	var at := 0.0
 	var events := Model.events(message["events"])
-	_animated = message["animate"]
 	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	var fallen := _all_fall(events)
 	_share_hold(1 if fallen else events.filter(func(event: Dictionary) -> bool: return event["type"] == "out").size(),
@@ -131,6 +134,33 @@ func apply_update(message: Dictionary) -> void:
 		at += _out_hold
 	_later(at, _arrive.bind(after, legal, not _reduced))
 	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
+
+
+## Reduced motion: the last frame at once, with what the moments would have left: the last trick of the match, the
+## errors of a hand with its call, and a sound for the play.
+func _arrive_at_once(after: Dictionary, legal: Dictionary, events: Array[Dictionary]) -> void:
+	_animated = false # the trick is given here, not taken from the old screen
+	var trick: Array = _shown["trick"].duplicate()
+	var sub := ""
+	var hand_over := false
+	for event in events:
+		match event["type"]:
+			"play":
+				trick.append({"seat": event["seat"], "card": event["card"]})
+				_sounds.play("card")
+			"trick":
+				_decider = event["winner"]
+			"hand_end":
+				hand_over = true
+				sub = _count_errors(event["errors"])
+	if after["phase"] == "over":
+		after["trick"] = trick
+	_arrive(after, legal, false)
+	if hand_over and after["phase"] != "over":
+		_show_call("Fim da mão", sub, GOLD_SOFT, _call_spot(), 34.0, false)
+		_later(HAND_HOLD, _hide_call)
+		_sounds.play("round")
+	_settle_after(0.0, _seq)
 
 
 ## One more bid, or someone leaving while the bids are open: nothing on the table is replayed.
@@ -225,7 +255,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			return at + _out_hold
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + Wood.GATHER + Wood.GATHER_GAP * 5.0 + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0
+			return at + Wood.GATHER + Wood.GATHER_GAP * 5.0 + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 + Wood.TURN_TIME
 	return at
 
 
@@ -292,6 +322,16 @@ func _sweep_trick(winner: int) -> void:
 ## The errors of the hand, on the plates and in a word about this person's. The last hand leaves the word and the
 ## sound to the end effect.
 func _show_hand_end(errors: Dictionary, last: bool) -> void:
+	var sub := _count_errors(errors)
+	if not last:
+		_show_call("Fim da mão", sub, GOLD_SOFT, _call_spot(), 34.0, not _reduced)
+		_later(_hand_hold - 0.05, _hide_call)
+		_sounds.play("round")
+	_refresh(false)
+
+
+## Puts the errors of the hand on the players and returns what to say of this person's.
+func _count_errors(errors: Dictionary) -> String:
 	var sub := ""
 	for player: Dictionary in _shown["players"]:
 		var seat: int = player["seat"]
@@ -302,11 +342,7 @@ func _show_hand_end(errors: Dictionary, last: bool) -> void:
 		if _is_you(seat):
 			sub = "Você acertou!" if more == 0 else "Você errou por %d" % more
 		player["errors"] = errors[seat]
-	if not last:
-		_show_call("Fim da mão", sub, GOLD_SOFT, _call_spot(), 34.0, not _reduced)
-		_later(_hand_hold - 0.05, _hide_call)
-		_sounds.play("round")
-	_refresh(false)
+	return sub
 
 
 ## Calls stand over the status line, clear of the plates that show what the hand cost. In the tall composition with
@@ -369,9 +405,9 @@ func _show_deal(after: Dictionary) -> void:
 	_refresh(not _reduced, from)
 	_dealing = 0.0
 	if not _reduced:
-		_turn_over("vira", gathered + Wood.VIRA_TURNS)
+		_turn_over("vira", gathered + Wood.DEAL_TIME)
 		for i in _shown["cards"].size():
-			_turn_over(_shown["cards"][i], gathered + Wood.HAND_TURNS + i * Wood.DEAL_GAP)
+			_turn_over(_shown["cards"][i], gathered + Wood.DEAL_TIME + i * Wood.DEAL_GAP) # each as it lands
 
 
 # --- layout -------------------------------------------------------------------
@@ -611,7 +647,7 @@ func _ended() -> bool:
 
 ## "win" or "draw" for a seat marked at the end, else "".
 func _marked(seat: int) -> String:
-	if not _ended():
+	if not _ended() or not _end_told():
 		return ""
 	for entry: Dictionary in _result.get("seats", []):
 		if int(entry["seat"]) == seat and entry["outcome"] != "loss":

@@ -562,7 +562,7 @@ func _draw_score(canvas: Node2D) -> void:
 		var y := box.position.y + box.size.y * (0.29 + 0.42 * row)
 		_text(canvas, Vector2(box.position.x + 10, y), _side_name(side, 17.0, box.size.x - 54.0), 17.0, INK_WOOD, -1)
 		_text(canvas, Vector2(box.end.x - 10, y), str(_shown["points"][side]), 30.0, INK_WOOD, 1)
-		if _ended() and _winners().any(func(seat: int) -> bool: return _shown["teams"][side].has(seat)):
+		if _ended() and _end_told() and _winners().any(func(seat: int) -> bool: return _shown["teams"][side].has(seat)):
 			canvas.draw_rect(Rect2(box.position.x + 10, y + 13.0, box.size.x - 20, 3.0), CHOICE)
 
 

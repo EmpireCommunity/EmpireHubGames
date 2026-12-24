@@ -18,6 +18,7 @@ var _ending := Ending.new() # how the match ends on screen
 var _paper_words := {} # {title, why} the end has said; {} while the match goes
 var _heavy := FontVariation.new()
 var _ending_due := false # the result is in and the paper not yet down: nothing else says it first
+var _leaving: Array[Node2D] = [] # cards on their way back into the deck
 
 
 func _init() -> void:
@@ -72,6 +73,7 @@ func before_update(message: Dictionary) -> void:
 
 ## Before the next update lays the nodes: the end lets go of them.
 func _put_paper_away() -> void:
+	_drop_leaving()
 	_ending_due = false
 	_paper_words = {}
 	_ending.stop()
@@ -80,11 +82,29 @@ func _put_paper_away() -> void:
 ## A phone turned: the end lets go, the table puts its nodes where the new layout has them, and the end is laid again
 ## at rest, with the words and the paper cut for the new width.
 func _resize() -> void:
-	var ended := not _paper_words.is_empty()
-	_ending.stop()
+	_drop_leaving()
 	super()
-	if ended:
-		_throw_paper(false, false)
+	if not _paper_words.is_empty(): # the end goes on from where it was, cut for the new width
+		_ending._words = _end_words(_outcome())
+		_ending._options["room"] = _design_size().x - 40.0
+		_ending.place(_end_at())
+
+
+func _drop_leaving() -> void:
+	for node in _leaving:
+		if is_instance_valid(node):
+			node.queue_free()
+	_leaving.clear()
+
+
+## The result may be marked on the table once the end has struck its blow; at once when it is laid still.
+func _end_told() -> bool:
+	return not _paper_words.is_empty() and (not _ending.is_running() or _ending._age >= Ending.BLOW)
+
+
+func _mark_end() -> void:
+	_under.queue_redraw()
+	_over.queue_redraw()
 
 
 ## The big words are a weight heavier.
@@ -130,7 +150,9 @@ func _throw_paper(motion: bool, heard := true) -> void:
 	if heard and not _replayed:
 		options["sound"] = _sounds.play
 	_ending.play(moment, _paper_words["title"], _end_at(), options)
-	_over.queue_redraw()
+	_mark_end()
+	if motion:
+		get_tree().create_timer(Ending.BLOW + 0.02).timeout.connect(_mark_end)
 
 
 ## The finished trick turns over on its way back into the deck at `to`, shrinking to the deck's `width`; with reduced
@@ -148,6 +170,7 @@ func _gather(ids: Array, to: Vector2, width: float, motion: bool) -> float:
 		if not motion:
 			node.queue_free()
 			continue
+		_leaving.append(node)
 		var wait := sent * Wood.GATHER_GAP
 		var back := node.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		back.tween_property(node, "position", to, Wood.GATHER).set_delay(wait)
