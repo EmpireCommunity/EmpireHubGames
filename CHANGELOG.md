@@ -51,6 +51,8 @@
 - Capote is laid on the wooden table, with paper plates, painted bid blocks and the trick gathered into the deck.
 - A table's scripts and pictures load when it opens, not with the first screen: `ready` comes about 2 s sooner on a
   slowed processor, and the first opening of a table shows "Preparando a mesa" while it loads.
+- Pool on the wooden table: walnut rail, linen cloth, maple cue, every word on paper, the arrows on painted blocks,
+  and the end on the paper thrown once the balls stop.
 - Domino on the wooden table: cream tiles lit from the upper left, every word on paper, the way out on a painted
   block, and at the end the last tile is slapped down and the paper thrown over the chain.
 - The wooden table lives in `godot/shared/wood/` (code and pictures), so that any game can ask for it.

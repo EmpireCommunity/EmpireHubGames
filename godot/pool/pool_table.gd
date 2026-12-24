@@ -1248,10 +1248,10 @@ func _draw_status() -> void:
 		var second := news if ended != "" else _asks()
 		var both := first != "" and second != ""
 		if first != "":
-			_line(Vector2(190, 505 if both else 514), first, 15.0 if ended != "" else 14.0,
+			_line(Vector2(190, 495 if both else 514), first, 15.0 if ended != "" else 14.0,
 					(Wood.CHOICE if won else Wood.INK) if ended != "" else colour)
 		if second != "":
-			_line(Vector2(190, 520 if both else 514), second, 14.0, Wood.INK)
+			_line(Vector2(190, 516 if both else 514), second, 14.0, Wood.INK)
 	elif not mine: # the controls are gone: their row takes the words
 		var first := ended if ended != "" else news
 		var second := news if ended != "" else _asks()
