@@ -32,4 +32,19 @@ static func run(runner: SceneTree) -> void:
 	queued._show_play(0, "1-7", 1)
 	runner._check(queued._shown["hand"] == ["0-5"], "the played card leaves: %s" % str(queued._shown["hand"]))
 	queued.queue_free()
+
+	# The end is told once: one win on the table, and no pill repeating it. A blocked match shows its hands first.
+	var ended: Node2D = runner._discard_scene()[0]
+	ended.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"]),
+			[{"type": "play", "seat": 1, "card": "1-7", "colour": 1},
+			{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": []}]}]))
+	runner._check(ended._end_pause() == 0.0, "a match someone finished is told at once")
+	ended.apply_result({"result": {"reason": "normal", "seats": [{"seat": 0, "outcome": "loss"},
+			{"seat": 1, "outcome": "win"}]}})
+	var wins: Array = ended._effects._shown.filter(func(entry: Dictionary) -> bool: return entry["moment"] == "loss")
+	runner._check(wins.size() == 1 and ended._quiet, "one end effect and a silent pill: %d" % wins.size())
+	ended.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["0-5"]),
+			[{"type": "end", "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": ["1-1"]}]}]))
+	runner._check(ended._end_pause() == ended.FINAL_STAY, "a blocked one holds on the hands")
+	ended.queue_free()
 	await runner.process_frame

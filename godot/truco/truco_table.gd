@@ -105,6 +105,10 @@ func apply_update(message: Dictionary) -> void:
 
 ## The table as the update leaves it, with what this person may do now.
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
+	# The card that took the last trick stays on the table, for the end.
+	if state["phase"] == "over" and _won >= 0 and not _shown.is_empty():
+		var winner := _won
+		state["trick"] = _shown["trick"].filter(func(entry: Dictionary) -> bool: return entry["seat"] == winner)
 	_shown = state
 	_won = -1
 	_tied = false
@@ -123,7 +127,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 		"trick":
 			_later(at + SEE_HOLD, _show_trick.bind(event["winner"], event["seat"]))
 			var gone := at + SEE_HOLD + TRICK_HOLD
-			_later(gone, _sweep_trick.bind(event["seat"]))
+			if after["phase"] != "over" or event["winner"] < 0:
+				_later(gone, _sweep_trick.bind(event["seat"]))
 			return gone + MOVE
 		"raise":
 			_later(at, _show_raise.bind(event["seat"], event["to"], answers))
@@ -350,6 +355,14 @@ func _trick_id(seat: int, card: String) -> String:
 
 
 ## Where a seat's cards come from and go back to.
+## The card left from the last trick hops with the win, when its owner won.
+func _end_piece() -> Node2D:
+	for entry: Dictionary in _shown.get("trick", []):
+		if _result.get("reason") == "normal" and _winners().has(entry["seat"]):
+			return _nodes.get(_trick_id(entry["seat"], entry["card"]))
+	return null
+
+
 func _seat_spot(seat: int) -> Vector2:
 	if _shown.is_empty():
 		return _heart()
@@ -601,7 +614,7 @@ func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 	for i in lines.size():
 		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 17.0, Color(TEXT, alpha))
 	# The cards they still hold, as backs.
-	var back := 18.0
+	var back := 16.0 # small enough to leave the note clear of the foot
 	var size := CardView.size_of(back)
 	var y := box.position.y + 26.0 + NAME_STEP * (lines.size() - 1)
 	var baked: Dictionary = _art.face("", back)
@@ -614,7 +627,7 @@ func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 	if won:
 		note = "venceu"
 	if not note.is_empty():
-		_text(canvas, Vector2(middle, box.end.y - 10.0), note, 14.0, Color(GOLD_SOFT, alpha))
+		_text(canvas, Vector2(middle, box.end.y - 13.0), note, 14.0, Color(GOLD_SOFT, alpha))
 
 
 func _turn_of(seat: int) -> bool:
@@ -636,9 +649,7 @@ func _draw_over(canvas: Node2D) -> void:
 ## Small words on the cards: a manilha, a covered one, who takes the trick.
 func _draw_marks(canvas: Node2D) -> void:
 	for id: String in _starred():
-		var node: Node2D = _nodes[id]
-		var size := CardView.size_of(node.width)
-		_star(canvas, node.position + Vector2(size.x / 2.0 - 3.0, -size.y / 2.0 + 3.0), 12.0)
+		_star_on(canvas, _nodes[id], 11.0)
 	for entry: Dictionary in _shown["trick"]:
 		var side := _side_of(entry["seat"], _seat_list())
 		var at: Vector2 = _metrics["slots"][side]

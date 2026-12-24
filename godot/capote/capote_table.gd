@@ -18,7 +18,7 @@ const WIDE := {
 	"bids": [Rect2(566, 370, 110, 58), Rect2(680, 370, 110, 58), Rect2(566, 434, 110, 58), Rect2(680, 434, 110, 58)],
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 228), "trick": {2: [80, 72, 0, 0], 4: [60, 86, 45, 0], 6: [52, 91, 52, 37]},
+	"size": Vector2(390, 640), "heart": Vector2(195, 228), "trick": {2: [80, 72, 0, 0], 4: [60, 86, 43, 0], 6: [48, 91, 48, 37]},
 	"hand": Vector2(195, 512),
 	"hand_card": 96.0, "spread": 106.0,
 	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(274, 200, 112, 90), "left": Rect2(4, 200, 112, 90),
@@ -181,6 +181,10 @@ func apply_result(message: Dictionary) -> void:
 
 ## The table as the update leaves it, with what this person may do now.
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
+	# The card that took the last trick stays on the table, for the end.
+	if state["phase"] == "over" and _won >= 0 and not _shown.is_empty():
+		var winner := _won
+		state["trick"] = _shown["trick"].filter(func(entry: Dictionary) -> bool: return entry["seat"] == winner)
 	_shown = state
 	_won = -1
 	_tied = false
@@ -200,7 +204,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 		"trick":
 			_later(at + SEE_HOLD, _show_trick.bind(event["winner"]))
 			var gone := at + SEE_HOLD + TRICK_HOLD
-			_later(gone, _sweep_trick.bind(event["winner"]))
+			if after["phase"] != "over" or event["winner"] < 0:
+				_later(gone, _sweep_trick.bind(event["winner"]))
 			return gone + MOVE
 		"hand_end":
 			var last: bool = after["phase"] == "over"
@@ -401,6 +406,14 @@ func _trick_card() -> float:
 
 func _slot(seat: int) -> Vector2:
 	return trick(_metrics, _shown["players"].size())["slots"][_place_of(seat)]
+
+
+## The card left from the last trick hops with the win, when its owner won.
+func _end_piece() -> Node2D:
+	for entry: Dictionary in _shown.get("trick", []):
+		if _result.get("reason") == "normal" and _winners().has(entry["seat"]):
+			return _nodes.get(entry["card"])
+	return null
 
 
 func _seat_spot(seat: int) -> Vector2:
@@ -628,7 +641,8 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	if _gains.has(seat) and mark == "" and not player["out"]:
 		_tag(canvas, at, _note(player), GOLD if _gains[seat] == 0 else DANGER, INK if _gains[seat] == 0 else TEXT, 15.0)
 	else:
-		_text(canvas, at, _note(player), 16.0, Color(GOLD_SOFT, alpha))
+		var note := _note(player)
+		_text(canvas, at, note, _fit_size(note, 16.0, box.size.x - 22.0, 13.0), Color(GOLD_SOFT, alpha))
 	_draw_errors(canvas, Vector2(middle, box.position.y + 61.0 + below), player, alpha)
 
 
@@ -686,8 +700,7 @@ func _draw_over(canvas: Node2D) -> void:
 		var node: Node2D = _nodes[id]
 		var card: String = node.card
 		if id != "vira" and card.left(card.length() - 1) == _shown["manilha"]:
-			var size := CardView.size_of(node.width)
-			_star(canvas, node.position + Vector2(size.x / 2.0 - 3.0, -size.y / 2.0 + 3.0), 10.0)
+			_star_on(canvas, node, 9.0)
 	for entry: Dictionary in _shown["trick"]:
 		if entry["seat"] == _won:
 			var half := CardView.size_of(_trick_card()).y / 2.0

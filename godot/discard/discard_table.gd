@@ -32,6 +32,7 @@ const TALL := {
 }
 const PLAY_HOLD := 0.3
 const DRAW_STEP := 0.12
+const FINAL_STAY := 1.5
 const SAY_HOLD := 0.75
 const STRIP_TO_TAP := 40.0 # a card showing less than this is chosen by a first tap and played by a second
 
@@ -603,7 +604,7 @@ func _draw_over(canvas: Node2D) -> void:
 		for i: int in _rests:
 			if _shown["hand"][i] == _shown["drawn_card"]:
 				_tag(canvas, _rests[i] - Vector2(0, CardView.size_of(_nodes[_hand_id(i)].width).y / 2.0 + 4.0),
-						"comprada", GOLD, INK, 14.0)
+						"comprada", VIOLET, TEXT, 14.0)
 				break
 	_draw_reveal(canvas)
 	var said := _status()
@@ -714,6 +715,18 @@ func _ended() -> bool:
 func _end_line() -> String:
 	var line := super()
 	return "Mesa fechada. " + line if _result.get("reason") == "blocked" else line
+
+
+## The winning card hops with the win.
+func _end_piece() -> Node2D:
+	return _nodes.get("t%d" % _plays) if _result.get("reason") == "normal" else null
+
+
+## A blocked match, where nobody emptied a hand: the hands alone are read before the end is told, as in domino.
+func _end_pause() -> float:
+	var blocked: bool = _end.get("seq") == _seq \
+			and _end["reveal"].all(func(hand: Dictionary) -> bool: return not hand["cards"].is_empty())
+	return FINAL_STAY if blocked else 0.0
 
 
 ## What can be matched: the colour in force, or the value on top.
