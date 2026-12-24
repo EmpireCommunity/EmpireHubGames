@@ -176,17 +176,98 @@ describe("drawing", () => {
     expect([...after.state.pile, after.state.drawn].sort()).toEqual(["1-4", "wild"]);
   });
 
-  it("passes when there is nothing left to draw", () => {
-    const after = act(position(["2-6", "1-1"], { pile: [] }), { type: "draw" });
-    expect(after.events).toEqual([{ type: "pass", seat: 0 }]);
-    expect(after.state.turn).toBe(1);
-  });
-
   it("draws what there is when two or four are more than that", () => {
     // One in the pile, and the card under the wild comes back: two, not four.
     const after = playCard(position(["wild4 2-6", "1-1"], { pile: ["3-1"] }), "wild4", 1);
     expect(after.events).toContainEqual({ type: "draw", seat: 1, count: 2, forced: true });
     expect(handOf(after.state, 1)).toEqual(["1-1", "3-1", "0-5"]);
+  });
+});
+
+describe("nothing left to draw or to shuffle", () => {
+  const dry = (hands: string[], overrides: Partial<DiscardState> = {}) => position(hands, { pile: [], ...overrides });
+  const pass: DiscardIntent = { type: "pass" };
+  const passAll = (state: DiscardState) => {
+    let step = act(state, pass);
+    while (!rules.result(step.state)) step = act(step.state, pass);
+    return step;
+  };
+  const standing = (state: DiscardState) =>
+    rules.result(state)?.seats.map((entry) => [entry.outcome, entry.score]);
+
+  it.each([
+    ["a coloured card that fits", "0-1 2-6", ["0-1"], false],
+    ["only a wild", "2-6 wild", ["wild"], false],
+    ["nothing that fits", "2-6 3-7", [], true],
+  ])("allows no draw, and a pass only without a card to play: %s", (_name, hand, play, passes) => {
+    const state = dry([hand, "1-1"]);
+    expect(rules.legalIntents(state, 0)).toEqual({ play, draw: false, pass: passes });
+    expect(rules.apply(state, 0, { type: "draw" }, ctx)).toEqual({ ok: false, error: "illegal_move" });
+  });
+
+  it("still lets whoever drew the last card pass", () => {
+    const drew = act(position(["2-6", "1-1"], { pile: ["0-1"] }), { type: "draw" }).state;
+    expect(rules.legalIntents(drew, 0)).toEqual({ play: ["0-1"], draw: false, pass: true });
+    expect(rules.result(act(drew, pass).state)).toBeNull();
+  });
+
+  it("ends when everyone passes in a row, and the fewest cards win", () => {
+    const first = act(dry(["2-6 2-7", "1-1", "1-2 1-3"]), pass);
+    const second = act(first.state, pass);
+    expect(rules.result(second.state)).toBeNull();
+    const last = act(second.state, pass);
+    expect(rules.result(last.state)?.reason).toBe("blocked");
+    expect(standing(last.state)).toEqual([["loss", 2], ["win", 1], ["loss", 2]]);
+    expect(types(last.events)).toEqual(["pass", "end"]);
+    expect(last.events.at(-1)).toMatchObject({ winner: 1, hands: [{ seat: 0 }, { seat: 1 }, { seat: 2 }] });
+    expect(rules.toAct(last.state)).toEqual([]);
+    // Nothing was played, so only the hands are on show.
+    expect(last.newTurn).toEqual({ delayMs: 1_740 });
+  });
+
+  it.each([
+    ["a number is its face, under an action's 20", "2-9", "3-skip"],
+    ["a reverse and a one, under a nine and a draw2", "2-reverse 2-1", "3-9 3-draw2"],
+  ])("breaks equal counts by points: %s", (_name, mine, theirs) => {
+    const { state } = passAll(dry([mine, theirs]));
+    expect(rules.result(state)?.seats.map((entry) => entry.outcome)).toEqual(["win", "loss"]);
+  });
+
+  it("is a tie among those equal in cards and points, with no winner named", () => {
+    const after = passAll(dry(["2-6", "3-6", "1-7"]));
+    expect(rules.result(after.state)?.reason).toBe("blocked");
+    expect(standing(after.state)).toEqual([["draw", 1], ["draw", 1], ["loss", 1]]);
+    expect(after.events.at(-1)).not.toHaveProperty("winner");
+  });
+
+  it("starts the count again after a play, which leaves a card to shuffle back", () => {
+    const passed = act(dry(["2-6", "1-5 3-7", "1-2"]), pass).state;
+    const { state } = playCard(passed, "1-5");
+    expect(state.dryPasses).toBeUndefined();
+    expect(rules.legalIntents(state, 2)?.draw).toBe(true);
+  });
+
+  it("starts the count again after someone leaves, whose cards refill the pile", () => {
+    const passed = act(dry(["2-6", "1-1", "1-2"]), pass).state;
+    const left = rules.forfeit(passed, 2, ctx).state;
+    expect(rules.legalIntents(left, 1)?.draw).toBe(true);
+    expect(left.dryPasses).toBeUndefined();
+  });
+
+  it.each([
+    ["the first coloured card that fits", "wild 2-5 0-1", "2-5", 2],
+    ["the wild, naming the colour held most", "1-1 wild 2-6 2-7", "wild", 2],
+    ["the lower colour of two held as often", "wild 3-6 1-1", "wild", 1],
+    ["colour 0 with no coloured card", "wild4 wild", "wild4", 0],
+  ])("plays at the end of the time %s", (_name, hand, card, colour) => {
+    const after = rules.timeout(dry([hand, "1-2"]), 0, ctx);
+    expect(after.events[0]).toEqual({ type: "play", seat: 0, card, colour });
+  });
+
+  it("passes at the end of the time with nothing that fits, and that pass counts", () => {
+    const one = rules.timeout(dry(["2-6", "1-1 1-2"]), 0, ctx);
+    expect(one.events).toEqual([{ type: "pass", seat: 0 }]);
+    expect(rules.result(rules.timeout(one.state, 1, ctx).state)?.reason).toBe("blocked");
   });
 });
 
@@ -302,12 +383,6 @@ describe("timeout", () => {
     expect(types(after.events)).toEqual(["draw", "pass"]);
     expect(handOf(after.state, 0)).toHaveLength(2);
     expect(after.state).toMatchObject({ turn: 1, drawn: null });
-  });
-
-  it("only passes when there is nothing left to draw", () => {
-    const after = rules.timeout(position(["0-1", "1-1"], { pile: [] }), 0, ctx);
-    expect(after.events).toEqual([{ type: "pass", seat: 0 }]);
-    expect(after.state.turn).toBe(1);
   });
 
   it("reshuffles on the way, and the next one waits for it", () => {
@@ -439,7 +514,8 @@ describe("random matches", () => {
       let steps = 0;
       for (;;) {
         expect(hidden(state, events)).toBeNull();
-        expect(events.some((event) => event.type === "end")).toBe(rules.result(state)?.reason === "normal");
+        const reason = rules.result(state)?.reason;
+        expect(events.some((event) => event.type === "end")).toBe(reason === "normal" || reason === "blocked");
         const held = state.players.flatMap((player) => player.hand);
         if (rules.result(state)?.reason !== "forfeit") {
           expect(held.length + state.pile.length + state.discards.length).toBe(108);
