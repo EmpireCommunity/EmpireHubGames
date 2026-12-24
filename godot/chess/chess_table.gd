@@ -11,13 +11,14 @@ const Ending := preload("res://shared/wood/ending.gd")
 # Safe areas. WIDE: the board in the middle, what was taken at its left, the other player's slips and your sheet at its
 # right. Upright, the height follows the canvas (_design_size).
 const WIDE := {
-	"size": Vector2(800, 510), "origin": Vector2(164.8, 18.0), "cell": 58.8, "rim": 0.3,
-	"top": Vector2(108, 52), "top_step": Vector2(0, 17), "bottom": Vector2(52, 476), "bottom_step": Vector2(0, -17),
-	"icon": 30.0, "name": Rect2(660, 24, 132, 34), "clock": Rect2(660, 66, 84, 32), "sheet": Rect2(656, 420, 140, 80),
+	"size": Vector2(800, 510), "origin": Vector2(176, 27), "cell": 56.0, "rim": 0.3, # ten units over the frame
+	"top": Vector2(24, 66), "top_step": Vector2(28, 50), "bottom": Vector2(24, 478), "bottom_step": Vector2(28, -50),
+	"row": 5, "icon": 40.0, "name": Rect2(660, 24, 132, 34), "clock": Rect2(660, 66, 84, 32),
+	"sheet": Rect2(656, 420, 140, 80),
 }
 const TALL := {
 	"size": Vector2(380, 540), "cell": 46.5, "rim": 0.085, # 46.5 is 44 px at 360 wide
-	"top_step": Vector2(15, 0), "bottom_step": Vector2(15, 0), "icon": 24.0, "name": Rect2(10, 8, 170, 30),
+	"top_step": Vector2(15, 0), "bottom_step": Vector2(15, 0), "row": 15, "icon": 24.0, "name": Rect2(10, 8, 170, 30),
 	"clock": Rect2(286, 8, 84, 30),
 }
 const TALL_HIGH := [540.0, 760.0] # the least and the most height upright
@@ -426,7 +427,8 @@ func _pile_spot(side: String, index: int) -> Vector2:
 	var at_top := side == _bottom_side()
 	var first: Vector2 = _metrics["top"] if at_top else _metrics["bottom"]
 	var step: Vector2 = _metrics["top_step"] if at_top else _metrics["bottom_step"]
-	return first + step * index
+	var row: int = _metrics["row"]
+	return first + step * Vector2(index % row, index / row)
 
 
 # --- drawing ------------------------------------------------------------------
@@ -508,15 +510,11 @@ func _takes_in_passing(from: int, to: int) -> bool:
 	return _view["board"][from].to_lower() == "p" and from % 8 != to % 8
 
 
-## What the sheet says: the line in large, the one in small ("" for none). How the match ended is the paper's to say,
-## once; here only the watched player's name stays.
+## What the sheet says while the match goes: the line in large, the one in small ("" for none).
 func _said() -> Array:
 	var seat: int = _view["white" if _bottom_side() == "w" else "black"]
-	var seated: bool = _match_seat != null and [_view["white"], _view["black"]].has(_match_seat)
-	if not _result.is_empty() or _view["end"] != "":
-		return ["" if seated else _seat_label(seat, 22.0, 150.0), ""]
 	var small: String = "Xeque" if _view["check"] >= 0 and not _busy else TITLES.get(_view["mode"], "")
-	if not seated:
+	if _match_seat == null or not [_view["white"], _view["black"]].has(_match_seat):
 		return [_seat_label(seat, 22.0, 150.0), small]
 	if _turn_seats.is_empty():
 		return ["", small]
@@ -562,6 +560,8 @@ func _draw_slips() -> void:
 	Wood.slip(_underlay, clock, 0.015)
 	_text(_underlay, clock.get_center(), time[0], 19.0, Wood.BRICK if time[1] else Wood.INK)
 
+	if not _result.is_empty() or _view["end"] != "":
+		return # the paper of the end says it; no sheet left with a clock alone
 	var sheet: Rect2 = _metrics["sheet"]
 	var lines := _said()
 	var mine := _clock_said(near)
@@ -593,11 +593,12 @@ func _draw_piles() -> void:
 	for side: String in ["w", "b"]:
 		var lost: String = _view["captured"][side]
 		var order := range(maxi(0, mini(lost.length(), LOST_MAX) - _in_flight[side]))
-		if _pile_spot(side, 1).y < _pile_spot(side, 0).y:
-			order.reverse() # a stack going up is drawn from its top, so that each piece keeps its head in sight
-		for i: int in order:
+		# The farther row first, so that each piece keeps its head in sight.
+		var sorted: Array = Array(order)
+		sorted.sort_custom(func(a: int, b: int) -> bool: return _pile_spot(side, a).y < _pile_spot(side, b).y)
+		for i: int in sorted:
 			Piece.draw_shade(_piles, _pile_spot(side, i), _metrics["icon"], lost[i])
-		for i: int in order:
+		for i: int in sorted:
 			Piece.draw_body(_piles, _pile_spot(side, i), _metrics["icon"], lost[i])
 
 
