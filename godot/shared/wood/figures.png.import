@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c44ib2iwje6se"
-path="res://.godot/imported/shadow-rest.png-f94ad8a230b0bb957d9bed791d82a3a6.ctex"
+uid="uid://mia6t76hc7bt"
+path="res://.godot/imported/figures.png-46517bf1bdd9bbe00b53a82f081be550.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/shadow-rest.png"
-dest_files=["res://.godot/imported/shadow-rest.png-f94ad8a230b0bb957d9bed791d82a3a6.ctex"]
+source_file="res://shared/wood/figures.png"
+dest_files=["res://.godot/imported/figures.png-46517bf1bdd9bbe00b53a82f081be550.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.8

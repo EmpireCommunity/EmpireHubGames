@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://l4uwfgg2p4gk"
-path="res://.godot/imported/paper.png-3259d311e1140b758ff4c9eeeaef7a7b.ctex"
+uid="uid://dw7mls17lqmdr"
+path="res://.godot/imported/block-violet.png-4f650b708648886d579fb323878c17bc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/paper.png"
-dest_files=["res://.godot/imported/paper.png-3259d311e1140b758ff4c9eeeaef7a7b.ctex"]
+source_file="res://shared/wood/block-violet.png"
+dest_files=["res://.godot/imported/block-violet.png-4f650b708648886d579fb323878c17bc.ctex"]
 
 [params]
 

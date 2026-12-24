@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ixkyqdh5uew5"
-path="res://.godot/imported/stamp.png-84a4bc8ec06eb8bc19901c1886078aa9.ctex"
+uid="uid://eqcyx8p8bqju"
+path="res://.godot/imported/shadow-lift.png-0351b89bf3371be4afe6ceaa3441c956.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/stamp.png"
-dest_files=["res://.godot/imported/stamp.png-84a4bc8ec06eb8bc19901c1886078aa9.ctex"]
+source_file="res://shared/wood/shadow-lift.png"
+dest_files=["res://.godot/imported/shadow-lift.png-0351b89bf3371be4afe6ceaa3441c956.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

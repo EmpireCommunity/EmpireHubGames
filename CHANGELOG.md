@@ -48,6 +48,7 @@
 
 ### Changed
 
+- The wooden table lives in `godot/shared/wood/` (code and pictures), so that any game can ask for it.
 - Truco is laid on a wooden table (direction A): paper, painted blocks, its own card faces and busts, and the end on
   a paper thrown over the last trick.
 - Card games: the card that decided a match hops with the win; a blocked Duno match shows its hands before the end.

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dw7mls17lqmdr"
-path="res://.godot/imported/block-violet.png-89d83a787d2145487d8ddef1e197653e.ctex"
+uid="uid://c8bjp7gbj28nq"
+path="res://.godot/imported/suits.png-15914c8cbbfa5e8827de282b27a79e0c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/block-violet.png"
-dest_files=["res://.godot/imported/block-violet.png-89d83a787d2145487d8ddef1e197653e.ctex"]
+source_file="res://shared/wood/suits.png"
+dest_files=["res://.godot/imported/suits.png-15914c8cbbfa5e8827de282b27a79e0c.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eqcyx8p8bqju"
-path="res://.godot/imported/shadow-lift.png-8ada7931d4f8d1af4143173a52c416ad.ctex"
+uid="uid://bcelrp3vrksnt"
+path="res://.godot/imported/block-tan.png-212b4c57564d9002e56fbe13015b2133.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/shadow-lift.png"
-dest_files=["res://.godot/imported/shadow-lift.png-8ada7931d4f8d1af4143173a52c416ad.ctex"]
+source_file="res://shared/wood/block-tan.png"
+dest_files=["res://.godot/imported/block-tan.png-212b4c57564d9002e56fbe13015b2133.ctex"]
 
 [params]
 

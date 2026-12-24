@@ -11,7 +11,7 @@ extends Node2D
 ## Everything on screen follows from `_age` and the last `place`: there are no tweens to go stale.
 
 const Wood := preload("res://shared/wood/wood.gd")
-const STAMP := preload("res://art/wood/stamp.png")
+const STAMP := preload("res://shared/wood/stamp.png")
 
 ## Seconds until it rests, from the last move at rest. The hub waits 2 at most.
 const LIFE := {"win": 1.25, "loss": 0.95, "tie": 0.8}
