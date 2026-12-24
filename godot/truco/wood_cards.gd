@@ -27,8 +27,9 @@ const PAPER_UNIT := 12.0 / 36.0 * 100.0 / 130.0 # card units per pixel of card.p
 ## A nine-slice picture drawn at its own density: `rect` in the caller's units, `unit` of them to a picture pixel,
 ## `margin` in picture pixels, `under` the transform already in force.
 static func nine(canvas: CanvasItem, picture: Texture2D, rect: Rect2, unit: float, margin: float,
-		under := Transform2D.IDENTITY) -> void:
+		under := Transform2D.IDENTITY, tint := Color.WHITE) -> void:
 	var box := StyleBoxTexture.new()
+	box.modulate_color = tint
 	box.texture = picture
 	box.set_texture_margin_all(margin)
 	canvas.draw_set_transform_matrix(under * Transform2D(0.0, Vector2.ONE * unit, 0.0, Vector2.ZERO))
