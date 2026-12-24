@@ -14,6 +14,7 @@
 
 ### Added
 
+- Art made for the project (`godot/art`): jack, queen and king for the cards, and the emblem of the win.
 - Light quality, when the hub asks for it (`settings`, `quality: "light"`): at most 1.5 canvas pixels for each one of the
   page, and no lamp or flying diamonds in the win.
 - Ludo: the last move stays marked (where it left and the pawn that made it), the table says who rolls again and why,
