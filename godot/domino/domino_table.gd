@@ -37,7 +37,7 @@ const REVEAL_STAY := 6.0 # a Duplas hand's result, over the next hand, unless ta
 const TALL_MOST := 640.0 # a tall canvas is used up to here: more room for the chain
 const PILL := 32.0 # the sentence of the table, between the chain and the hand
 const DEAL := 0.6 # the hand flying in
-const REFUSAL := "Essa pedra não encaixa"
+const REFUSAL := "Essa peça não encaixa"
 const UNFIT := 0.66 # shade of a tile that fits neither end
 const WAITING := 0.82 # shade of the hand while another seat plays
 
@@ -60,6 +60,7 @@ var _reveal_id := 0 # which hand's result the timers belong to
 var _reveal_closes := false # the next hand is underneath, so the result goes away by itself
 var _passed: Array[int] = []
 var _sent := "" # the kind of intent that waits for the server
+var _closing := false # the finished hand of pairs is on screen, the next not yet dealt
 var _pending_key := -1
 var _parked: Variant = null # where a dragged tile waits for the server
 var _selected := -1
@@ -116,12 +117,26 @@ func _set_visible_area(area: Rect2) -> void:
 			node.queue_redraw()
 
 
+## A table message alone never lays the table out again: that would cut a flight, the deal or a drag.
 func _on_table_changed() -> void:
-	for id: int in _goals: # the turn may have passed: the hand is bright only for who may play
-		if _hits.has(id):
-			_refresh(false)
-			return
+	for key: int in _hits:
+		if _nodes.has(key):
+			_shade(_nodes[key], _shade_of(key))
+	_underlay.queue_redraw()
 	_overlay.queue_redraw()
+
+
+## How bright a tile of this person's hand is: what fits neither end, and all of it while another seat plays.
+func _shade_of(key: int) -> float:
+	if (_offers("play") or _sent == "play") and key != _pending_key and _plays_of(key).is_empty():
+		return UNFIT
+	var waits: bool = _result.is_empty() and not _turn_seats.is_empty() and _your_seat != null \
+			and not _turn_seats.has(int(_your_seat))
+	return WAITING if waits else 1.0
+
+
+static func _shade(node: Node2D, shade: float) -> void:
+	node.modulate = Color(shade, shade, shade)
 
 
 func _cancel_input() -> void:
@@ -174,8 +189,7 @@ func apply_update(message: Dictionary) -> void:
 		# Nothing of a finished match may cover what comes next: a rematch does not reload the scene.
 		_close_reveal(_reveal_id)
 
-	var opening: bool = _view.is_empty() and view["chain"].is_empty()
-	var deals: bool = message["animate"] and not _reduced and (dealt or opening)
+	var deals: bool = message["animate"] and not _reduced and _is_new_hand(view)
 	# The finished chain is seen before the result, in every mode; reduced motion takes the movement, not the wait.
 	var wait := 0.0
 	var over: bool = not ending.is_empty() and not _reveal_closes
@@ -191,7 +205,7 @@ func apply_update(message: Dictionary) -> void:
 
 	if not ending.is_empty():
 		if wait > 0.0:
-			get_tree().create_timer(wait).timeout.connect(_show_reveal.bind(_reveal_id, moving))
+			get_tree().create_timer(wait).timeout.connect(_show_reveal.bind(_reveal_id, moving, message["animate"]))
 		else:
 			_show_reveal(_reveal_id)
 
@@ -212,6 +226,13 @@ func apply_update(message: Dictionary) -> void:
 		_rest_at = Time.get_ticks_msec() + int(MOVE * 1000.0) # the end effect starts here, not after the hold
 
 
+## A new round, or a rematch: the chain that was there is gone. Also the table's first sight of a match.
+func _is_new_hand(view: Dictionary) -> bool:
+	if _view.is_empty():
+		return view["chain"].is_empty()
+	return view["round"] != _view["round"] or (view["chain"].is_empty() and not _view["chain"].is_empty())
+
+
 ## A tile is heard when it lands, a hand that the match goes past when its result opens. The end of a match is
 ## the shared layer's to tell.
 func _sound_events(events: Array[Dictionary], landing: float, opening: float, goes_on: bool) -> void:
@@ -226,8 +247,8 @@ func _sound_events(events: Array[Dictionary], landing: float, opening: float, go
 			"pass":
 				_sounds.play("knock")
 			"round_end":
-				if goes_on:
-					_sounds.play("points" if event["points"] > 0 else "round", opening)
+				if goes_on and event["points"] <= 0: # points are heard with their "+N"
+					_sounds.play("round", opening)
 
 
 static func _draws(events: Array[Dictionary]) -> int:
@@ -236,6 +257,7 @@ static func _draws(events: Array[Dictionary]) -> int:
 
 ## The table as the hand ended: what was showing, plus the closing tile, with nothing left to do.
 func _show_closing(closing: Dictionary) -> void:
+	_closing = true
 	_legal = []
 	_pending = false
 	_pending_key = -1
@@ -262,16 +284,18 @@ func _deal(round_id: int, view: Dictionary, secret: Dictionary, events: Array[Di
 		live: bool) -> void:
 	if round_id != _settle_round:
 		return
-	var new_hand: bool = not _view.is_empty() and (view["round"] != _view["round"] \
-			or (view["chain"].is_empty() and not _view["chain"].is_empty()))
-	var deals: bool = live and not _reduced and (new_hand or (_view.is_empty() and view["chain"].is_empty()))
+	var new_hand: bool = not _view.is_empty() and _is_new_hand(view)
+	var deals: bool = live and not _reduced and _is_new_hand(view)
+	if live and _reduced and _is_new_hand(view):
+		_sounds.play("deal")
+	_closing = false
 	_note = ""
 	if new_hand:
 		_clear_table() # nothing of the last hand carries over, and nothing flies from its plays
 	_view = view
 	_spectating = secret.is_empty()
 	_hand = secret.get("hand", [])
-	_legal = secret.get("legal", [])
+	_legal = secret.get("legal", []) if _result.is_empty() else [] # a forfeit while the last hand showed
 	_pending = false
 	_pending_key = -1
 	_parked = null
@@ -359,17 +383,17 @@ func _on_rejected() -> void:
 		_shake(_nodes[key], _goals[key]["position"], MOVE)
 
 
-func _show_reveal(id: int, moving := false) -> void:
+func _show_reveal(id: int, moving := false, live := false) -> void:
 	if id != _reveal_id or _reveal.is_empty():
 		return
 	_reveal_shown = true
 	_clear_reveal()
 	_build_reveal()
 	_overlay.queue_redraw()
-	if moving:
+	if moving and _reveal_closes: # the last one stands whole at once, ahead of the hub's window
 		_pop_reveal()
-		if _reveal_closes:
-			_score_points()
+	if live and _reveal_closes:
+		_score_points()
 	if _reveal_closes:
 		get_tree().create_timer(REVEAL_STAY).timeout.connect(_close_reveal.bind(id))
 
@@ -467,29 +491,25 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 	var faces := {}
 	for tile: Array in _hand:
 		faces[Model.key(tile)] = tile
-	var my_plays := _offers("play")
-	var others_turn: bool = _result.is_empty() and not _turn_seats.is_empty() and _your_seat != null \
-			and not _turn_seats.has(int(_your_seat))
 	for i in count:
 		var slot: Vector2 = hand["slots"][i]
 		var width: float = hand["width"]
 		if _spectating:
-			goals[-1 - i] = _goal(slot, width, 0.0, [], Color.TRANSPARENT, false)
+			goals[-1 - i] = _goal(slot, width, 0.0, [], Color.TRANSPARENT)
 			continue
 		var key: int = hand_keys[i]
 		var lift := _lift_of(key)
 		var waiting := key == _pending_key
 		var playable := waiting or not _plays_of(key).is_empty()
 		var goal := _goal(slot - Vector2(0, lift), width, 0.0, faces[key],
-				Tiles.TURN if playable else Color.TRANSPARENT, (my_plays or _sent == "play") and not playable)
+				Tiles.TURN if playable else Color.TRANSPARENT)
 		if playable:
 			goal["raise"] = CHOSEN if key == _selected else RAISED
 		if key == _pending_key and _parked != null:
 			goal["position"] = _parked["position"]
 			goal["rotation"] = _parked["rotation"]
 			goal["width"] = _parked["width"]
-		if others_turn:
-			goal["shade"] = WAITING
+		goal["shade"] = _shade_of(key)
 		goals[key] = goal
 		var reach := maxf(width, minf(_metrics["target"], width + 2.0))
 		_hits[key] = Rect2(slot.x - reach / 2.0, slot.y - width - lift, reach, 2.0 * width + lift)
@@ -507,7 +527,7 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 		var piece: Dictionary = layout["tiles"][i]
 		var key := Model.key(chain[i])
 		goals[key] = _goal(piece["center"], piece["width"], piece["axis"].angle() - PI / 2.0, chain[i],
-				Tiles.LAST if key == _last_play else Color.TRANSPARENT, false)
+				Tiles.LAST if key == _last_play else Color.TRANSPARENT)
 
 	_goals = goals
 	_move_tiles(goals, events, animate)
@@ -522,9 +542,9 @@ func _lift_of(key: int) -> float:
 	return LIFT if not _plays_of(key).is_empty() else 0.0
 
 
-static func _goal(at: Vector2, width: float, angle: float, values: Array, ring: Color, dim: bool) -> Dictionary:
+static func _goal(at: Vector2, width: float, angle: float, values: Array, ring: Color) -> Dictionary:
 	return {"position": at, "width": width, "rotation": angle, "values": values, "ring": ring,
-			"shade": UNFIT if dim else 1.0, "raise": 0.0}
+			"shade": 1.0, "raise": 0.0}
 
 
 func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) -> void:
@@ -540,11 +560,13 @@ func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) ->
 	var chips := _chips()
 	var deck: Vector2 = _metrics["boneyard"].get_center()
 	var sources := {} # tile key -> seat that played it
+	var flown := 0
 	for event in events:
 		if event["type"] == "play":
 			sources[Model.key(event["tile"])] = event["seat"]
 		elif event["type"] == "draw" and chips.has(event["seat"]):
-			_fly_back(deck, chips[event["seat"]]["center"])
+			_fly_back(deck, chips[event["seat"]]["center"], MOVE * mini(flown, 3))
+			flown += 1
 
 	for id: int in goals:
 		var goal: Dictionary = goals[id]
@@ -558,7 +580,7 @@ func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) ->
 		node.set_values(goal["values"])
 		node.rest_width = goal["width"]
 		node.ring = goal["ring"]
-		node.modulate = Color(goal["shade"], goal["shade"], goal["shade"])
+		_shade(node, goal["shade"])
 		node.z_index = 0
 		var size := TileView.scale_for(goal["width"])
 		# The nearest equivalent angle, so that a tile never spins the long way round.
@@ -611,13 +633,17 @@ func _stack(goals: Dictionary) -> void:
 
 
 ## A face-down tile going from the boneyard to another seat.
-func _fly_back(from: Vector2, to: Vector2) -> void:
+func _fly_back(from: Vector2, to: Vector2, wait: float) -> void:
 	var node := TileView.new(_art)
 	node.position = from
 	node.rest_width = 24.0
 	node.scale = TileView.scale_for(24.0)
 	_overlay.add_child(node)
 	var tween := node.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	if wait > 0.0:
+		node.hide()
+		tween.tween_interval(wait)
+		tween.tween_callback(node.show)
 	tween.tween_property(node, "position", to, MOVE)
 	tween.parallel().tween_method(node.hop.bind(0.0, 0.0), 0.0, 1.0, MOVE).set_trans(Tween.TRANS_LINEAR)
 	tween.tween_callback(node.queue_free)
@@ -647,14 +673,17 @@ func _reveal_head() -> float:
 
 
 func _row_step() -> float:
-	return 44.0 if _pairs() else 52.0
+	return 40.0 if _pairs() else 52.0
 
 
 func _reveal_panel() -> Rect2:
 	var area: Rect2 = _metrics["chain"]
 	var width := minf(560.0 if _wide else 364.0, area.size.x)
 	var height: float = _reveal_head() + _row_step() * _reveal["hands"].size() + 24.0
-	return Rect2(area.get_center() - Vector2(width, height) / 2.0, Vector2(width, height))
+	var at := area.get_center() - Vector2(width, height) / 2.0
+	if _reveal_closes: # the sentence of the next hand stays clear under it
+		at.y = minf(at.y, _hand_top - LIFT - PILL - 12.0 - height)
+	return Rect2(at, Vector2(width, height))
 
 
 func _reveal_row(panel: Rect2, index: int) -> Rect2:
@@ -708,9 +737,14 @@ func _end_line(size: float, width: float) -> String:
 	if _result.is_empty():
 		return ""
 	var seats := _winners()
-	if seats.size() < 2:
-		var line := _winner(size, width - 90.0)
-		return line + "!" if line == "Você venceu" else line
+	if not _pairs():
+		var outcome := ""
+		for entry: Dictionary in _result.get("seats", []):
+			if _match_seat != null and int(entry["seat"]) == _match_seat:
+				outcome = entry["outcome"]
+		return super._end_words(outcome)
+	if seats.is_empty():
+		return "Empate"
 	if _match_seat != null:
 		return "Sua dupla venceu!" if seats.has(int(_match_seat)) else "A outra dupla venceu"
 	var each := (width - _text_width(" e  venceram", size)) / seats.size()
@@ -724,18 +758,29 @@ func _end_words(outcome: String) -> String:
 	return _end_line(END_SIZE, get_viewport_rect().size.x / scale.x - 60.0)
 
 
+## The tile that closed the match hops with the win.
+func _end_piece() -> Node2D:
+	return _nodes.get(_last_play)
+
+
+## The light opens on the winner: their chip, or the hand.
+func _winner_spot(seat: int) -> Vector2:
+	var chips := _chips()
+	return chips[seat]["center"] if chips.has(seat) else Vector2(_metrics["hand_x"], _hand_top)
+
+
 ## [sentence, whether it is this person's turn].
 func _status() -> Array:
-	if _view.is_empty():
+	if _view.is_empty() or _closing:
 		return ["", false]
-	if _reveal_shown and not _reveal.is_empty():
+	if _reveal_shown and not _reveal.is_empty() and not _reveal_closes:
 		return ["", false] # the panel stands there
 	if not _result.is_empty():
 		if not _reveal.is_empty(): # the effect says it now, the panel's title next
 			return ["", false]
 		var why: String = ENDED.get(_result.get("reason", ""), "")
 		var line := _end_line(19.0, _metrics["size"].x - (180.0 if why != "" else 20.0))
-		return ["%s: %s" % [why, line] if why != "" else line, line.ends_with("!")]
+		return ["%s: %s" % [why, line] if why != "" else line, false]
 	if _turn_seats.is_empty():
 		return ["", false]
 	if _your_seat == null or not _turn_seats.has(int(_your_seat)):
@@ -771,7 +816,8 @@ func _draw_pill() -> void:
 		return
 	var width := _text_width(text, 19.0) + 30.0
 	_panel(_pill, Rect2(-width / 2.0, -PILL / 2.0, width, PILL), Tiles.TURN if _said[1] else Color(Tiles.INK, 0.9))
-	_text(_pill, Vector2.ZERO, text, 19.0, Tiles.INK if _said[1] else Tiles.TEXT)
+	var won := not _result.is_empty() and not _winners().is_empty()
+	_text(_pill, Vector2.ZERO, text, 19.0, Tiles.INK if _said[1] else (Tiles.GOLD_SOFT if won else Tiles.TEXT))
 
 
 ## A watcher's bottom seat has no chip: its name lies on its tiles.
@@ -905,7 +951,7 @@ func _draw_chip(seat: int, chip: Dictionary) -> void:
 	var name_y := -size.y / 2.0 + (16.0 if upright else 14.0)
 	_text(_overlay, center + Vector2(0, name_y), _name_fit(seat, 15.0, size.x - 10.0), 15.0, color)
 	if won or (not connected and not player["out"]):
-		_text(_overlay, center + Vector2(0, 8.0 if upright else 11.0), label if won else "sem sinal", 15.0, Tiles.TEXT)
+		_text(_overlay, center + Vector2(0, 8.0 if upright else 11.0), label if won else "sem conexão", 15.0 if won else 13.0, Tiles.TEXT)
 	elif upright:
 		_back(_overlay, center, 20.0, alpha)
 		_text(_overlay, center + Vector2(0, 37), label, 18.0, color)
@@ -974,7 +1020,7 @@ func _draw_reveal() -> void:
 			under = title
 		title = ended
 	_text(_overlay, Vector2(middle, panel.position.y + 21), title, 18.0 if ended == "" else 20.0,
-			Tiles.TEXT if ended == "" else Tiles.TURN)
+			Tiles.TEXT if ended == "" else Tiles.GOLD_SOFT)
 	_text(_overlay, Vector2(middle, panel.position.y + 46), under, 17.0, Tiles.GOLD)
 	_text(_overlay, Vector2(middle, panel.end.y - 12), "Toque para fechar", 13.0, Color(Tiles.TEXT, 0.75))
 	var hands := _reveal_hands()
@@ -1073,7 +1119,7 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 			_reorder(key, at)
 		_refresh(not _reduced)
 		if not back and _offers("play"):
-			_refuse(key)
+			_refuse(key, MOVE)
 	else:
 		var plays := _plays_of(key)
 		if plays.size() == 1:
@@ -1086,12 +1132,12 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 
 
 ## A tile that fits neither end shakes, and the table says why.
-func _refuse(key: int) -> void:
+func _refuse(key: int, wait := 0.0) -> void:
 	_note = REFUSAL
 	_sounds.play("refused")
 	_overlay.queue_redraw()
 	if not _reduced and _goals.has(key):
-		_shake(_nodes[key], _goals[key]["position"], 0.0)
+		_shake(_nodes[key], _goals[key]["position"], wait)
 
 
 ## The legal play of this tile whose end target is under the point, or {}.
