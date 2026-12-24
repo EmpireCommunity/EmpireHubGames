@@ -6,6 +6,7 @@ const Model := preload("res://checkers/model.gd")
 const PathChoice := preload("res://checkers/path_choice.gd")
 const Geometry := preload("res://checkers/geometry.gd")
 const Piece := preload("res://checkers/piece.gd")
+const Baked := preload("res://baked.gd")
 
 # Safe areas (ux.md, prototype mesa-damas). Piles: the first captured disc and the step to the next.
 const WIDE := {
@@ -39,9 +40,13 @@ var _prefix: Array = [] # empty: no piece chosen
 var _press := {}
 var _sent: Array = [] # path waiting for the server
 var _dragged := false # the sent piece already stands at its destination
+var _board_art: Node2D # the board, drawn once
 
 
 func _ready() -> void:
+	_board_art = Baked.new(_board)
+	add_child(_board_art)
+	move_child(_board_art, 0)
 	_underlay.draw.connect(_draw_underlay)
 	_piles.material = Piece.disc_material()
 	_piles.draw.connect(_draw_piles)
@@ -56,6 +61,7 @@ func _design_size() -> Vector2:
 
 func _set_visible_area(area: Rect2) -> void:
 	_board.visible_area = area
+	_board_art.fit(area, scale.x)
 
 
 func _cancel_input() -> void:

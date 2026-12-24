@@ -14,6 +14,8 @@ func _ready() -> void:
 	_viewport.canvas_cull_mask = 1
 	_viewport.world_2d = get_viewport().find_world_2d()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# A camera that processes asks for a new frame every time: only while the lens is open.
+	_camera.process_mode = Node.PROCESS_MODE_DISABLED
 	_viewport.add_child(_camera)
 	add_child(_viewport)
 	visible = false
@@ -28,6 +30,7 @@ func open(centre: Vector2, radius: float, unit: float, contact: Vector2, zoom: f
 	_camera.position = contact
 	_camera.zoom = Vector2.ONE * zoom
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_camera.process_mode = Node.PROCESS_MODE_INHERIT
 	visible = true
 	queue_redraw()
 
@@ -35,6 +38,7 @@ func open(centre: Vector2, radius: float, unit: float, contact: Vector2, zoom: f
 func close() -> void:
 	visible = false
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_camera.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _draw() -> void:

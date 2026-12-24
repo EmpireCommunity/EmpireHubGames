@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The tables are cheap to draw again: boards and table tops are drawn once into a texture, each domino face once per turn
+  and size, and no frame is drawn while nothing changes (`low_processor_mode`). The pool magnifier no longer keeps the
+  table rendering while closed.
+
 ### Added
 
 - Pool, Regra brasileira: the colours that are a foul if missed carry a warning mark, on the table and in the strip,
