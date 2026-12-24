@@ -18,6 +18,7 @@ const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 const LEAST_PIXELS := 13 # of any text
 const NOTICE := 2.0 # seconds a sentence stays on the table
 const END_SIZE := 34.0 # the words of the end effect (effects.gd)
+const END_LEAST := 24.0 # the banner shrinks this far to keep a name whole
 
 var _seq := 0
 var _your_seat: Variant = null
@@ -221,8 +222,8 @@ func _end_words(outcome: String) -> String:
 
 ## A name cut so that the words after it stay whole on the banner; `among` names share the room.
 func _end_name(seat: int, rest: String, among := 1) -> String:
-	var room := (get_viewport_rect().size.x - 48.0) / scale.x - _text_width(rest, END_SIZE) - END_SIZE
-	var shown := _seat_label(seat, END_SIZE, room / among)
+	var room := (get_viewport_rect().size.x - 48.0) / scale.x - _text_width(rest, END_LEAST) - END_LEAST
+	var shown := _seat_label(seat, END_LEAST, room / among)
 	return shown if shown != "" else "Cadeira %d" % (seat + 1)
 
 
