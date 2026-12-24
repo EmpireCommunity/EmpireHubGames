@@ -1286,7 +1286,7 @@ func _test_duplas() -> void:
 	var ordered := Duplas.teams_in_order(teams, 3)
 	_check(ordered == [{"seats": [3, 1], "score": 1}, {"seats": [0, 2], "score": 3}], "the bottom seat's team first")
 	_check(Duplas.headline("out", "la_e_lo", "Bia") == "Bia bateu lá e lô", "the way of going out is named")
-	_check(Duplas.headline("blocked", "", "") == "Jogo travado", "a blocked hand names nobody")
+	_check(Duplas.headline("blocked", "", "") == "Mesa fechada", "a blocked hand names nobody")
 	_check(Duplas.award(2, "Você + Bia") == "+2 para Você + Bia", "points and who got them")
 	_check(Duplas.award(0, "") == "Empate: ninguém pontua", "a tie gives nothing")
 
