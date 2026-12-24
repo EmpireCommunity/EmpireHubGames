@@ -181,15 +181,18 @@ func _end_piece() -> Node2D:
 ## The mover lands first; a captured piece reaches its tray CAPTURE later.
 func _sound_move(move: Dictionary, duration: float) -> void:
 	var taken: bool = move["captured"] >= 0
-	_sounds.play("piece", maxf(duration - CAPTURE, 0.0) if taken else duration)
+	var landing := maxf(duration - CAPTURE, 0.0) if taken else duration
+	_sounds.play("piece", landing)
 	var cell: float = _metrics["cell"]
 	if taken:
 		var colour: Color = Piece.LOOKS[_side_of(move["piece"]) != "w"][0]
-		_effects.play("capture", _center(move["captured"]), {"colour": colour, "radius": cell * 0.45, "delay": duration})
+		_effects.play("capture", _center(move["captured"]), {"colour": colour, "radius": cell * 0.45, "delay": landing})
+	# The move that ends the match leaves the end to speak alone.
+	if _turn_seats.is_empty():
+		return
 	if move["promotion"] != "":
-		_effects.play("points", _center(move["to"]) - Vector2(0, cell * 0.5), {"delay": duration + 0.1})
-	# A mate has the end's own sound.
-	if move["check"] and _view["end"] != "mate":
+		_sounds.play("call", duration + 0.1)
+	if move["check"]:
 		_sounds.play("call", duration + 0.15)
 
 

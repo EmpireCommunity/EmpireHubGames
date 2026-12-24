@@ -386,7 +386,7 @@ func _show_still(events: Array) -> void:
 func _sound_still(events: Array) -> void:
 	for event: Dictionary in events:
 		var sound: String = {"roll": "dice", "move": "piece", "pass": "knock"}.get(event["type"], "")
-		if event["type"] == "move" and event["to"] == Geometry.CENTRE:
+		if event["type"] == "move" and event["to"] == Geometry.CENTRE and not _turn_seats.is_empty():
 			sound = "points"
 		if sound != "":
 			_sounds.play(sound)
@@ -478,7 +478,8 @@ func _walk(key: String, colour: int, event: Dictionary, start: float) -> float:
 		_motion.tween_property(node, "position", to, step).set_trans(Tween.TRANS_SINE)
 		_motion.parallel().tween_property(node, "scale", size * 1.25, step / 2.0)
 		_motion.parallel().tween_property(node, "scale", size, step / 2.0).set_delay(step / 2.0)
-	if event["to"] == Geometry.CENTRE:
+	# The winning arrival lands like any other: the end speaks alone.
+	if event["to"] == Geometry.CENTRE and not _turn_seats.is_empty():
 		_effects.play("points", _centre_spot(colour, event["pawn"]), {"delay": start + step * cells.size()})
 	else:
 		_sounds.play("piece", start + step * cells.size())
@@ -533,21 +534,40 @@ func _draw_underlay() -> void:
 	# Under the end effect the last move has nothing left to say.
 	var said := _note if _result.is_empty() else ("" if _busy else _winner(17.0, 200.0))
 	if said != "":
-		_draw_said(said, 17.0 if _wide else 16.0, 140.0 if _wide else 340.0)
+		_draw_said(said, 17.0 if _wide else 16.0, 152.0 if _wide else 340.0)
 
 
-## The sentence by the die, in two lines where one does not fit its column.
+## The sentence by the die, broken between words into as many lines as its column asks, three at most.
 func _draw_said(said: String, size: float, room: float) -> void:
-	var lines := PackedStringArray([said])
-	if _text_width(said, size) > room and said.contains(": "):
-		lines = said.split(": ", true, 1)
-		lines[0] += ":"
+	var fitted := _fit_said(said, size, room)
+	var lines: PackedStringArray = fitted["lines"]
+	size = fitted["size"]
 	for i in lines.size():
-		var fitted := size
-		while fitted > 13.0 and _text_width(lines[i], fitted) > room:
-			fitted -= 0.5
 		var shift := (i - (lines.size() - 1) / 2.0) * (size + 4.0)
-		_text(_underlay, _metrics["note"] + Vector2(0, shift), lines[i], fitted, Palette.TEXT)
+		_text(_underlay, _metrics["note"] + Vector2(0, shift), lines[i], size, Palette.TEXT)
+
+
+## {lines, size}: the largest size, from `size` down, at which the sentence takes no more than three lines.
+func _fit_said(said: String, size: float, room: float) -> Dictionary:
+	var lines := _wrap(said, size, room)
+	while lines.size() > 3 and size > 13.0:
+		size -= 0.5
+		lines = _wrap(said, size, room)
+	return {"lines": lines, "size": size}
+
+
+func _wrap(said: String, size: float, room: float) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var line := ""
+	for word: String in said.split(" ", false):
+		var longer := word if line.is_empty() else line + " " + word
+		if line.is_empty() or _text_width(longer, size) <= room:
+			line = longer
+		else:
+			lines.append(line)
+			line = word
+	lines.append(line)
+	return lines
 
 
 ## Where the last move left from, and the pawn that made it.
@@ -583,6 +603,8 @@ func _draw_overlay() -> void:
 		_overlay.draw_circle(place["at"], place["radius"] + cell * 0.1, Palette.TURN, false, cell * 0.13, true)
 		if offer["to"] >= 0:
 			_target(offer["at"], cell * 0.38)
+			if _would_capture(Model.player(_view["players"], _your_seat)["colour"], offer["to"]):
+				_cross(offer["at"], cell * 0.24)
 	for pile: Dictionary in layout["piles"]:
 		_overlay.draw_circle(pile["at"], cell * 0.19, Art.INK, true, -1.0, true)
 		_text(_overlay, pile["at"], str(pile["count"]), cell * 0.32, Palette.TEXT)
@@ -594,6 +616,26 @@ func _target(at: Vector2, radius: float) -> void:
 		var from := TAU * i / 8.0
 		_overlay.draw_arc(at, radius, from, from + TAU / 14.0, 6, Art.INK, 5.0, true)
 		_overlay.draw_arc(at, radius, from, from + TAU / 14.0, 6, Palette.TURN, 2.5, true)
+
+
+## Whether a pawn of `colour` arriving at `to` sends one home: another colour's on that cell of the track, which is
+## not a safe one. It only marks what the server offers; the server decides what happens.
+func _would_capture(colour: int, to: int) -> bool:
+	if to < 0 or to >= Geometry.HOME:
+		return false
+	var cell := Geometry.track_index(colour, to)
+	if Geometry.SAFE.has(cell):
+		return false
+	return _view["players"].any(func(player: Dictionary) -> bool:
+		return not player["out"] and player["colour"] != colour and player["pawns"].any(func(pos: int) -> bool:
+			return pos >= 0 and pos < Geometry.HOME and Geometry.track_index(player["colour"], pos) == cell))
+
+
+func _cross(at: Vector2, reach: float) -> void:
+	for flip: Vector2 in [Vector2.ONE, Vector2(-1, 1)]:
+		var arm := Vector2.ONE * reach * flip
+		_overlay.draw_line(at - arm, at + arm, Art.INK, 6.0, true)
+		_overlay.draw_line(at - arm, at + arm, Palette.TURN, 3.0, true)
 
 
 ## [{pawn, key, to: destination position, at: its place}] for the pawns this person may move now.

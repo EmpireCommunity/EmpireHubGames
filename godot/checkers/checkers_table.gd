@@ -32,8 +32,8 @@ const TITLES := {
 }
 # Why the rules called a draw, in two lines for the narrow column.
 const DRAWS := {
-	"repetition": ["posição", "repetida"], "king_moves": ["15 jogadas", "só de dama"],
-	"material": ["peças sem", "mudança"], "endgame": ["final sem", "vitória"],
+	"repetition": ["posição", "repetida"], "king_moves": ["15 jogadas", "só de damas"],
+	"material": ["sem captura", "nem nova dama"], "endgame": ["limite de", "jogadas no final"],
 }
 const DRAG_START := 8.0
 const MOVE := 0.22 # one step of the path
@@ -213,8 +213,9 @@ func apply_update(message: Dictionary) -> void:
 			# A ring where each one stood, one after the other.
 			for i in move["captured"].size():
 				_effects.play("capture", _center(move["captured"][i]),
-						{"colour": Piece.FACES[side], "radius": _metrics["cell"] * 0.45, "delay": duration + i * 0.08})
-		if crowned:
+						{"colour": Piece.FACES[side], "radius": _metrics["cell"] * 0.45, "delay": landing + i * 0.08})
+		# The move that ends the match leaves the end to speak alone.
+		if crowned and not _turn_seats.is_empty():
 			_sounds.play("call", duration + 0.1)
 	# A board nobody has moved on yet: each player is told which pieces are theirs.
 	if fresh and _match_seat != null and [_view["white"], _view["black"]].has(_match_seat):

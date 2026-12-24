@@ -38,6 +38,7 @@ var _sounds := Sounds.new()
 var _effects := Effects.new(self)
 var _rest_at := 0 # ticks at which the last update is at rest on screen
 var _replayed := false # the match on screen ended before this table saw it
+var _match_ended := false # the last update ended the match
 var _announced := false # this person was told that the turn is theirs
 var _notice := "" # a sentence on the table, see _notify
 var _notice_round := 0
@@ -114,6 +115,7 @@ func _on_settled() -> void:
 func before_update(message: Dictionary) -> void:
 	_effects.stop()
 	_notice = ""
+	_match_ended = false
 	_replayed = not message["animate"] and _turn_seats.is_empty()
 
 
@@ -194,8 +196,8 @@ func _play_end() -> void:
 	if outcome != "":
 		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
 	var delay := maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
-	if delay > 0.0:
-		delay += _end_pause() # the landing is heard before the end is
+	if _match_ended:
+		delay += _end_pause() # the landing is heard before the end is, with motion or without
 	var options := {"text": _end_words(outcome), "delay": delay}
 	if moment == "win" and _end_piece() != null:
 		options["piece"] = _end_piece()
@@ -333,21 +335,31 @@ func _emit_intent(move: Dictionary) -> void:
 ## Reports "animated" once the update has been on screen for this long.
 func _settle_after(hold: float, seq: int) -> void:
 	_rest_at = Time.get_ticks_msec() + int(maxf(hold, 0.0) * 1000.0)
-	# The update that ends a match is reported only once its effect has had its time too.
-	if _turn_seats.is_empty() and not _replayed:
-		hold = maxf(hold, 0.0) + Effects.LIFE["win"] + (_end_pause() if hold > 0.0 else 0.0)
+	# The update that ends a match is reported only once its effect has had its time too; the table itself is at rest
+	# before that, and says how it ended while the effect runs.
+	_match_ended = _turn_seats.is_empty() and not _replayed
+	var effect: float = Effects.LIFE["win"] + _end_pause() if _match_ended else 0.0
 	if hold > 0.0:
-		get_tree().create_timer(hold).timeout.connect(_settle.bind(_settle_round, seq))
+		get_tree().create_timer(hold).timeout.connect(_settle.bind(_settle_round, seq, effect))
 	else:
-		_settle.call_deferred(_settle_round, seq)
+		_settle.call_deferred(_settle_round, seq, effect)
 
 
-func _settle(round_id: int, seq: int) -> void:
+## The last update is at rest on screen; `effect` is how long the end still takes before it is reported.
+func _settle(round_id: int, seq: int, effect := 0.0) -> void:
 	if round_id != _settle_round:
 		return
 	_on_settled()
 	_announce_turn()
-	animated.emit(seq)
+	if effect > 0.0:
+		get_tree().create_timer(effect).timeout.connect(_report.bind(round_id, seq))
+	else:
+		animated.emit(seq)
+
+
+func _report(round_id: int, seq: int) -> void:
+	if round_id == _settle_round:
+		animated.emit(seq)
 
 
 ## The yellow line on this person's side, once per turn and after the last move is at rest.

@@ -1619,6 +1619,9 @@ func _test_checkers_sounds() -> void:
 	root.add_child(table)
 	var played: Array[String] = []
 	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	# The match goes on: a crowning that ended it would leave the end to speak alone.
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": null, "turnSeats": [1],
+		"seats": []})))
 	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "secret": null, "animate": false}
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	var after := ".".repeat(64)
@@ -1628,7 +1631,8 @@ func _test_checkers_sounds() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(played.is_empty(), "nothing is heard while the piece is in the air")
 	await create_timer(0.8).timeout
-	_check(played == ["piece", "capture", "call"], "landing, capture and crown: %s" % str(played))
+	_check(played.size() == 3 and played.has("piece") and played.has("capture") and played.back() == "call",
+			"landing and capture, then the crown: %s" % str(played))
 	table.queue_free()
 	await create_timer(0.3).timeout
 
