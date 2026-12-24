@@ -228,12 +228,12 @@ func _draw_sheet(canvas: CanvasItem, lines: Array, note: Array, framed: bool, be
 	var small: String = lines[1]
 	var time: String = "" if note.is_empty() else note[0]
 	var ink: Color = Wood.BRICK if not note.is_empty() and note[1] else Wood.INK
-	if _wide: # a column: one thing under another
-		var middle := sheet.get_center().x
-		_text(canvas, Vector2(middle, sheet.position.y + 18.0), lines[0], _fit(lines[0], 20.0, sheet.size.x - 12.0),
-				Wood.INK)
-		_text(canvas, Vector2(middle, sheet.position.y + 42.0), time, _fit(time, 22.0, sheet.size.x - 12.0) * beat, ink)
-		_text(canvas, Vector2(middle, sheet.position.y + 66.0), small, _fit(small, 14.0, sheet.size.x - 8.0), Wood.INK)
+	if _wide: # a column: one thing under another, centred as a whole
+		var rows := [[lines[0], 20.0, Wood.INK], [time, 22.0 * beat, ink], [small, 14.0, Wood.INK]].filter(
+				func(row: Array) -> bool: return row[0] != "")
+		for i in rows.size():
+			var at := sheet.get_center() + Vector2(0, (i - (rows.size() - 1) / 2.0) * 24.0)
+			_text(canvas, at, rows[i][0], _fit(rows[i][0], rows[i][1], sheet.size.x - 10.0), rows[i][2])
 		return
 	var left := sheet.position.x + 12.0
 	var room := sheet.size.x - 36.0 - (0.0 if time.is_empty() else _text_width(time, 22.0))
