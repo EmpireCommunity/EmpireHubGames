@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 # --- the shared table ---------------------------------------------------------
 
 func _design_size() -> Vector2:
-	_metrics = Table.fitted(get_viewport_rect().size)
+	_metrics = Table.fitted(get_viewport_rect().size / _density) # its thresholds are in the page's pixels
 	return _metrics["size"]
 
 

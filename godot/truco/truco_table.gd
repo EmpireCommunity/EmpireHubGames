@@ -44,6 +44,7 @@ const SEE_HOLD := 0.3 # the last card is seen before the trick is judged
 const TRICK_HOLD := 0.65
 const SAY_HOLD := 0.8
 const POINTS_HOLD := 1.7
+const LAST_HOLD := 0.7 # the deciding hand: the end effect follows within 2 s (DESIGN.md)
 const CALL_STAY := 1.3
 
 var _metrics: Dictionary = WIDE
@@ -128,21 +129,26 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			_later(at, _show_raise.bind(event["seat"], event["to"], answers))
 			return at
 		"accept":
-			_later(at, _say.bind("Aceito!", "a mão vale %d" % event["value"], GOLD_SOFT, {"value": event["value"]}))
+			var vale := "a mão vale %d" % event["value"]
+			if _duplas(): # a pair has to know who answered for it
+				vale = "%s, vale %d" % [_who(event["seat"], "aceitou"), event["value"]]
+			_later(at, _say.bind("Aceito!", vale, GOLD_SOFT, {"value": event["value"]}, "call"))
 			return at
 		"run":
-			_later(at, _say.bind("Correu!", _who(event["seat"], "correu"), MUTED, {}))
+			_later(at, _say.bind("Correu!", _who(event["seat"], "correu"), MUTED, {}, "knock"))
 			return at + SAY_HOLD
 		"eleven":
-			var title := "Vão jogar!" if event["play"] else "Correram!"
-			_later(at, _say.bind(title, "Mão de onze", GOLD_SOFT if event["play"] else MUTED, {}))
+			var title := ("Vão jogar!" if _duplas() else "Vai jogar!") if event["play"] \
+					else ("Correram!" if _duplas() else "Correu!")
+			var whose := "%s na mão de onze" % _side_name(event["side"], 20.0, 180.0)
+			_later(at, _say.bind(title, whose, GOLD_SOFT if event["play"] else MUTED, {}, "call"))
 			return at + (SAY_HOLD if not event["play"] else 0.0)
 		"hand_end":
-			_later(at, _show_points.bind(event["winner"], event["points"]))
-			return at + POINTS_HOLD
+			_later(at, _show_points.bind(event["winner"], event["points"], after["phase"] == "over"))
+			return at + (LAST_HOLD if after["phase"] == "over" else POINTS_HOLD)
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + MOVE
+			return at + MOVE + DEAL_STEP * 2.0
 	return at
 
 
@@ -155,9 +161,9 @@ func _show_play(seat: int, card: String) -> void:
 		if player["seat"] == seat:
 			player["cards"] = maxi(0, player["cards"] - 1)
 	var from := {}
-	if seat == _your_seat:
+	if _is_you(seat):
 		var hand: Array = _shown["hand"].duplicate()
-		var index := hand.find(card) if not card.is_empty() else _last_index
+		var index := hand.find(card) if not card.is_empty() and hand.has(card) else _last_index
 		if index < 0 or index >= hand.size():
 			index = hand.size() - 1
 		if index >= 0:
@@ -165,7 +171,7 @@ func _show_play(seat: int, card: String) -> void:
 				from[_trick_id(seat, card)] = _rests[index]
 			hand.remove_at(index)
 		_shown["hand"] = hand
-	_sounds.play("draw")
+	_sounds.play("card", 0.0 if _reduced else MOVE) # heard where it lands
 	_refresh(not _reduced, from)
 
 
@@ -173,7 +179,11 @@ func _show_trick(winner: int, seat: int) -> void:
 	_shown["tricks"] = _shown["tricks"] + [winner]
 	_won = seat if winner >= 0 else -1
 	_tied = winner < 0
-	_sounds.play("tile")
+	if _won >= 0:
+		_effects.play("capture", _metrics["slots"][_side_of(seat, _seat_list())],
+				{"colour": GOLD_SOFT, "radius": _metrics["card"] * 0.9})
+	else:
+		_sounds.play("knock")
 	_refresh(not _reduced)
 
 
@@ -196,27 +206,26 @@ func _show_raise(seat: int, to: int, answers: bool) -> void:
 	_shown["raise"] = {"by": seat, "to": to}
 	_shown["turn"] = -1
 	var who := "Você" if _is_you(seat) else _name_of(seat, 20.0, 160.0)
-	var sub := "" if answers else "%s pediu · valendo %d" % [who, to]
+	var sub := "%s pediu" % who if answers else "%s pediu, valendo %d" % [who, to]
 	_show_call(CALLS[to], sub, GOLD_SOFT, _metrics["ask" if answers else "call"],
 			_metrics["ask_size" if answers else "call_size"], not _reduced)
 	_later(CALL_STAY, _hide_call)
-	_sounds.play("knock")
-	_sounds.play("knock", 0.16)
+	_sounds.play("call")
 	if not _reduced:
 		_jolt()
 	_refresh(false)
 
 
-func _say(title: String, sub: String, color: Color, changes: Dictionary) -> void:
+func _say(title: String, sub: String, color: Color, changes: Dictionary, sound: String) -> void:
 	_shown.merge(changes, true)
 	_shown["raise"] = {}
 	_show_call(title, sub, color, _metrics["call"], 52.0, not _reduced)
 	_later(SAY_HOLD, _hide_call)
-	_sounds.play("capture")
+	_sounds.play(sound)
 	_refresh(false)
 
 
-func _show_points(winner: int, points: int) -> void:
+func _show_points(winner: int, points: int, last: bool) -> void:
 	_shown["raise"] = {}
 	var title := "Empate!"
 	var sub := "ninguém pontua"
@@ -227,8 +236,14 @@ func _show_points(winner: int, points: int) -> void:
 		title = "%s +%d" % [_side_name(winner, 46.0, 170.0), points]
 		sub = "%d x %d" % [score[_first_side()], score[1 - _first_side()]]
 	_show_call(title, sub, GOLD_SOFT if winner == _first_side() else MUTED, _metrics["call"], 46.0, not _reduced)
-	_later(POINTS_HOLD - 0.05, _hide_call)
-	_sounds.play("points")
+	_later((LAST_HOLD if last else POINTS_HOLD) - 0.05, _hide_call)
+	if not last:
+		if winner >= 0: # it rises to the score it has just changed
+			var box: Rect2 = _metrics["score"]
+			_effects.play("points", Vector2(box.end.x - 24.0, box.end.y + 30.0),
+					{"colour": GOLD_SOFT if winner == _first_side() else MUTED})
+		else:
+			_sounds.play("round")
 	_refresh(false)
 
 
@@ -247,14 +262,20 @@ func _show_deal(after: Dictionary) -> void:
 	var from := {}
 	for i in _shown["hand"].size():
 		from[_hand_id(i, _shown["hand"][i])] = _metrics["deck"]
-	_sounds.play("draw")
+	_sounds.play("deal")
 	_refresh(not _reduced, from)
+	if _shown["iron"] or after["phase"] == "eleven":
+		var whose := "" if _shown["iron"] else _side_name(_eleven_side(), 20.0, 220.0)
+		_show_call("Mão de ferro" if _shown["iron"] else "Mão de onze", whose, GOLD_SOFT, _metrics["call"], 40.0,
+				not _reduced)
+		_later(SAY_HOLD, _hide_call)
 
 
 func _on_rejected() -> void:
 	var index := _pending_index
 	_pending_index = -1
 	_covering = false
+	_sounds.play("refused")
 	_refresh(not _reduced)
 	if not _reduced and index >= 0 and index < _shown["hand"].size():
 		var id := _hand_id(index, _shown["hand"][index])
@@ -271,6 +292,10 @@ func _design_size() -> Vector2:
 
 func _heart() -> Vector2:
 	return _metrics["heart"]
+
+
+func _turn_spot() -> Vector2:
+	return _above(_metrics["hand"], _metrics["hand_card"])
 
 
 func apply_result(message: Dictionary) -> void:
@@ -326,8 +351,10 @@ func _trick_id(seat: int, card: String) -> String:
 
 ## Where a seat's cards come from and go back to.
 func _seat_spot(seat: int) -> Vector2:
+	if _shown.is_empty():
+		return _heart()
 	var side := _side_of(seat, _seat_list())
-	if side == "bottom" and _your_seat != null:
+	if side == "bottom" and _match_seat != null:
 		return _metrics["hand"]
 	var chip: Rect2 = _metrics["chips"][side]
 	return chip.get_center()
@@ -380,7 +407,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 			at.y -= 24.0
 		_rests[i] = at
 		goals[_hand_id(i, hand[i])] = {"card": hand[i], "position": at, "width": big,
-				"ring": TURN if can else Color.TRANSPARENT, "dim": can and _covering, "z": 4}
+				"ring": TURN if can else Color.TRANSPARENT, "dim": can and _covering, "z": 4, "delay": i * DEAL_STEP}
 		if can:
 			var size := CardView.size_of(big)
 			_hits.append({"rect": Rect2(at - size / 2.0, size).grow_individual(4, 8, 4, 12), "index": i})
@@ -410,7 +437,7 @@ func _build_buttons(offer: Dictionary) -> void:
 		_button("go", _metrics["play"], "Jogar", "go", "a mão vale 3")
 	elif offer["answer"]:
 		var to: int = _shown["raise"].get("to", value)
-		_button("run", _metrics["run"], "Correr", "stop")
+		_button("run", _metrics["run"], "Correr", "stop", "eles +%d" % value)
 		var more: int = offer["raise"]
 		if more > 0:
 			_button("accept", _metrics["accept"], "Aceitar", "go", "vale %d" % to)
@@ -420,7 +447,7 @@ func _build_buttons(offer: Dictionary) -> void:
 	else:
 		var to: int = offer["raise"]
 		if to > 0:
-			_button("raise", _metrics["solo"], RAISE_LABEL[to], "call", "a mão passa a valer %d" % to)
+			_button("raise", _metrics["solo"], RAISE_LABEL[to], "call", "vale %d" % to)
 		if offer["cover"]:
 			_button("cover", _metrics["cover"], "Jogar coberta", "quiet", "toque para voltar" if _covering else "",
 					_covering)
@@ -487,7 +514,7 @@ func _draw_under(canvas: Node2D) -> void:
 	for player: Dictionary in _shown["players"]:
 		var seat: int = player["seat"]
 		var side := _side_of(seat, seats)
-		if side == "bottom" and _your_seat != null:
+		if side == "bottom" and _match_seat != null:
 			continue # your own cards say it
 		_draw_chip(canvas, seat, player["cards"], _metrics["chips"][side], side)
 
@@ -499,6 +526,9 @@ func _draw_score(canvas: Node2D) -> void:
 		var side := _first_side() if row == 0 else 1 - _first_side()
 		var y := box.position.y + box.size.y * (0.27 + 0.46 * row)
 		var color := TEXT if row == 0 else MUTED
+		if _ended() and _winners().any(func(seat: int) -> bool: return _shown["teams"][side].has(seat)):
+			_panel(canvas, Rect2(box.position.x + 4, y - 15.0, box.size.x - 8, 30), Color(GOLD, 0.22), GOLD, 2)
+			color = TEXT
 		_text(canvas, Vector2(box.position.x + 10, y), _side_name(side, 18.0, box.size.x - 64.0), 18.0, color, -1)
 		_text(canvas, Vector2(box.end.x - 10, y), str(_shown["points"][side]), 28.0, GOLD_SOFT, 1)
 
@@ -520,6 +550,9 @@ func _draw_value(canvas: Node2D) -> void:
 			canvas.draw_circle(at, 11.0, Color("7f6cac"), true, -1.0, true)
 			canvas.draw_rect(Rect2(at + Vector2(-6, -4.5), Vector2(12, 3)), TEXT)
 			canvas.draw_rect(Rect2(at + Vector2(-6, 1.5), Vector2(12, 3)), TEXT)
+		elif _match_seat == null:
+			canvas.draw_circle(at, 11.0, GOLD, true, -1.0, true)
+			_text(canvas, at, _name_of(_shown["teams"][tricks[i]][0], 14.0, INF).left(1).to_upper(), 14.0, INK)
 		elif tricks[i] == _first_side(): # taken: a tick
 			canvas.draw_circle(at, 11.0, GOLD, true, -1.0, true)
 			canvas.draw_polyline(PackedVector2Array(
@@ -557,7 +590,9 @@ func _draw_deck(canvas: Node2D) -> void:
 func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String) -> void:
 	var turn := _turn_of(seat)
 	var alpha := 1.0 if _connected(seat) else 0.5
-	_panel(canvas, box, Color(INK, 0.86 * alpha), TURN if turn else Color.TRANSPARENT, 3 if turn else 0)
+	var won := _ended() and _winners().has(seat)
+	_panel(canvas, box, Color(INK, 0.86 * alpha), GOLD if won else TURN if turn else Color.TRANSPARENT,
+			3 if turn or won else 0)
 	var middle := box.get_center().x
 	var partner := _duplas() and _your_seat != null and _is_you(_your_seat) and side == "top"
 	var width := box.size.x - 8.0
@@ -576,11 +611,15 @@ func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 	var note := "parceiro" if partner else ""
 	if not _connected(seat):
 		note = "sem conexão"
+	if won:
+		note = "venceu"
 	if not note.is_empty():
 		_text(canvas, Vector2(middle, box.end.y - 10.0), note, 14.0, Color(GOLD_SOFT, alpha))
 
 
 func _turn_of(seat: int) -> bool:
+	if _ended():
+		return false
 	if _shown["phase"] == "play":
 		return _shown["turn"] == seat
 	return _turn_seats.has(seat)
@@ -628,8 +667,10 @@ func _status() -> Array:
 	var offer := _offer()
 	var raise: Dictionary = _shown["raise"]
 	var phase: String = _shown["phase"]
-	if phase == "over" or not _result.is_empty():
-		return [_ending(), false]
+	if phase == "over":
+		return [_end_line(), false]
+	if _pending and phase != "play":
+		return ["Enviando resposta", false]
 	if phase == "raise" and not raise.is_empty():
 		var call: String = CALLS[raise["to"]]
 		if not offer.is_empty() and offer["answer"]:
@@ -640,7 +681,7 @@ func _status() -> Array:
 	if phase == "eleven":
 		if not offer.is_empty() and offer["decide"]:
 			return ["Mão de onze: jogar ou correr?", true]
-		return ["Mão de onze: esperando a decisão", false]
+		return ["Mão de onze: esperando %s" % _side_name(_eleven_side(), 19.0, 120.0), false]
 	if not offer.is_empty() and not offer["play"].is_empty():
 		if _covering:
 			return ["Toque na carta para jogar coberta", true]
@@ -655,17 +696,37 @@ func _status() -> Array:
 	return ["Vez de " + _name_of(turn, 19.0, 180.0), false]
 
 
-## How the match ended, where the turn was told.
-func _ending() -> String:
-	var seat := _winner_seat()
-	if seat < 0:
-		return "Fim de jogo"
-	var who := _side_name(0 if _shown["teams"][0].has(seat) else 1, 19.0, 220.0)
-	if who == "Nós":
-		return "Nós vencemos!"
-	return "%s %s" % [who, "venceram" if who == "Eles" or " + " in who else "venceu"]
+## The side that decides the hand of eleven: the one that has them.
+func _eleven_side() -> int:
+	return maxi(0, _shown["points"].find(MATCH_POINTS - 1))
+
+
+## The light opens on your own seat when your pair won.
+func _winner_spot(seat: int) -> Vector2:
+	return super(_match_seat if _outcome() == "win" else seat)
+
+
+## The match is over and its last moment is on the table.
+func _ended() -> bool:
+	return not _result.is_empty() and _shown.get("phase") == "over"
+
+
+## The end in the words of pairs; alone, those of every table.
+func _end_words(outcome: String) -> String:
+	if _shown.is_empty() or not _duplas():
+		return super(outcome)
+	var winners := _winners()
+	match outcome:
+		"win":
+			return "Sua dupla venceu!"
+		"loss":
+			return "A outra dupla venceu"
+	if winners.is_empty():
+		return "Empate"
+	return "%s venceram" % " e ".join(winners.map(func(seat: int) -> String:
+		return _end_name(seat, " e  venceram", winners.size())))
 
 
 func _draw_status(canvas: Node2D) -> void:
 	var said := _status()
-	_status_pill(canvas, _metrics["status"], said[0], said[1])
+	_status_pill(canvas, _metrics["status"], said[0], said[1], _ended() and _outcome() == "win")

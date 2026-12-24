@@ -33,6 +33,7 @@ const TrucoModel := preload("res://truco/model.gd")
 const DiscardModel := preload("res://discard/model.gd")
 const DiscardHand := preload("res://discard/hand_layout.gd")
 const CardsTests := preload("res://tests/cards_tests.gd")
+const CapoteTests := preload("res://tests/capote_tests.gd")
 const EffectsTests := preload("res://tests/effects_tests.gd")
 const PoolEndTests := preload("res://tests/pool_end_tests.gd")
 
@@ -100,6 +101,7 @@ func _run() -> void:
 	await _test_reading()
 	await _test_capote_table()
 	await CardsTests.run(self)
+	await CapoteTests.run(self)
 	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
 	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")
@@ -144,21 +146,26 @@ func _test_capote_table() -> void:
 	_tap_at(table, table._rests["5h"])
 	_tap_at(table, table._rests["6c"])
 	_check(sent == [{"type": "play", "card": "5h"}], "one tap plays one card: %s" % str(sent))
+	table.apply_update(_capote_update(5, "over", [0, 1, 2], 1, null))
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "draw",
 		"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}, {"seat": 2, "outcome": "loss"}]}})))
-	_check(table._status()[0] == "Empate: Você e Bia", "a shared win is named: " + table._status()[0])
+	var marked: Array = table._shown["players"].map(func(player: Dictionary) -> String: return table._note(player))
+	_check(table._status()[0] == "Empate" and marked.slice(0, 2) == ["empatou", "empatou"],
+			"a shared win is said and marked: %s %s" % [table._status()[0], str(marked)])
 	table.queue_free()
 
-	var constants: Dictionary = load("res://capote/capote_table.gd").get_script_constant_map()
+	var script: GDScript = load("res://capote/capote_table.gd")
+	var constants: Dictionary = script.get_script_constant_map()
 	for shape: String in ["WIDE", "TALL", "SQUARE"]:
 		var layout: Dictionary = constants[shape]
-		var card: Vector2 = CardView.size_of(layout["card"])
 		for others: int in constants["PLACES"]:
 			var places: Array = constants["PLACES"][others]
+			var trick: Dictionary = script.trick(layout, others + 1)
+			var card: Vector2 = CardView.size_of(trick["card"])
 			var boxes: Array = [layout["mine"], layout["vira"], layout["info"]] + layout["bids"]
 			boxes.append_array(places.map(func(place: String) -> Rect2: return layout["chips"][place]))
 			for place: String in places + ["bottom"]:
-				boxes.append(Rect2(layout["slots"][place] - card / 2.0, card))
+				boxes.append(Rect2(trick["slots"][place] - card / 2.0, card))
 			for i in boxes.size():
 				_check(Rect2(Vector2.ZERO, layout["size"]).encloses(boxes[i]), "%s: inside the frame %s" % [shape, boxes[i]])
 				for j in i:
@@ -174,9 +181,9 @@ func _test_reading() -> void:
 
 	var made := _truco_scene()
 	var table: Node2D = made[0]
-	table.apply_update(_truco_update(1, _truco_view(), _truco_secret(null)))
+	table.apply_update(_truco_update(1, _truco_view({"phase": "over", "turn": null}), _truco_secret(null)))
 	table.apply_result(won)
-	_check(table._status()[0] == "Você venceu", "truco says who won: " + table._status()[0])
+	_check(table._status()[0] == "Você venceu!", "truco says who won: " + table._status()[0])
 	table.scale = Vector2.ONE * 0.5
 	_check(table._pixels(13.0) == 13 and table._pixels(40.0) == 20, "no text under 13 px")
 	table.scale = Vector2.ONE # the names as on a 390 px phone
@@ -452,7 +459,7 @@ func _test_truco_review() -> void:
 
 	table.apply_update(_truco_update(3, _truco_view({"sides": [{"side": 0, "seats": [0], "points": 11},
 		{"side": 1, "seats": [1], "points": 4}]}), _truco_secret(offer)))
-	table._show_points(0, 3)
+	table._show_points(0, 3, true)
 	_check(table._shown["points"] == [12, 4], "the match ends at 12: %s" % str(table._shown["points"]))
 
 	table.apply_update(_truco_update(4, _truco_view(), _truco_secret(offer)))
