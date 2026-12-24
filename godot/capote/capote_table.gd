@@ -5,13 +5,11 @@ extends "res://shared/card_table.gd"
 const Model := preload("res://capote/model.gd")
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
-# plates and `slots` where each seat's card lies in a trick, both by place around the table.
+# plates by place around the table. `trick` says, for up to so many seats, how wide a card of the trick is and how
+# far from the heart it lies: above and below, to a side, and apart from the other one of its side (`trick`).
 const WIDE := {
-	"size": Vector2(800, 500), "heart": Vector2(400, 200), "card": 52.0, "hand": Vector2(400, 424),
+	"size": Vector2(800, 500), "heart": Vector2(400, 197), "trick": {6: [76, 58, 92, 54]}, "hand": Vector2(400, 424),
 	"hand_card": 86.0, "spread": 96.0,
-	"slots": {"bottom": Vector2(400, 268), "top": Vector2(400, 128), "right": Vector2(472, 200),
-			"left": Vector2(328, 200), "right_high": Vector2(472, 160), "right_low": Vector2(472, 240),
-			"left_high": Vector2(328, 160), "left_low": Vector2(328, 240)},
 	"chips": {"top": Rect2(320, 6, 160, 76), "right": Rect2(630, 170, 160, 76), "left": Rect2(10, 170, 160, 76),
 			"right_high": Rect2(630, 112, 160, 76), "right_low": Rect2(630, 222, 160, 76),
 			"left_high": Rect2(10, 112, 160, 76), "left_low": Rect2(10, 222, 160, 76)},
@@ -20,11 +18,9 @@ const WIDE := {
 	"bids": [Rect2(566, 370, 110, 58), Rect2(680, 370, 110, 58), Rect2(566, 434, 110, 58), Rect2(680, 434, 110, 58)],
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 225), "card": 44.0, "hand": Vector2(195, 512),
+	"size": Vector2(390, 640), "heart": Vector2(195, 228), "trick": {2: [80, 72, 0, 0], 4: [60, 86, 45, 0], 6: [52, 91, 52, 37]},
+	"hand": Vector2(195, 512),
 	"hand_card": 96.0, "spread": 106.0,
-	"slots": {"bottom": Vector2(195, 322), "top": Vector2(195, 128), "right": Vector2(244, 225),
-			"left": Vector2(146, 225), "right_high": Vector2(244, 188), "right_low": Vector2(244, 262),
-			"left_high": Vector2(146, 188), "left_low": Vector2(146, 262)},
 	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(274, 200, 112, 90), "left": Rect2(4, 200, 112, 90),
 			"right_high": Rect2(274, 150, 112, 90), "right_low": Rect2(274, 250, 112, 90),
 			"left_high": Rect2(4, 150, 112, 90), "left_low": Rect2(4, 250, 112, 90)},
@@ -33,11 +29,8 @@ const TALL := {
 	"bids": [Rect2(6, 582, 90, 54), Rect2(102, 582, 90, 54), Rect2(198, 582, 90, 54), Rect2(294, 582, 90, 54)],
 }
 const SQUARE := {
-	"size": Vector2(500, 500), "heart": Vector2(250, 172), "card": 44.0, "hand": Vector2(250, 390),
+	"size": Vector2(500, 500), "heart": Vector2(250, 175), "trick": {6: [62, 45, 70, 45]}, "hand": Vector2(250, 390),
 	"hand_card": 76.0, "spread": 86.0,
-	"slots": {"bottom": Vector2(250, 232), "top": Vector2(250, 120), "right": Vector2(312, 176),
-			"left": Vector2(188, 176), "right_high": Vector2(312, 142), "right_low": Vector2(312, 212),
-			"left_high": Vector2(188, 142), "left_low": Vector2(188, 212)},
 	"chips": {"top": Rect2(190, 6, 120, 76), "right": Rect2(374, 138, 120, 76), "left": Rect2(6, 138, 120, 76),
 			"right_high": Rect2(374, 96, 120, 76), "right_low": Rect2(374, 180, 120, 76),
 			"left_high": Rect2(6, 96, 120, 76), "left_low": Rect2(6, 180, 120, 76)},
@@ -56,7 +49,8 @@ const PLAY_HOLD := 0.3
 const SEE_HOLD := 0.3
 const TRICK_HOLD := 0.65
 const BIDS_HOLD := 0.8
-const HAND_HOLD := 1.7
+const HAND_HOLD := 2.4 # the server holds 4 s after a hand: the errors are read before the next deal
+const LAST_HOLD := 1.7 # the last hand, before the end effect
 const OUT_HOLD := 1.2
 
 var _metrics: Dictionary = WIDE
@@ -69,6 +63,8 @@ var _pending_seq := -1
 var _last_card := ""
 var _won := -1 # the seat whose card takes the trick being shown
 var _tied := false
+var _gains := {} # seat -> errors the hand just ended added
+var _pending_bid := -1
 
 
 # --- messages -----------------------------------------------------------------
@@ -93,6 +89,7 @@ func apply_update(message: Dictionary) -> void:
 		_pending = false
 		_last_card = _pending_card
 		_pending_card = ""
+	_gains = {}
 	_seq = message["seq"]
 	_forget_result(_seq)
 	_settle_round += 1
@@ -103,20 +100,51 @@ func apply_update(message: Dictionary) -> void:
 	_sounds.hush()
 	if not message["animate"] or _shown.is_empty():
 		_arrive(after, legal, false)
+		_cue_turn(not _legal.is_empty(), false)
 		_settle_after(0.0, _seq)
 		return
 	if same:
-		_arrive(after, legal, not _reduced)
-		_settle_after(0.0 if _reduced else MOVE, _seq)
+		_bid_goes_on(after, legal, Model.events(message["events"]))
 		return
 	_legal = [] # nothing to tap while the table is still showing what happened
 	_shown["turn"] = -1
 	_refresh(false)
 	var at := 0.0
-	for event in Model.events(message["events"]):
+	var events := Model.events(message["events"])
+	var fallen := _all_fall(events)
+	for event in events:
+		if fallen and event["type"] == "out":
+			continue
 		at = _stage(event, at, after)
-	_later(at, _arrive.bind(after, legal, not _reduced))
+	if fallen:
+		_later(at, _show_all_out)
+		at += OUT_HOLD
+	_later(at, func() -> void:
+		_arrive(after, legal, not _reduced)
+		_cue_turn(not _legal.is_empty(), true))
 	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
+
+
+## One more bid, or someone leaving while the bids are open: nothing on the table is replayed.
+func _bid_goes_on(after: Dictionary, legal: Dictionary, events: Array[Dictionary]) -> void:
+	var said: Array = _shown["players"].filter(func(player: Dictionary) -> bool: return player["bidIn"]) \
+			.map(func(player: Dictionary) -> int: return player["seat"])
+	_arrive(after, legal, not _reduced)
+	_cue_turn(not _legal.is_empty(), true)
+	if _shown["players"].any(func(player: Dictionary) -> bool:
+			return player["bidIn"] and not said.has(player["seat"]) and not _is_you(player["seat"])):
+		_sounds.play("button")
+	var gone: Array = events.filter(func(event: Dictionary) -> bool: return event["type"] == "out")
+	for event: Dictionary in gone:
+		_show_out(event["seat"])
+	_settle_after(OUT_HOLD if not gone.is_empty() else 0.0 if _reduced else MOVE, _seq)
+
+
+## Whether every seat still standing capotes in this update: one call says it, and who then wins.
+func _all_fall(events: Array[Dictionary]) -> bool:
+	var standing: Array = _shown["players"].filter(func(player: Dictionary) -> bool: return not player["out"])
+	var outs: Array = events.filter(func(event: Dictionary) -> bool: return event["type"] == "out")
+	return standing.size() > 1 and outs.size() == standing.size()
 
 
 ## Whether the update is one more bid of the round already on the table.
@@ -132,6 +160,7 @@ func apply_rejected(message: Dictionary) -> void:
 	_pending = false
 	var card := _pending_card
 	_pending_card = ""
+	_sounds.play("refused")
 	_refresh(not _reduced)
 	if not _reduced and _nodes.has(card) and _rests.has(card):
 		_shake(_nodes[card], _rests[card], MOVE)
@@ -166,14 +195,15 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			_later(gone, _sweep_trick.bind(event["winner"]))
 			return gone + MOVE
 		"hand_end":
-			_later(at, _show_hand_end.bind(event["errors"]))
-			return at + HAND_HOLD
+			var last: bool = after["phase"] == "over"
+			_later(at, _show_hand_end.bind(event["errors"], last))
+			return at + (LAST_HOLD if last else HAND_HOLD)
 		"out":
 			_later(at, _show_out.bind(event["seat"]))
 			return at + OUT_HOLD
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + MOVE
+			return at + MOVE + DEAL_STEP * 2.0
 	return at
 
 
@@ -182,7 +212,7 @@ func _show_bids(after: Dictionary) -> void:
 	_shown["phase"] = after["phase"]
 	for player: Dictionary in _shown["players"]:
 		player["taken"] = 0
-	_sounds.play("knock")
+	_sounds.play("call")
 	_refresh(false)
 
 
@@ -209,7 +239,7 @@ func _show_play(seat: int, card: String) -> void:
 			from[card] = _rests[card]
 		cards.erase(card)
 		_shown["cards"] = cards
-	_sounds.play("draw")
+	_sounds.play("card", 0.0 if _reduced else MOVE) # heard where it lands
 	_refresh(not _reduced, from)
 
 
@@ -219,7 +249,9 @@ func _show_trick(winner: int) -> void:
 	var player := _player(winner)
 	if not player.is_empty():
 		player["taken"] += 1
-	_sounds.play("tile")
+		_effects.play("capture", _slot(winner), {"colour": GOLD_SOFT, "radius": _trick_card() * 0.9})
+	else:
+		_sounds.play("knock")
 	_refresh(not _reduced)
 
 
@@ -235,39 +267,59 @@ func _sweep_trick(winner: int) -> void:
 	_refresh(not _reduced)
 
 
-## The errors of the hand, on the plates and in a word about this person's.
-func _show_hand_end(errors: Dictionary) -> void:
+## The errors of the hand, on the plates and in a word about this person's. The last hand leaves the word and the
+## sound to the end effect.
+func _show_hand_end(errors: Dictionary, last: bool) -> void:
 	var sub := ""
 	for player: Dictionary in _shown["players"]:
 		var seat: int = player["seat"]
 		if not errors.has(seat):
 			continue
+		var more := maxi(0, errors[seat] - player["errors"])
+		_gains[seat] = more
 		if _is_you(seat):
-			var more: int = errors[seat] - player["errors"]
-			sub = "Você acertou!" if more <= 0 else "Você errou por %d" % more
+			sub = "Você acertou!" if more == 0 else "Você errou por %d" % more
 		player["errors"] = errors[seat]
-	_show_call("Fim da mão", sub, GOLD_SOFT, _metrics["heart"], 34.0, not _reduced)
-	_later(HAND_HOLD - 0.05, _hide_call)
-	_sounds.play("points")
+	if not last:
+		_show_call("Fim da mão", sub, GOLD_SOFT, _metrics["heart"], 34.0, not _reduced)
+		_later(HAND_HOLD - 0.05, _hide_call)
+		_sounds.play("round")
 	_refresh(false)
+
+
+## Out by the errors, or gone from the match with errors to spare.
+func _capoted(player: Dictionary) -> bool:
+	return player["errors"] >= _view["limit"]
 
 
 func _show_out(seat: int) -> void:
 	var player := _player(seat)
-	if not player.is_empty():
-		player["out"] = true
+	if player.is_empty():
+		return
+	player["out"] = true
 	var who := "Você" if _is_you(seat) else _name_of(seat, 34.0, 200.0)
-	_show_call("%s capotou!" % who, "", GOLD_SOFT if not _is_you(seat) else MUTED, _metrics["heart"], 34.0,
-			not _reduced)
+	_fell("%s %s" % [who, "capotou!" if _capoted(player) else "saiu"], "",
+			MUTED if not _capoted(player) else DANGER.lightened(0.45) if _is_you(seat) else GOLD_SOFT)
+
+
+func _show_all_out() -> void:
+	for player: Dictionary in _shown["players"]:
+		player["out"] = true
+	_fell("Todos capotaram", "vence quem errou menos", GOLD_SOFT)
+
+
+func _fell(title: String, sub: String, color: Color) -> void:
+	_show_call(title, sub, color, _metrics["heart"], 34.0, not _reduced)
 	_later(OUT_HOLD - 0.05, _hide_call)
-	_sounds.play("capture")
+	_sounds.play("call")
 	_refresh(false)
 
 
 func _show_deal(after: Dictionary) -> void:
 	_hide_call()
 	_clear_cards()
-	for key: String in ["hand", "vira", "manilha", "cards", "bid", "phase"]:
+	_gains = {}
+	for key: String in ["hand", "vira", "manilha", "cards", "bid", "phase", "opener"]:
 		_shown[key] = after[key].duplicate() if after[key] is Array else after[key]
 	_shown["players"] = after["players"].duplicate(true)
 	_shown["trick"] = []
@@ -276,7 +328,7 @@ func _show_deal(after: Dictionary) -> void:
 	var from := {}
 	for card: String in _shown["cards"]:
 		from[card] = _vira_spot()
-	_sounds.play("draw")
+	_sounds.play("deal")
 	_refresh(not _reduced, from)
 
 
@@ -307,7 +359,33 @@ func _place_of(seat: int) -> String:
 	return "bottom" if at <= 0 else PLACES[order.size() - 1][at - 1]
 
 
+## The trick of a composition with `seats` around the table: {card, slots: {place: centre}}.
+static func trick(layout: Dictionary, seats: int) -> Dictionary:
+	var sizes: Array = layout["trick"].keys()
+	sizes.sort()
+	var group: int = sizes.filter(func(size: int) -> bool: return size >= seats)[0]
+	var numbers: Array = layout["trick"][group]
+	var heart: Vector2 = layout["heart"]
+	var slots := {"top": heart + Vector2(0, -numbers[1]), "bottom": heart + Vector2(0, numbers[1])}
+	for side: Array in [["left", -1.0], ["right", 1.0]]:
+		var at: Vector2 = heart + Vector2(side[1] * numbers[2], 0)
+		slots[side[0]] = at
+		slots[side[0] + "_high"] = at - Vector2(0, numbers[3])
+		slots[side[0] + "_low"] = at + Vector2(0, numbers[3])
+	return {"card": float(numbers[0]), "slots": slots}
+
+
+func _trick_card() -> float:
+	return trick(_metrics, _shown["players"].size())["card"]
+
+
+func _slot(seat: int) -> Vector2:
+	return trick(_metrics, _shown["players"].size())["slots"][_place_of(seat)]
+
+
 func _seat_spot(seat: int) -> Vector2:
+	if _shown.is_empty():
+		return _heart()
 	var place := _place_of(seat)
 	if place != "bottom":
 		return _metrics["chips"][place].get_center()
@@ -333,13 +411,13 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		return
 	var goals := {}
 	var offer := _offer()
-	var width: float = _metrics["card"]
+	var width := _trick_card()
 	goals["vira"] = {"card": _shown["vira"], "position": _vira_spot(), "width": 36.0}
 
 	for entry: Dictionary in _shown["trick"]:
 		var card: String = entry["card"]
 		var seat: int = entry["seat"]
-		goals[card] = {"card": card, "position": _metrics["slots"][_place_of(seat)], "width": width,
+		goals[card] = {"card": card, "position": _slot(seat), "width": width,
 				"ring": GOLD_SOFT if seat == _won else Color.TRANSPARENT, "z": 3 if seat == _won else 1,
 				"lift": 1.0 if seat == _won else 0.0}
 		if not from.has(card) and not _nodes.has(card):
@@ -357,14 +435,16 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		if card == _pending_card:
 			at.y -= 16.0
 		_rests[card] = at
-		goals[card] = {"card": card, "position": at, "width": big, "ring": TURN if can else Color.TRANSPARENT, "z": 4}
+		goals[card] = {"card": card, "position": at, "width": big, "ring": TURN if can else Color.TRANSPARENT, "z": 4,
+				"delay": i * DEAL_STEP}
 		if can:
 			var size := CardView.size_of(big)
 			_hits.append({"rect": Rect2(at - size / 2.0, size).grow_individual(4, 8, 4, 12), "card": card})
 
 	# The places stay put; a bid the server does not offer leaves its own empty.
 	for tricks: int in offer.get("bids", []):
-		_button("bid%d" % tricks, _metrics["bids"][tricks], str(tricks), "go", "vaza" if tricks == 1 else "vazas")
+		# Violet, so that the yellow stays with the line that asks.
+		_button("bid%d" % tricks, _metrics["bids"][tricks], str(tricks), "quiet", "vaza" if tricks == 1 else "vazas")
 	_place(goals, animate and not _reduced, from)
 	_drop_unused_art()
 	_under.queue_redraw()
@@ -400,7 +480,9 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 
 func _on_button(id: String) -> void:
 	if _can_act() and id.begins_with("bid"):
-		_send({"type": "bid", "tricks": id.substr(3).to_int()})
+		_pending_bid = id.substr(3).to_int()
+		_sounds.play("button")
+		_send({"type": "bid", "tricks": _pending_bid})
 
 
 func _send(move: Dictionary) -> void:
@@ -456,15 +538,36 @@ func _draw_info(canvas: Node2D) -> void:
 			"%d de %d" % [said, standing] if bidding else "%d vazas" % Model.HAND, 18.0, GOLD_SOFT)
 
 
+## The match is over and its last moment is on the table.
+func _ended() -> bool:
+	return not _result.is_empty() and _shown.get("phase") == "over"
+
+
+## "win" or "draw" for a seat marked at the end, else "".
+func _marked(seat: int) -> String:
+	if not _ended():
+		return ""
+	for entry: Dictionary in _result.get("seats", []):
+		if int(entry["seat"]) == seat and entry["outcome"] != "loss":
+			return entry["outcome"]
+	return ""
+
+
 ## What a plate says of its seat now.
 func _note(player: Dictionary) -> String:
+	var seat: int = player["seat"]
+	var mark := _marked(seat)
+	if mark != "":
+		return "venceu" if mark == "win" else "empatou"
+	if _gains.has(seat):
+		return "acertou" if _gains[seat] == 0 else "errou +%d" % _gains[seat]
 	if player["out"]:
-		return "capotou"
-	if not _connected(player["seat"]):
-		return "sem conexão"
+		return "capotou" if _capoted(player) else "saiu"
 	if _shown["phase"] == "bid":
-		if _is_you(player["seat"]) and _shown["bid"] >= 0:
+		if _is_you(seat) and _shown["bid"] >= 0:
 			return "disse %d" % _shown["bid"] # secret from the others, not from its own seat
+		if _is_you(seat) and _pending and _pending_bid >= 0:
+			return "disse %d" % _pending_bid
 		if player["bid"] >= 0:
 			return "disse %d" % player["bid"]
 		if player["bidIn"]:
@@ -481,19 +584,32 @@ func _to_act(player: Dictionary) -> bool:
 	return not player["bidIn"] and _turn_seats.has(player["seat"])
 
 
+## The rim of a plate: who won or drew, else whose turn it is.
+func _rim(player: Dictionary) -> Color:
+	var mark := _marked(player["seat"])
+	if mark != "":
+		return GOLD if mark == "win" else Palette.LAST
+	return TURN if _to_act(player) else Color.TRANSPARENT
+
+
 func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var seat: int = player["seat"]
-	var alpha := 1.0 if _connected(seat) and not player["out"] else 0.7
-	var turn := _to_act(player)
-	_panel(canvas, box, Color(INK, 0.86 * alpha), TURN if turn else Color.TRANSPARENT, 3 if turn else 0)
+	var mark := _marked(seat)
+	var alpha := 1.0 if mark != "" or _connected(seat) and not player["out"] else 0.7
+	var rim := _rim(player)
+	_panel(canvas, box, Color(INK, 0.86 * alpha), rim, 3 if rim.a > 0.0 else 0)
 	var middle := box.get_center().x
 	var room := box.size.x - 8.0
 	var lines := _name_lines(seat, 16.0, room) if box.size.y >= 90.0 else PackedStringArray([_name_of(seat, 16.0, room)])
 	for i in lines.size():
 		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 16.0, Color(TEXT, alpha))
 	var below := NAME_STEP * (lines.size() - 1)
-	_text(canvas, Vector2(middle, box.position.y + 37.0 + below), _note(player), 16.0, Color(GOLD_SOFT, alpha))
-	_draw_errors(canvas, Vector2(middle, box.position.y + 61.0 + below), player["errors"], alpha)
+	var at := Vector2(middle, box.position.y + 37.0 + below)
+	if _gains.has(seat) and mark == "":
+		_tag(canvas, at, _note(player), GOLD if _gains[seat] == 0 else DANGER, INK if _gains[seat] == 0 else TEXT, 15.0)
+	else:
+		_text(canvas, at, _note(player), 16.0, Color(GOLD_SOFT, alpha))
+	_draw_errors(canvas, Vector2(middle, box.position.y + 61.0 + below), player, alpha)
 
 
 ## This person's own line, or the first seat's when watching.
@@ -501,26 +617,41 @@ func _draw_mine(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	if box.size.y > 50.0:
 		_draw_plate(canvas, player, box)
 		return
-	var turn := _to_act(player)
-	_panel(canvas, box, PANEL, TURN if turn else Color.TRANSPARENT, 3 if turn else 0)
+	var rim := _rim(player)
+	_panel(canvas, box, PANEL, rim, 3 if rim.a > 0.0 else 0)
 	var middle := box.get_center().y
-	var note := " · " + _note(player)
+	var note := ", " + _note(player)
 	# The errors take the right end; the name gets what the note leaves.
 	var line := _name_of(player["seat"], 16.0, box.size.x - 140.0 - _text_width(note, 16.0)) + note
 	_text(canvas, Vector2(box.position.x + 12, middle), line, 16.0, TEXT, -1)
-	_draw_errors(canvas, Vector2(box.end.x - 60, middle), player["errors"], 1.0)
+	_draw_errors(canvas, Vector2(box.end.x - 60, middle), player, 1.0)
 
 
-## The errors so far, a mark each up to the limit that puts a seat out.
-func _draw_errors(canvas: Node2D, at: Vector2, errors: int, alpha: float) -> void:
+## The word before the marks: what else the plate has to say of the seat.
+func _errors_label(player: Dictionary) -> Array:
+	if not _connected(player["seat"]):
+		return ["caiu", Palette.WARNING]
+	if _shown["phase"] == "bid" and _shown["opener"] == player["seat"]:
+		return ["abre", GOLD_SOFT]
+	if not player["out"] and player["errors"] == _view["limit"] - 1:
+		return ["última", Palette.WARNING]
+	return ["erros", MUTED]
+
+
+## The errors so far, a mark each up to the limit that puts a seat out. With one to go, the last mark is ringed.
+func _draw_errors(canvas: Node2D, at: Vector2, player: Dictionary, alpha: float) -> void:
 	var limit: int = _view["limit"]
-	var label := _text_width("erros", 14.0)
+	var errors: int = player["errors"]
+	var said := _errors_label(player)
+	var label := _text_width(said[0], 14.0)
 	var left := at.x - (label + 6.0 + limit * 14.0) / 2.0
-	_text(canvas, Vector2(left, at.y), "erros", 14.0, Color(MUTED, alpha), -1)
+	_text(canvas, Vector2(left, at.y), said[0], 14.0, Color(said[1], alpha), -1)
 	for i in limit:
 		var centre := Vector2(left + label + 12.0 + i * 14.0, at.y)
 		if i < errors:
 			canvas.draw_circle(centre, 5.5, Color(DANGER.lightened(0.25), alpha), true, -1.0, true)
+		elif errors == limit - 1:
+			canvas.draw_arc(centre, 5.0, 0.0, TAU, 20, Color(Palette.WARNING, alpha), 2.5, true)
 		else:
 			canvas.draw_arc(centre, 5.0, 0.0, TAU, 20, Color(MUTED, 0.7 * alpha), 1.5, true)
 
@@ -536,48 +667,36 @@ func _draw_over(canvas: Node2D) -> void:
 			_star(canvas, node.position + Vector2(size.x / 2.0 - 3.0, -size.y / 2.0 + 3.0), 10.0)
 	for entry: Dictionary in _shown["trick"]:
 		if entry["seat"] == _won:
-			var half := CardView.size_of(_metrics["card"]).y / 2.0
-			_tag(canvas, _metrics["slots"][_place_of(_won)] + Vector2(0, half - 4.0), "Leva!", GOLD, INK)
+			var half := CardView.size_of(_trick_card()).y / 2.0
+			_tag(canvas, _slot(_won) + Vector2(0, half - 4.0), "Leva!", GOLD, INK)
 	if _tied:
 		_tag(canvas, _metrics["heart"], "Ninguém leva", TEXT, INK)
 	var said := _status()
-	_status_pill(canvas, _metrics["status"], said[0], said[1])
+	_status_pill(canvas, _metrics["status"], said[0], said[1], _ended() and _outcome() == "win")
 	_draw_buttons(canvas)
 
 
 ## The sentence that says whose turn it is and what is asked; gold when it is this person's.
 func _status() -> Array:
 	var phase: String = _shown["phase"]
-	if phase == "over" or not _result.is_empty():
-		return [_ending(), false]
+	if phase == "over":
+		return [_end_line(), false]
 	var offer := _offer()
 	if not offer.is_empty() and not offer["bids"].is_empty():
 		# Spoken: the one bid the last speaker may not make is named, or its missing button is a riddle.
 		for tricks in Model.HAND + 1:
 			if not offer["bids"].has(tricks):
-				return ["Seu palpite (não pode %d)" % tricks, true]
+				return ["Seu palpite (%d não vale)" % tricks, true]
 		return ["Quantas vazas você faz?", true]
 	if not offer.is_empty() and not offer["play"].is_empty():
 		return ["Sua vez: jogue uma carta", true]
 	var turn: int = _shown["turn"]
 	if phase == "bid":
 		if turn >= 0 and turn != _your_seat:
-			return ["Vez de %s dizer" % _name_of(turn, 19.0, 150.0), false]
+			return ["Palpite de %s" % _name_of(turn, 19.0, 150.0), false]
 		return ["Esperando os palpites", false]
 	if turn < 0 or _pending:
 		return ["", false]
 	if turn == _your_seat:
 		return ["Sua vez", true]
 	return ["Vez de " + _name_of(turn, 19.0, 180.0), false]
-
-
-## How the match ended, where the turn was told; "Fim de jogo" until the hub says who won.
-func _ending() -> String:
-	if _result.is_empty():
-		return "Fim de jogo"
-	var seat := _winner_seat()
-	if seat >= 0:
-		return "Você venceu!" if _is_you(seat) else "%s venceu!" % _name_of(seat, 19.0, 220.0)
-	var tied: Array = _result.get("seats", []).filter(func(entry: Dictionary) -> bool: return entry["outcome"] == "draw")
-	var names := tied.map(func(entry: Dictionary) -> String: return _name_of(int(entry["seat"]), 19.0, 90.0))
-	return "Empate: " + " e ".join(names) if names.size() == 2 else "Empate!"
