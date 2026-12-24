@@ -5,6 +5,8 @@
 ### Fixed
 
 - Pool: after a rematch, a shot no longer replays the win or loss of the match before.
+- Pool on dense screens: the small-canvas panel and the 44 px touch areas are counted in the page's pixels, so the strip's
+  names no longer lie over the balls on a phone lying down.
 - The end banner shrinks before it cuts the winner's name, so a name of a dozen letters is whole on a phone.
 - The 13 px floor of table text counts the page's pixels: on a dense phone screen it was about a third of that.
 
