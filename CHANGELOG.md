@@ -5,6 +5,7 @@
 ### Fixed
 
 - The end banner shrinks before it cuts the winner's name, so a name of a dozen letters is whole on a phone.
+- The 13 px floor of table text counts the page's pixels: on a dense phone screen it was about a third of that.
 
 ### Fixed
 
