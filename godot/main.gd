@@ -12,9 +12,13 @@ const SCENES := {
 	"truco": preload("res://truco/truco.tscn"),
 }
 
+const Effects := preload("res://shared/effects.gd")
+const LIGHT_RATIO := 1.5 # pixels of the canvas for each one of the page, at most, in the light quality
+
 @onready var _bridge: Node = $Bridge
 
 var _game: Node
+var _full_ratio := 0.0 # the screen's own pixel ratio while the light quality holds a lower one
 var _table := {}
 var _settings := {}
 
@@ -34,6 +38,7 @@ func _on_message(message: Dictionary) -> void:
 				_game.apply_table(message)
 		"settings":
 			_settings = message
+			_set_quality(message["light"])
 			if _game:
 				_game.apply_settings(message)
 		"update":
@@ -49,6 +54,21 @@ func _on_message(message: Dictionary) -> void:
 		"result":
 			if _game:
 				_game.apply_result(message)
+
+
+## The light quality, for a weak phone: fewer pixels to fill, and no lamp or flying diamonds in the effects. The engine
+## reads the page's devicePixelRatio on every frame, so the canvas follows at once.
+func _set_quality(light: bool) -> void:
+	Effects.light = light
+	if not OS.has_feature("web"):
+		return
+	var page := JavaScriptBridge.get_interface("window")
+	if light and _full_ratio == 0.0 and page.devicePixelRatio > LIGHT_RATIO:
+		_full_ratio = page.devicePixelRatio
+		page.devicePixelRatio = LIGHT_RATIO
+	elif not light and _full_ratio > 0.0:
+		page.devicePixelRatio = _full_ratio
+		_full_ratio = 0.0
 
 
 func _load(game_id: String) -> void:
