@@ -33,6 +33,7 @@ const TALL := {
 }
 const PLAY_HOLD := 0.3
 const DRAW_STEP := 0.12
+const GATHER_MAX := 12
 const FINAL_STAY := 1.5
 const SAY_HOLD := 0.75
 const STRIP_TO_TAP := 40.0 # a card showing less than this is chosen by a first tap and played by a second
@@ -46,7 +47,7 @@ var _selected := -1
 var _picking := "" # the wild waiting for its colour
 var _plays := 0 # cards put on the pile since the table opened: the newest has its own node, so that it flies in
 var _under_top := "" # the card below the top one
-var _flying_to_top: Variant = null
+var _gather_delay := 0.0
 var _end := {} # {seq, reveal} of the match that ended on this board
 var _resting := true # the last moment of the update is on the table
 
@@ -93,15 +94,21 @@ func apply_update(message: Dictionary) -> void:
 	_picking = ""
 	_hide_call()
 	_sounds.hush()
-	if not message["animate"] or _shown.is_empty():
+	_stop_feedback()
+	_drop_leaving()
+	for node: Node2D in _nodes.values():
+		node.face_up = 1.0
+	var deals := events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
+	if not message["animate"] or (_shown.is_empty() and not deals):
 		_under_top = ""
 		_arrive(after, legal, false)
 		_settle_after(0.0, _seq)
 		return
 	_resting = false
 	_legal = []
-	_shown["turn"] = -1
-	_refresh(false)
+	if not _shown.is_empty():
+		_shown["turn"] = -1
+		_refresh(false)
 	var at := 0.0
 	var forced := false
 	# At the end only the winning card and the hands are shown: the hub opens its window 1.5 s after.
@@ -146,8 +153,11 @@ func _put_on_top(card: String) -> void:
 func _stage(event: Dictionary, at: float, after: Dictionary, after_forced: bool) -> float:
 	match event["type"]:
 		"deal":
+			var gathering := _gather_seconds()
+			var last: float = Wood.VIRA_TURNS if after["hand"].is_empty() \
+					else Wood.HAND_TURNS + Wood.DEAL_GAP * (after["hand"].size() - 1)
 			_later(at, _show_deal.bind(after))
-			return at + MOVE + DEAL_STEP * 6.0
+			return at + gathering + last + Wood.TURN_TIME
 		"play":
 			_later(at, _show_play.bind(event["seat"], event["card"], event["colour"]))
 			return at + PLAY_HOLD
@@ -190,19 +200,44 @@ func _who(seat: int, what: String) -> String:
 	return "%s %s" % ["Você" if _is_you(seat) else _name_of(seat, 20.0, 150.0), what]
 
 
+func _gather_seconds() -> float:
+	var count := mini(_nodes.size(), GATHER_MAX)
+	return Wood.GATHER + Wood.GATHER_GAP * (count - 1) if count > 0 else 0.0
+
+
 func _show_deal(after: Dictionary) -> void:
 	_hide_call()
+	var old_cards := _nodes.keys().slice(0, GATHER_MAX)
+	_gather_delay = _gather(old_cards, _metrics["pile"], _metrics["pile_card"], not _reduced)
 	_clear_cards()
 	_under_top = ""
 	_plays += 1
-	for key: String in ["top", "colour", "pile", "players", "hand", "drawn_card", "seated", "direction", "reveal"]:
-		_shown[key] = after[key].duplicate(true) if after[key] is Array else after[key]
-	var from := {}
+	_shown = after.duplicate(true)
+	_shown["turn"] = -1
+	var top := "t%d" % _plays
+	var from := {top: _metrics["pile"]}
 	for i in _shown["hand"].size():
 		from[_hand_id(i)] = _metrics["pile"]
-	_sounds.play("deal")
+	_sounds.play("deal", _gather_delay)
 	_refresh(not _reduced, from)
+	if not _reduced:
+		_turn_over(top, _gather_delay + Wood.VIRA_TURNS)
+		var order := HandLayout.order(_shown["hand"])
+		for i in order.size():
+			_turn_over(_hand_id(order[i]), _gather_delay + Wood.HAND_TURNS + Wood.DEAL_GAP * i)
+		for player: Dictionary in _shown["players"]:
+			if not _is_you(player["seat"]):
+				_deal_backs(player["seat"], player["cards"], _gather_delay, Wood.DEAL_GAP)
+	_gather_delay = 0.0
 
+
+## At most a few backs are in flight at once. Shared placement discards them when the table changes.
+func _deal_backs(seat: int, count: int, after: float, step: float) -> void:
+	var first := _over.get_child_count()
+	for i in count:
+		_fly("", _metrics["pile"], _seat_spot(seat), _metrics["pile_card"], after + i * step)
+	for i in range(first, _over.get_child_count()):
+		_leaving.append(_over.get_child(i))
 
 func _show_play(seat: int, card: String, colour: int) -> void:
 	_hide_call()
@@ -223,7 +258,13 @@ func _show_play(seat: int, card: String, colour: int) -> void:
 		if player["seat"] == seat:
 			player["cards"] = maxi(0, player["cards"] - 1)
 	_sounds.play("card", 0.0 if _reduced else MOVE) # heard where it lands
-	_refresh(not _reduced, {"t%d" % _plays: from})
+	var id := "t%d" % _plays
+	_refresh(not _reduced, {id: from})
+	var card_node: Node2D = _nodes.get(id)
+	if not _reduced and card_node != null:
+		card_node.lift = 1.0
+		_feedback_tween(card_node).tween_property(card_node, "lift", 0.0, MOVE).set_trans(Tween.TRANS_CUBIC) \
+				.set_ease(Tween.EASE_IN)
 
 
 func _show_draw(seat: int, count: int, forced: bool, after: Dictionary) -> void:
@@ -243,8 +284,7 @@ func _show_draw(seat: int, count: int, forced: bool, after: Dictionary) -> void:
 			else:
 				from[_hand_id(i)] = _metrics["pile"]
 	elif not _reduced:
-		for i in count:
-			_fly("", _metrics["pile"], _seat_spot(seat), _metrics["pile_card"], i * DRAW_STEP)
+		_deal_backs(seat, count, 0.0, DRAW_STEP)
 	if forced:
 		_show_call("+%d" % count, _who(seat, "compra %d e perde a vez" % count), GOLD_SOFT, _metrics["call"],
 				_metrics["call_size"], not _reduced)
@@ -253,6 +293,13 @@ func _show_draw(seat: int, count: int, forced: bool, after: Dictionary) -> void:
 	for i in count:
 		_sounds.play("draw", i * DRAW_STEP)
 	_refresh(not _reduced, from)
+	if not _reduced:
+		var dealt := 0
+		for index in HandLayout.order(_shown["hand"]):
+			var id := _hand_id(index)
+			if from.has(id):
+				_turn_over(id, MOVE * 0.25 + dealt * DRAW_STEP)
+				dealt += 1
 
 
 func _say(title: String, sub: String, color: Color, sound: String) -> void:
@@ -273,8 +320,6 @@ func _show_last(seat: int) -> void:
 			_metrics["call_size"] * 0.75, not _reduced)
 	_later(SAY_HOLD - 0.05, _hide_call)
 	_sounds.play("call")
-	if not _reduced:
-		_jolt()
 
 
 func _on_rejected() -> void:
@@ -356,7 +401,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		goals["t%d" % (_plays - 1)] = {"card": _under_top, "position": top, "width": _metrics["top_card"],
 				"rotation": -0.14, "z": 1}
 	goals["t%d" % _plays] = {"card": _shown["top"], "position": top, "width": _metrics["top_card"],
-			"rotation": 0.05 if _plays % 2 == 0 else -0.04, "z": 2}
+			"rotation": 0.05 if _plays % 2 == 0 else -0.04, "z": 2, "delay": _gather_delay}
 
 	# At the end this person's hand is shown with the others', where it was.
 	var hand: Array = _shown["hand"] if _shown["reveal"].is_empty() else []
@@ -378,7 +423,9 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		goals[_hand_id(index)] = {"card": card, "position": at, "width": width,
 				"z": 3, "lift": 1.0 if index == _selected else 0.75 if raised else 0.0}
 		if from.has(_hand_id(index)):
-			goals[_hand_id(index)]["delay"] = dealt * DEAL_STEP
+			var deal := from.has("t%d" % _plays)
+			goals[_hand_id(index)]["delay"] = _gather_delay + dealt * (Wood.DEAL_GAP if deal else DRAW_STEP)
+			goals[_hand_id(index)]["time"] = Wood.DEAL_TIME if deal else MOVE
 			dealt += 1
 		var size := CardView.size_of(width)
 		_hits.append({"rect": Rect2(at - size / 2.0, size), "index": index})
@@ -586,12 +633,38 @@ func _draw_over(canvas: Node2D) -> void:
 	var pill: Vector2 = _metrics["status"]
 	if not _shown["reveal"].is_empty():
 		pill.y = _reveal_top()
-	_status_pill(canvas, pill, said[0], said[1], _ended() and _outcome() == "win")
-	if not _picking.is_empty():
+	if _picking.is_empty():
+		_status_pill(canvas, pill, said[0], said[1], _ended() and _outcome() == "win")
+	else:
 		var middle := _picker_middle()
 		Wood.slip(canvas, Rect2(middle - Vector2(172, 126), Vector2(344, 272)), -0.012)
 		_text(canvas, middle - Vector2(0, 102), "Escolha a cor", 24.0, INK_WOOD)
 	_draw_buttons(canvas)
+
+
+## The four palette blocks carry both a symbol and the name; their hit area is the button rect.
+func _draw_buttons(canvas: Node2D) -> void:
+	if _picking.is_empty():
+		super(canvas)
+		return
+	for button: Dictionary in _buttons:
+		var rect: Rect2 = button["rect"]
+		var down: bool = _pressed == button["id"]
+		if button["id"] == "back":
+			var back := Wood.block(canvas, rect, "tan", down)
+			_text(canvas, back.get_center(), button["label"], 22.0, INK_WOOD)
+			continue
+		var color: int = button["id"].substr(6).to_int()
+		var paint: Color = DunoCards.INKS[color]
+		var face := Rect2(rect.position + Vector2(0, 2 if down else 0), rect.size - Vector2(0, 4))
+		Wood.shadow(canvas, face, 3.0 if down else 7.0)
+		Cards._round(canvas, face, 8.0, paint.darkened(0.25))
+		face.size.y -= 4.0
+		Cards._round(canvas, face, 8.0, paint)
+		var ink := INK_WOOD if color == 2 else PAPER
+		var at := face.get_center()
+		Cards.colour_symbol(canvas, color, Vector2(face.position.x + 25.0, at.y), 25.0, ink, paint)
+		_text(canvas, Vector2(face.position.x + 48.0, at.y), button["label"], 22.0, ink, -1)
 
 
 ## The middle of the choice of colour: its panel ends just above the hand.

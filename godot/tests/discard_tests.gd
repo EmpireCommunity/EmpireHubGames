@@ -25,6 +25,18 @@ static func run(runner: SceneTree) -> void:
 	runner._check(table._status()[0] == "Mesa fechada. Empate", "a blocked tie says so: " + table._status()[0])
 	table.queue_free()
 
+	# Turning the phone interrupts a card flip. The shared wooden table must leave it face up.
+	var turned: Node2D = runner._discard_scene()[0]
+	turned.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"])))
+	var id: String = turned._hand_id(0)
+	var card: Node2D = turned._nodes[id]
+	turned._turn_over(id, 0.5)
+	runner._check(card.face_up == -1.0, "a newly dealt card begins face down")
+	turned._resize()
+	runner._check(card.face_up == 1.0 and turned._feedback.is_empty(),
+			"rotation ends the flip and leaves the card readable")
+	turned.queue_free()
+
 	# The queue takes the loser's chair with the last update: the card still leaves the hand that played it.
 	var queued: Node2D = runner._discard_scene()[0]
 	queued.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5", "1-7"], ["1-7"])))
