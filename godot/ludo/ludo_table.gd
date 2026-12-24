@@ -12,7 +12,7 @@ const Baked := preload("res://baked.gd")
 
 # Safe areas: the board, the die beside it (wide) or under it (upright), a slip saying why a turn passed, your sheet.
 const WIDE := {
-	"size": Vector2(800, 510), "origin": Vector2(163, 18), "cell": 31.6, "die": Vector2(724, 244), "side": 80.0,
+	"size": Vector2(800, 510), "origin": Vector2(163, 18), "cell": 31.6, "die": Vector2(724, 244), "side": 64.0,
 	"block": Vector2(132, 56), "note": Vector2(724, 332), "sheet": Rect2(656, 420, 140, 80),
 }
 const TALL := {
@@ -96,10 +96,10 @@ func _design_size() -> Vector2:
 	_metrics = TALL.duplicate()
 	_metrics["size"] = Vector2(380, high)
 	var board: float = _metrics["cell"] * Geometry.SIZE
-	var top := maxf(70.0, roundf((high - board) / 2.0) - 30.0)
+	var top := maxf(58.0, roundf((high - board) / 2.0) - 40.0)
 	_metrics["origin"] = Vector2(10, top)
 	_metrics["note"] = Vector2(190, top - 34.0)
-	_metrics["die"] = Vector2(190, top + board + 38.0)
+	_metrics["die"] = Vector2(190, top + board + 60.0) # the die stands clear of the frame
 	var sheet := 60.0 if high >= 640.0 else 44.0
 	_metrics["sheet"] = Rect2(6, high - sheet - 4.0, 368, sheet)
 	return _metrics["size"]
