@@ -18,6 +18,7 @@ var _view := {}
 var _flipped := false
 var _nodes := {} # square -> the piece standing on it
 var _ending := Ending.new()
+var _thrown := false # the paper of the end was thrown
 
 
 func _ready() -> void:
@@ -31,6 +32,15 @@ func _ready() -> void:
 func before_update(message: Dictionary) -> void:
 	super(message)
 	_ending.stop()
+	_thrown = false
+
+
+## A new size or a turned phone changes the room and where the paper lies: it is thrown again, at rest and silent.
+func _resize() -> void:
+	_ending.stop()
+	super()
+	if _thrown:
+		_throw_end(_settle_round, false, false)
 
 
 ## No yellow line: your sheet says whose turn it is.
@@ -115,7 +125,7 @@ func _play_end() -> void:
 		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round, not _reduced))
 
 
-func _throw_end(round_id: int, motion: bool) -> void:
+func _throw_end(round_id: int, motion: bool, heard := true) -> void:
 	if round_id != _settle_round or _result.is_empty():
 		return
 	var outcome := "" # "" while only watching
@@ -131,8 +141,9 @@ func _throw_end(round_id: int, motion: bool) -> void:
 	# No "others": a neighbour pushed off its square would change the position that decided the match.
 	var options := {"piece": piece, "small": _end_reason(), "motion": motion, "room": _design_size().x - 40.0,
 			"reach": Vector2(0.45, 0.7) * float(_metrics["cell"])}
-	if not _replayed:
+	if heard and not _replayed:
 		options["sound"] = _sounds.play
+	_thrown = true
 	_ending.play(moment, _end_words(outcome), _end_at(), options)
 
 
