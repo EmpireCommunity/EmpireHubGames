@@ -14,11 +14,11 @@ const Baked := preload("res://baked.gd")
 # Safe areas (ux.md): wide when the canvas is at least as wide as it is tall.
 const WIDE := {
 	"size": Vector2(800, 510), "chain": Rect2(96, 64, 564, 296), "tile": 40.0, "hand_x": 400.0,
-	"hand_width": 780.0, "baseline": 444.0, "target": 58.0, "boneyard": Rect2(668, 24, 96, 116),
+	"hand_width": 780.0, "baseline": 434.0, "target": 58.0, "boneyard": Rect2(668, 24, 96, 116),
 }
 const TALL := {
 	"size": Vector2(380, 500), "chain": Rect2(8, 56, 364, 296), "tile": 32.0, "hand_x": 190.0,
-	"hand_width": 368.0, "baseline": 438.0, "target": 44.0, "boneyard": Rect2(268, 0, 108, 52),
+	"hand_width": 368.0, "baseline": 428.0, "target": 44.0, "boneyard": Rect2(268, 0, 108, 52),
 }
 # Duplas keeps the score under the chips of the tall composition, so the chain gives up some room there.
 const TALL_PAIRS_CHAIN := Rect2(8, 90, 364, 262)
@@ -37,6 +37,8 @@ const TALL_MOST := 640.0 # a tall canvas is used up to here: more room for the c
 const PILL := 32.0 # the sentence of the table, between the chain and the hand
 const DEAL := 0.6 # the hand flying in
 const LEAST_TEXT := 13
+const UNFIT := 0.66 # shade of a tile that fits neither end
+const WAITING := 0.82 # shade of the hand while another seat plays
 
 @onready var _board: Node2D = $Board
 @onready var _underlay: Node2D = $Underlay
@@ -118,6 +120,10 @@ func _set_visible_area(area: Rect2) -> void:
 
 
 func _on_table_changed() -> void:
+	for id: int in _goals: # the turn may have passed: the hand is bright only for who may play
+		if _hits.has(id):
+			_refresh(false)
+			return
 	_overlay.queue_redraw()
 
 
@@ -191,7 +197,7 @@ func apply_update(message: Dictionary) -> void:
 			_show_reveal(_reveal_id)
 
 	if message["animate"]:
-		_sound_events(events, MOVE if moving else 0.0, wait)
+		_sound_events(events, MOVE if moving else 0.0, wait, dealt)
 	var hold := MOVE if moving else 0.0
 	if deals:
 		hold = DEAL
@@ -205,8 +211,9 @@ func apply_update(message: Dictionary) -> void:
 	_settle_after(hold, _seq)
 
 
-## A tile is heard when it lands, a hand's points when its result opens.
-func _sound_events(events: Array[Dictionary], landing: float, opening: float) -> void:
+## A tile is heard when it lands, a hand that the match goes past when its result opens. The end of a match is
+## the shared layer's to tell.
+func _sound_events(events: Array[Dictionary], landing: float, opening: float, goes_on: bool) -> void:
 	var draws := 0
 	for event in events:
 		match event["type"]:
@@ -218,7 +225,8 @@ func _sound_events(events: Array[Dictionary], landing: float, opening: float) ->
 			"pass":
 				_sounds.play("knock")
 			"round_end":
-				_sounds.play("points", opening)
+				if goes_on:
+					_sounds.play("points" if event["points"] > 0 else "round", opening)
 
 
 static func _draws(events: Array[Dictionary]) -> int:
@@ -312,7 +320,7 @@ func _deal_in() -> void:
 		tween.tween_callback(node.show)
 		tween.tween_property(node, "position", rest, MOVE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		if i % 3 == 0:
-			_sounds.play("draw", each * i)
+			_sounds.play("deal", each * i)
 
 
 ## Without this a long evening keeps a texture for every face, turn and size ever shown. A tile that is about to
@@ -341,6 +349,7 @@ func _unpass(seat: int) -> void:
 
 func _on_rejected() -> void:
 	var key := _pending_key
+	_sounds.play("refused")
 	_pending_key = -1
 	_parked = null
 	_sent = ""
@@ -469,6 +478,8 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 	for tile: Array in _hand:
 		faces[Model.key(tile)] = tile
 	var my_plays := _offers("play")
+	var others_turn: bool = _result.is_empty() and not _turn_seats.is_empty() and _your_seat != null \
+			and not _turn_seats.has(int(_your_seat))
 	for i in count:
 		var slot: Vector2 = hand["slots"][i]
 		var width: float = hand["width"]
@@ -487,6 +498,8 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 			goal["position"] = _parked["position"]
 			goal["rotation"] = _parked["rotation"]
 			goal["width"] = _parked["width"]
+		if others_turn:
+			goal["shade"] = WAITING
 		goals[key] = goal
 		var reach := maxf(width, minf(_metrics["target"], width + 2.0))
 		_hits[key] = Rect2(slot.x - reach / 2.0, slot.y - width - lift, reach, 2.0 * width + lift)
@@ -520,7 +533,8 @@ func _lift_of(key: int) -> float:
 
 
 static func _goal(at: Vector2, width: float, angle: float, values: Array, ring: Color, dim: bool) -> Dictionary:
-	return {"position": at, "width": width, "rotation": angle, "values": values, "ring": ring, "dim": dim, "raise": 0.0}
+	return {"position": at, "width": width, "rotation": angle, "values": values, "ring": ring,
+			"shade": UNFIT if dim else 1.0, "raise": 0.0}
 
 
 func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) -> void:
@@ -554,7 +568,7 @@ func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) ->
 		node.set_values(goal["values"])
 		node.rest_width = goal["width"]
 		node.ring = goal["ring"]
-		node.modulate = Color(0.66, 0.66, 0.66) if goal["dim"] else Color.WHITE
+		node.modulate = Color(goal["shade"], goal["shade"], goal["shade"])
 		node.z_index = 0
 		var size := TileView.scale_for(goal["width"])
 		# The nearest equivalent angle, so that a tile never spins the long way round.
@@ -707,9 +721,10 @@ func _end_line(size: float, width: float) -> String:
 	if seats.size() < 2:
 		var line := _winner(size, width - 90.0)
 		return line + "!" if line == "Você venceu" else line
-	if _match_seat != null and seats.has(int(_match_seat)):
-		return "Sua dupla venceu!"
-	return "%s venceram" % _team_name(seats, size, width - 100.0)
+	if _match_seat != null:
+		return "Sua dupla venceu!" if seats.has(int(_match_seat)) else "A outra dupla venceu"
+	var each := (width - _text_width(" e  venceram", size)) / seats.size()
+	return "%s venceram" % " e ".join(seats.map(func(seat: int) -> String: return _name_fit(seat, size, each)))
 
 
 ## [sentence, whether it is this person's turn].
@@ -1079,7 +1094,7 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 ## A tile that fits neither end shakes, and the table says why.
 func _refuse(key: int) -> void:
 	_note = "Essa pedra não encaixa"
-	_sounds.play("knock", 0.0, 0.5)
+	_sounds.play("refused")
 	_overlay.queue_redraw()
 	if not _reduced and _goals.has(key):
 		_shake(_nodes[key], _goals[key]["position"], 0.0)
