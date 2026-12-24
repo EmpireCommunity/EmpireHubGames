@@ -209,13 +209,13 @@ func apply_update(message: Dictionary) -> void:
 		if not taken or landing < duration:
 			_sounds.play("piece", landing)
 		if taken:
-			var last: int = move["captured"].back()
 			var side := "w" if _view["board"][move["path"][-1]].to_lower() == "b" else "b"
-			_effects.play("capture", _center(last),
-					{"colour": Piece.FACES[side], "radius": _metrics["cell"] * 0.45, "delay": duration})
+			# A ring where each one stood, one after the other.
+			for i in move["captured"].size():
+				_effects.play("capture", _center(move["captured"][i]),
+						{"colour": Piece.FACES[side], "radius": _metrics["cell"] * 0.45, "delay": duration + i * 0.08})
 		if crowned:
-			_effects.play("points", _center(move["path"][-1]) - Vector2(0, _metrics["cell"] * 0.5),
-					{"delay": duration + 0.1})
+			_sounds.play("call", duration + 0.1)
 	# A board nobody has moved on yet: each player is told which pieces are theirs.
 	if fresh and _match_seat != null and [_view["white"], _view["black"]].has(_match_seat):
 		_notify(_overlay, "Você joga de %s" % ("roxas" if _view["black"] == _match_seat else "brancas"))

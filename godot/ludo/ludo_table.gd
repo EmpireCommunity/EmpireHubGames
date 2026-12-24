@@ -373,7 +373,7 @@ func _words_of(events: Array) -> String:
 			said = "Chegou" if _last["to"] == Geometry.CENTRE else "Tirou %d" % _face
 		return "%s: %s" % [said, go]
 	if said.is_empty() and not _last.is_empty() and _last["auto"]:
-		said = "Jogada única de %s" % ("você" if _is_you(_last["seat"]) else _who(_last["seat"]))
+		said = "%s só tinha uma jogada" % _who(_last["seat"])
 	return said
 
 
@@ -530,7 +530,8 @@ func _draw_underlay() -> void:
 		for i in lines.size():
 			_text(_underlay, _metrics["note"] + Vector2(0, 21.0 * i), lines[i], 17, Palette.TEXT)
 		return
-	var said := _note if _busy or _result.is_empty() else _winner(17.0, 200.0)
+	# Under the end effect the last move has nothing left to say.
+	var said := _note if _result.is_empty() else ("" if _busy else _winner(17.0, 200.0))
 	if said != "":
 		_draw_said(said, 17.0 if _wide else 16.0, 140.0 if _wide else 340.0)
 

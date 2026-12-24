@@ -1626,7 +1626,7 @@ func _test_checkers_sounds() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(played.is_empty(), "nothing is heard while the piece is in the air")
 	await create_timer(0.8).timeout
-	_check(played == ["piece", "capture", "points"], "landing, capture and crown: %s" % str(played))
+	_check(played == ["piece", "capture", "call"], "landing, capture and crown: %s" % str(played))
 	table.queue_free()
 	await create_timer(0.3).timeout
 
