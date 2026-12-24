@@ -226,13 +226,18 @@ func _not_yet(node: Node2D) -> void:
 	_sounds.play("refused")
 	var ring: Color = node.ring
 	node.ring = BRICK # also what is seen with reduced motion, and with the sound off
-	var back := node.create_tween() # the card's own: it goes with the card
+	var back := node.create_tween() # the card's own, so it goes when the card does
 	back.tween_interval(0.3)
 	back.tween_callback(func() -> void:
 		if node.ring == BRICK:
 			node.ring = ring)
 	if not _reduced:
 		_shake(node, node.position, 0.0)
+
+
+## The turn's clock as the sheet says it; "" where a table shows none.
+func _sheet_clock() -> String:
+	return ""
 
 
 ## The card lies on its back until `after` seconds from now, then turns.
@@ -285,7 +290,11 @@ func _status_pill(canvas: CanvasItem, _at: Vector2, text: String, _mine: bool, _
 	var box := _sheet_rect()
 	Wood.slip(canvas, box)
 	var at := Vector2(box.position.x + 14.0, box.position.y + (box.size.y / 2.0 if _buttons.is_empty() else 25.0))
-	var room := box.size.x - 24.0
+	var clock := _sheet_clock()
+	var room := box.size.x - 24.0 - (_text_width(clock, 22.0) + 12.0 if clock != "" else 0.0)
+	if clock != "": # at the right of the sentence; "!" and brick when little is left
+		var beat := _pulse if _your_seat != null and _turn_seats.has(_your_seat) else 1.0
+		_text(canvas, Vector2(box.end.x - 14.0, at.y), clock, 22.0 * beat, BRICK if clock.begins_with("!") else INK_WOOD, 1)
 	var size := _fit_size(said, 22.0, room, 17.0)
 	var lines := _two_lines(said, size, room)
 	for i in lines.size():
