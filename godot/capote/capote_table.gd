@@ -449,7 +449,7 @@ func _draw_info(canvas: Node2D) -> void:
 		said += 1 if player["bidIn"] else 0
 		sum += maxi(player["bid"], 0)
 	var bidding: bool = _shown["phase"] == "bid"
-	_text(canvas, Vector2(middle, box.position.y + 42), "Apostaram" if bidding else "Apostas: %d" % sum, 14.0,
+	_text(canvas, Vector2(middle, box.position.y + 42), "Palpites" if bidding else "Palpites: %d" % sum, 14.0,
 			MUTED)
 	_text(canvas, Vector2(middle, box.position.y + 64),
 			"%d de %d" % [said, standing] if bidding else "%d vazas" % Model.HAND, 18.0, GOLD_SOFT)
@@ -463,12 +463,12 @@ func _note(player: Dictionary) -> String:
 		return "sem conexão"
 	if _shown["phase"] == "bid":
 		if _is_you(player["seat"]) and _shown["bid"] >= 0:
-			return "apostou %d" % _shown["bid"] # secret from the others, not from its own seat
+			return "disse %d" % _shown["bid"] # secret from the others, not from its own seat
 		if player["bid"] >= 0:
-			return "apostou %d" % player["bid"]
+			return "disse %d" % player["bid"]
 		if player["bidIn"]:
-			return "já apostou"
-		return "apostando…" if _to_act(player) else "vai apostar"
+			return "já disse"
+		return "pensando…" if _to_act(player) else "vai dizer"
 	return "fez %d de %d" % [player["taken"], maxi(player["bid"], 0)]
 
 
@@ -554,15 +554,15 @@ func _status() -> Array:
 		# Spoken: the one bid the last speaker may not make is named, or its missing button is a riddle.
 		for tricks in Model.HAND + 1:
 			if not offer["bids"].has(tricks):
-				return ["Sua aposta (não pode %d)" % tricks, true]
+				return ["Seu palpite (não pode %d)" % tricks, true]
 		return ["Quantas vazas você faz?", true]
 	if not offer.is_empty() and not offer["play"].is_empty():
 		return ["Sua vez: jogue uma carta", true]
 	var turn: int = _shown["turn"]
 	if phase == "bid":
 		if turn >= 0 and turn != _your_seat:
-			return ["Vez de %s apostar" % _name_of(turn, 19.0, 150.0), false]
-		return ["Esperando as apostas", false]
+			return ["Vez de %s dizer" % _name_of(turn, 19.0, 150.0), false]
+		return ["Esperando os palpites", false]
 	if turn < 0 or _pending:
 		return ["", false]
 	if turn == _your_seat:
