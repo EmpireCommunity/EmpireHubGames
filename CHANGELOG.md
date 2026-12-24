@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Pool: balls come to rest with their number upright; turned around, a 6 read as a 9.
 - Dominoes, Bloqueio: the "passou" tag survives a reload. The public view now says who passed and has not played since,
   and the table reads it there.
 - The tables are cheap to draw again: boards and table tops are drawn once into a texture, each domino face once per turn
