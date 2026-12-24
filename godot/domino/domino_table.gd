@@ -143,7 +143,7 @@ func _shade_of(key: int) -> float:
 
 
 static func _shade(node: Node2D, shade: float) -> void:
-	node.modulate = Color(shade, lerpf(shade, shade * shade, 0.25), shade * shade) # dimmed warm, not grey
+	node.modulate = Color(shade, shade * 0.99, lerpf(shade, shade * shade, 0.2)) # dimmed, a little warm, never grey
 
 
 func _cancel_input() -> void:
@@ -997,7 +997,7 @@ func _draw_chip(seat: int, chip: Dictionary) -> void:
 		across = 84.0
 	var name := _name_fit(seat, 17.0, across - 14.0)
 	var width := clampf(_text_width(name, 17.0) + 24.0, 72.0, across)
-	var at := center - Vector2(0, 34.0 if upright else 12.0)
+	var at := center - Vector2(0, 34.0 if upright else 8.0)
 	var box := Rect2(at - Vector2(width / 2.0, 14), Vector2(width, 28))
 	var turn := _turn_seats.has(seat) and _result.is_empty()
 	Wood.slip(_overlay, box, 0.03 if seat % 2 == 0 else -0.03)
