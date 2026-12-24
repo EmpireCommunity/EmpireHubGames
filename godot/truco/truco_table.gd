@@ -441,7 +441,7 @@ func _build_buttons(offer: Dictionary) -> void:
 	else:
 		var to: int = offer["raise"]
 		if to > 0:
-			_button("raise", _metrics["solo"], RAISE_LABEL[to], "call", "a mão passa a valer %d" % to)
+			_button("raise", _metrics["solo"], RAISE_LABEL[to], "call", "vale %d" % to)
 		if offer["cover"]:
 			_button("cover", _metrics["cover"], "Jogar coberta", "quiet", "toque para voltar" if _covering else "",
 					_covering)
