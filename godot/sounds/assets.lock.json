@@ -1,10 +1,10 @@
 {
  "source": "EmpireAssets",
  "repo": {
-  "commit": "5fab334774f810482fefcacfa22d969fb09886d4",
+  "commit": "5e472cf3d902017fbbcd0f9391f1ecf40ba65fcc",
   "dirty": false
  },
- "created": "2026-12-24T21:37:48+00:00",
+ "created": "2026-12-24T22:09:22+00:00",
  "options": {
   "profile": null,
   "with_": "",
@@ -12,6 +12,7 @@
   "include": [
    "audio/sfx/kenney/casino-audio",
    "audio/sfx/kenney/impact-sounds",
+   "audio/sfx/kenney/rpg-audio",
    "audio/sfx/kenney/rpg-audio",
    "audio/ui/kenney/interface-sounds",
    "audio/music/kenney/music-jingles"

@@ -123,6 +123,7 @@
 ### Changed
 
 - Cards slap the wood and calls land as paper; card, deal and draw sounds now start with the movement.
+- Dice are heard as they are thrown, not a moment later.
 
 - Duno: with nothing left to draw or shuffle, a card that fits must be played, and a whole round of passes ends the
   match (`blocked`): fewest cards, then fewest points in hand, else a tie (our choice).

@@ -9,7 +9,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 python3 -B "$library/tools/export.py" "$tmp" --formats ogg \
-  --include audio/sfx/kenney/casino-audio --include audio/sfx/kenney/impact-sounds --include audio/sfx/kenney/rpg-audio \
+  --include audio/sfx/kenney/casino-audio --include audio/sfx/kenney/impact-sounds --include audio/sfx/kenney/rpg-audio --include audio/sfx/kenney/rpg-audio \
   --include audio/ui/kenney/interface-sounds --include audio/music/kenney/music-jingles
 
 mkdir -p "$dest"
@@ -27,9 +27,8 @@ for file in \
   sfx/kenney/casino-audio/audio/card-slide-3.ogg \
   sfx/kenney/casino-audio/audio/chips-collide-1.ogg \
   sfx/kenney/casino-audio/audio/chips-collide-2.ogg \
-  sfx/kenney/casino-audio/audio/chips-collide-3.ogg \
-  sfx/kenney/casino-audio/audio/die-throw-1.ogg \
-  sfx/kenney/casino-audio/audio/die-throw-2.ogg \
+  sfx/kenney/casino-audio/audio/dice-throw-1.ogg \
+  sfx/kenney/casino-audio/audio/dice-throw-3.ogg \
   sfx/kenney/impact-sounds/audio/impactGeneric_light_000.ogg \
   sfx/kenney/impact-sounds/audio/impactGeneric_light_001.ogg \
   sfx/kenney/impact-sounds/audio/impactSoft_medium_000.ogg \

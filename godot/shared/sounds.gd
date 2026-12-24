@@ -6,6 +6,7 @@ signal played(sound: String)
 
 ## Ordered by priority, so that playing them all in this order drops none.
 ## Ordered by priority, so that playing them all in this order drops none.
+## Ordered by priority, so that playing them all in this order drops none.
 const STREAMS := {
 	"button": [preload("res://sounds/click_001.ogg")],
 	"deal": [preload("res://sounds/card-slide-2.ogg"), preload("res://sounds/card-slide-3.ogg")],
@@ -13,10 +14,10 @@ const STREAMS := {
 	"card": [preload("res://sounds/bookPlace1.ogg"), preload("res://sounds/bookPlace2.ogg")],
 	"tile": [preload("res://sounds/impactWood_light_000.ogg"), preload("res://sounds/impactWood_light_001.ogg")],
 	"piece": [preload("res://sounds/impactGeneric_light_000.ogg"), preload("res://sounds/impactGeneric_light_001.ogg")],
-	"ball": [preload("res://sounds/chips-collide-1.ogg"), preload("res://sounds/chips-collide-2.ogg"), preload("res://sounds/chips-collide-3.ogg")],
+	"ball": [preload("res://sounds/chips-collide-1.ogg"), preload("res://sounds/chips-collide-2.ogg")],
 	"rail": [preload("res://sounds/impactSoft_medium_000.ogg")],
 	"knock": [preload("res://sounds/impactWood_medium_000.ogg"), preload("res://sounds/impactWood_medium_001.ogg")],
-	"dice": [preload("res://sounds/die-throw-1.ogg"), preload("res://sounds/die-throw-2.ogg")],
+	"dice": [preload("res://sounds/dice-throw-1.ogg"), preload("res://sounds/dice-throw-3.ogg")],
 	"strike": [preload("res://sounds/impactWood_light_000.ogg")],
 	"pocket": [preload("res://sounds/impactWood_medium_000.ogg")],
 	"capture": [preload("res://sounds/impactWood_heavy_000.ogg"), preload("res://sounds/impactWood_heavy_001.ogg")],
@@ -32,10 +33,10 @@ const STREAMS := {
 ## dB for each take, which brings the files (they are not edited) to one level per sound.
 const GAINS := {
 	"button": [-4.5], "deal": [-11.4, -10.6], "draw": [-9.4, -8.6], "card": [-10.8, -11.5],
-	"tile": [-7.9, -6.2], "piece": [-9.1, -8.6], "ball": [-2.0, -3.0, -4.2], "rail": [-14.4],
-	"knock": [-6.5, -6.5], "dice": [-1.0, 0.0], "strike": [-3.9], "pocket": [-5.5], "capture": [-8.2, -8.1],
-	"refused": [-8.3], "tick": [-8.6], "call": [-8.2], "points": [-8.3, -7.7], "round": [-9.1],
-	"win": [-6.5, -6.4], "loss": [-8.1, -8.2], "tie": [-8.2],
+	"tile": [-7.9, -6.2], "piece": [-9.1, -8.6], "ball": [-2.0, -3.0], "rail": [-14.4], "knock": [-6.5, -6.5],
+	"dice": [-1.1, -3.2], "strike": [-3.9], "pocket": [-5.5], "capture": [-8.2, -8.1], "refused": [-8.3],
+	"tick": [-8.6], "call": [-8.2], "points": [-8.3, -7.7], "round": [-9.1], "win": [-6.5, -6.4],
+	"loss": [-8.1, -8.2], "tie": [-8.2],
 }
 ## Who keeps a voice when all are busy; what is not here is 0.
 const PRIORITY := {
