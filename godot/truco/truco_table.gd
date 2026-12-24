@@ -19,6 +19,7 @@ const CHOICE := Color("3d2c7a")
 const BRICK := Color("a3231b")
 const SOFT_INK := Color("5a4a3a")
 const WOOD_REPEAT := 760.0 # units one tile of the wood covers
+const BLOCK_LIT := Color(0.81, 0.82, 0.83) # the blocks sit at the foot, where the window's light has fallen off
 const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
@@ -33,13 +34,13 @@ const WIDE := {
 	"ask_size": 46.0, "spread": 96.0, "sheet": Rect2(552, 374, 242, 120),
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "hand": Vector2(195, 424), "hand_card": 122.0,
+	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "hand": Vector2(195, 424), "hand_card": 112.0,
 	"slots": {"bottom": Vector2(195, 266), "right": Vector2(250, 252), "top": Vector2(195, 232), "left": Vector2(140, 252)},
 	"chips": {"top": Rect2(130, 48, 130, 32), "left": Rect2(4, 236, 82, 32), "right": Rect2(304, 236, 82, 32),
 			"bottom": Rect2(130, 352, 130, 32)},
 	"score": Rect2(272, 62, 112, 82), "value": Rect2(272, 152, 112, 44), "status": Vector2(195, 540),
 	"deck": Vector2(58, 128), "deck_card": 80.0, "call": Vector2(268, 224), "call_size": 56.0, "ask": Vector2(268, 224),
-	"ask_size": 46.0, "spread": 112.0, "sheet": Rect2(6, 516, 378, 118),
+	"ask_size": 46.0, "spread": 119.0, "sheet": Rect2(6, 516, 378, 118),
 }
 const SQUARE := {
 	"size": Vector2(500, 500), "heart": Vector2(250, 196), "card": 76.0, "hand": Vector2(250, 326), "hand_card": 84.0,
@@ -60,7 +61,6 @@ const SEE_HOLD := 0.3 # the last card is seen before the trick is judged
 const TRICK_HOLD := 0.65
 const SAY_HOLD := 0.8
 const POINTS_HOLD := 1.7
-const LAST_HOLD := 0.7 # the deciding hand: the end effect follows within 2 s (DESIGN.md)
 const CALL_STAY := 1.3
 
 var _metrics: Dictionary = WIDE
@@ -222,9 +222,10 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at + PLAY_HOLD
 		"trick":
 			_later(at + SEE_HOLD, _show_trick.bind(event["winner"], event["seat"]))
+			if after["phase"] == "over" and event["winner"] >= 0:
+				return at + SEE_HOLD + MOVE
 			var gone := at + SEE_HOLD + TRICK_HOLD
-			if after["phase"] != "over" or event["winner"] < 0:
-				_later(gone, _sweep_trick.bind(event["seat"]))
+			_later(gone, _sweep_trick.bind(event["seat"]))
 			return gone + MOVE
 		"raise":
 			_later(at, _show_raise.bind(event["seat"], event["to"], answers))
@@ -246,7 +247,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at + (SAY_HOLD if not event["play"] else 0.0)
 		"hand_end":
 			_later(at, _show_points.bind(event["winner"], event["points"], after["phase"] == "over"))
-			return at + (LAST_HOLD if after["phase"] == "over" else POINTS_HOLD)
+			return at if after["phase"] == "over" else at + POINTS_HOLD
 		"deal":
 			_later(at, _show_deal.bind(after))
 			return at + MOVE + DEAL_STEP * 2.0
@@ -335,9 +336,9 @@ func _show_points(winner: int, points: int, last: bool) -> void:
 		_shown["points"] = score
 		title = "%s +%d" % [_side_name(winner, 46.0, 170.0), points]
 		sub = "%d x %d" % [score[_first_side()], score[1 - _first_side()]]
-	_show_call(title, sub, GOLD_SOFT if winner == _first_side() else MUTED, _metrics["call"], 46.0, not _reduced)
-	_later((LAST_HOLD if last else POINTS_HOLD) - 0.05, _hide_call)
-	if not last:
+	if not last: # the deciding hand is said by the paper of the end
+		_show_call(title, sub, GOLD_SOFT, _metrics["call"], 46.0, not _reduced)
+		_later(POINTS_HOLD - 0.05, _hide_call)
 		_sounds.play("points" if winner >= 0 else "round")
 	_refresh(false)
 
@@ -508,7 +509,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 			at.y -= 24.0
 		_rests[i] = at
 		goals[_hand_id(i, hand[i])] = {"card": hand[i], "position": at, "width": big,
-				"rotation": (i - (hand.size() - 1) / 2.0) * 0.05,
+				"rotation": (i - (hand.size() - 1) / 2.0) * 0.06,
 				"ring": CHOICE if can else Color.TRANSPARENT, "dim": can and _covering, "z": 4, "delay": i * DEAL_STEP}
 		if can:
 			var size := CardView.size_of(big)
@@ -902,7 +903,7 @@ func _draw_buttons(canvas: Node2D) -> void:
 		var high := 3.0 if down else 9.0 # how far the block stands off the table
 		WoodCards.nine(canvas, WoodCards.SHADOW_REST,
 				Rect2(face.position + Vector2(0.65, 0.61) * high, face.size).grow(8.0), 0.5, 48.0)
-		WoodCards.nine(canvas, BLOCKS[style], face, 1.0 / 3.0, 42.0)
+		WoodCards.nine(canvas, BLOCKS[style], face, 1.0 / 3.0, 42.0, Transform2D.IDENTITY, BLOCK_LIT)
 		if button["held"]:
 			canvas.draw_rect(face.grow(1.0), CHOICE, false, 3.0)
 		var sub: String = button["sub"]
