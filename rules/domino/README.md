@@ -6,8 +6,8 @@ Compra e Bloqueio seguem as decisões da seção 9 do contrato: 7 peças (6 na C
 
 ## Turno, tempo e abandono
 
-- Joga-se em ordem crescente de lugar. Cada vez tem 60 s; esgotado o tempo, é feita a primeira jogada legal, uma compra ou o passe. Três vezes seguidas sem jogar liberam o lugar, o que conta como abandono.
-- Na Compra, compra-se uma peça por vez, só quando nada serve, sem perder a vez nem reiniciar o relógio; a peça comprada não precisa ser jogada na hora.
+- Joga-se em ordem crescente de lugar. Cada vez tem 60 s; esgotado o tempo, é feita a primeira jogada legal ou, sem nenhuma, o passe. Na Compra, antes de passar, compra-se até uma peça servir ou o monte acabar. Três vezes seguidas sem jogar liberam o lugar, o que conta como abandono.
+- Na Compra, compra-se uma peça por vez, só quando nada serve, sem perder a vez nem reiniciar o relógio; assim que a peça comprada serve, é ela que se joga.
 - A mesa está travada quando ninguém em jogo tem peça que sirva; na Compra, só com o monte vazio.
 - Sem nenhuma carroça distribuída, abre a peça de maior soma e, no empate da soma, a de maior número.
 - Na Compra e no Bloqueio, as peças de quem sai ficam separadas, viradas para baixo, e não voltam ao monte. Se sobrar um só jogador, ele vence sem que as mãos sejam mostradas.
