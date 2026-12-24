@@ -190,6 +190,10 @@ func _refresh(_animate: bool) -> void:
 		_move_balls(Time.get_ticks_msec() - float(_play["start"]))
 	_fill_hud()
 	_redraw()
+	if _ending._moment != "": # a turned phone: the paper follows the table, cut for the new width
+		_ending._words = _end_words(_outcome())
+		_ending._options["room"] = _metrics["size"].x - 40.0
+		_ending.place(_end_at())
 
 
 func _on_table_changed() -> void:
@@ -372,10 +376,7 @@ func _play_end() -> void:
 func _throw_end(round_id: int) -> void:
 	if round_id != _settle_round or _result.is_empty():
 		return
-	var outcome := ""
-	for entry: Dictionary in _result.get("seats", []):
-		if _match_seat != null and int(entry["seat"]) == _match_seat:
-			outcome = entry["outcome"]
+	var outcome := _outcome()
 	var moment := "win" if _winner_seat() >= 0 else "tie"
 	if outcome != "":
 		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
@@ -386,6 +387,14 @@ func _throw_end(round_id: int) -> void:
 	if not _replayed:
 		options["sound"] = _sounds.play
 	_ending.play(moment, _end_words(outcome), _end_at(), options)
+
+
+## This person's side of the result; "" for who only watches.
+func _outcome() -> String:
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			return entry["outcome"]
+	return ""
 
 
 ## Over the middle of the table.
@@ -604,6 +613,8 @@ func _fill_hud() -> void:
 			var group: String = Modes.GROUPS[tray["group"]]["name"]
 			label = _player_name(tray["seat"], label_width - 16.0)
 			note = "%s: falta a 8" % group if tray["left"] == 0 else "%s: faltam %d" % [group, tray["left"]]
+			if _finished and tray["left"] == 0: # nothing is left to ask of them
+				note = ""
 		rows.append({"rect": places[i], "border": _turn_border(tray["seat"]), "label": label, "note": note,
 				"balls": tray["balls"]})
 	_hud.show_rows(rows, view["mode"], _numbers.get_texture(), label_width, _metrics.get("font", 0.0))

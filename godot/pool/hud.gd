@@ -46,7 +46,7 @@ func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float
 			var radius := minf(RADIUS, step / 2.0 - 1.0)
 			# A pocketed ball lies deep in a ringed pocket: much smaller and faded beside one still to be potted.
 			ball.setup(Modes.look(mode, entry["n"]), radius * 0.6 if entry["down"] else radius, numbers)
-			ball.modulate = Color(0.75, 0.75, 0.75, 0.55) if entry["down"] else Color.WHITE
+			ball.modulate = Color(0.95, 0.95, 0.95, 0.85) if entry["down"] else Color.WHITE
 			_balls.append(ball)
 			if entry["down"]:
 				sockets.append([at, radius])

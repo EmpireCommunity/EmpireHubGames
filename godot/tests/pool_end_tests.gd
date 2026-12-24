@@ -23,6 +23,9 @@ static func run(root: Node, check: Callable) -> void:
 	table._finish_play()
 	check.call(table._ending._moment == "win", "the win is told as the balls stop")
 	check.call(told.is_empty(), "and \"animated\" waits for the effect")
+	table._wide = not table._wide
+	table._refresh(false)
+	check.call(table._ending._at == table._end_at(), "a turned phone takes the end's paper with the table")
 
 	# A rematch: the next shot must not bring the old end back.
 	table.before_update({"animate": true})
