@@ -4,7 +4,7 @@ extends "res://shared/cards.gd"
 
 const CARD := preload("res://art/wood/card.png")
 const SUIT_STRIP := preload("res://art/wood/suits.png") # d s h c, white
-const COURTS := preload("res://art/wood/courts.png") # four bodies and three heads, top halves
+const FIGURES_SHEET := preload("res://art/wood/figures.png") # J Q K, one bust each
 const SHADOW_REST := preload("res://art/wood/shadow-rest.png")
 const SHADOW_LIFT := preload("res://art/wood/shadow-lift.png")
 const FACE := preload("res://fonts/alegreya-sans-800-latin.woff2")
@@ -20,7 +20,9 @@ const ORDER := "dshc"
 const PIPS := {2: [[1, 0], [1, 1]], 3: [[1, 0], [1, 0.5], [1, 1]], 4: [[0, 0], [2, 0], [0, 1], [2, 1]],
 		5: [[0, 0], [2, 0], [1, 0.5], [0, 1], [2, 1]], 6: [[0, 0], [2, 0], [0, 0.5], [2, 0.5], [0, 1], [2, 1]],
 		7: [[0, 0], [2, 0], [1, 0.25], [0, 0.5], [2, 0.5], [0, 1], [2, 1]]}
-const HALF := Rect2(23.1, 22.7, 53.8, 47.3) # the court figure's upper half; the lower one is it turned round
+# The court figure's panel and its one large suit, in card units (art/wood/README.md).
+const PANEL_AT := Rect2(26.0 * FRACTION, 208.0 * FRACTION, 428.0 * FRACTION, 438.0 * FRACTION)
+const BIG_SUIT := Vector2(380.0 * FRACTION, 118.0 * FRACTION)
 const PAPER_UNIT := 12.0 / 36.0 * 100.0 / 130.0 # card units per pixel of card.png: 12 units of margin on 130
 
 
@@ -48,8 +50,8 @@ func _paint(canvas: CanvasItem, card: String, pixels: float) -> void:
 	var suit: String = what["suit"]
 	var ink := RED_INK if suit == "d" or suit == "h" else BLACK_INK
 	if rank in ["J", "Q", "K"]:
-		_figure(canvas, rank, suit)
-		_figure_turned(canvas, rank, suit)
+		_figure(canvas, rank)
+		_suit(canvas, suit, BIG_SUIT, 150.0 * FRACTION, ink, false)
 	elif rank == "A":
 		_suit(canvas, suit, SIZE / 2.0, 52.0, ink, false)
 	else:
@@ -57,7 +59,8 @@ func _paint(canvas: CanvasItem, card: String, pixels: float) -> void:
 			var at := Vector2(50.0 + (spot[0] - 1) * 17.5, 70.0 + (spot[1] - 0.5) * 87.5)
 			_suit(canvas, suit, at, 20.0, ink, spot[1] > 0.5)
 	_index(canvas, rank, suit, ink, pixels, Transform2D.IDENTITY)
-	_index(canvas, rank, suit, ink, pixels, Transform2D(PI, SIZE))
+	if not rank in ["J", "Q", "K"]: # a bust has one way up
+		_index(canvas, rank, suit, ink, pixels, Transform2D(PI, SIZE))
 
 
 ## Rank over suit in a corner; `corner` turns it round for the far one.
@@ -81,20 +84,16 @@ func _suit(canvas: CanvasItem, suit: String, at: Vector2, size: float, ink: Colo
 	canvas.draw_texture_rect_region(SUIT_STRIP, box, source, ink)
 
 
-## Where the figures lie in courts.png: the one place that knows its layout. A body, then its head on it.
-func _figure(canvas: CanvasItem, rank: String, suit: String) -> void:
-	var body := Rect2(212.0 * ORDER.find(suit), 0, 212, 187)
-	var head := Rect2(113.0 * "JQK".find(rank), 191, 109, 82)
-	var unit := HALF.size.x / body.size.x # card units per picture pixel
-	canvas.draw_texture_rect_region(COURTS, HALF, body)
-	canvas.draw_texture_rect_region(COURTS, Rect2(HALF.position + Vector2(81, 3) * unit, head.size * unit), head)
-
-
-## The same figure turned round about the middle of its foot.
-func _figure_turned(canvas: CanvasItem, rank: String, suit: String) -> void:
-	canvas.draw_set_transform(Vector2(HALF.get_center().x, HALF.end.y) * 2.0, PI)
-	_figure(canvas, rank, suit)
-	canvas.draw_set_transform(Vector2.ZERO)
+## The bust of a rank in figures.png, the one place that knows its layout, in its ruled panel.
+func _figure(canvas: CanvasItem, rank: String) -> void:
+	var source := Rect2(352.0 * "JQK".find(rank), 0, 348, 356)
+	canvas.draw_texture_rect_region(FIGURES_SHEET, PANEL_AT, source)
+	var line := StyleBoxFlat.new()
+	line.draw_center = false
+	line.border_color = BLACK_INK
+	line.set_border_width_all(maxi(1, roundi(4.0 * FRACTION)))
+	line.set_corner_radius_all(roundi(14.0 * FRACTION))
+	canvas.draw_style_box(line, PANEL_AT)
 
 
 ## A violet lattice on the paper (art/wood/README.md, "The back").
