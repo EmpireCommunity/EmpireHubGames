@@ -85,23 +85,29 @@ jobs:
           JS
 
       # The test server compresses with gzip what a browser asks for (png is sent as it is); gzip -4 comes within 1% of
-      # what it sends for the rest; index.wasm goes as its .br, which is therefore not counted again. All files count,
-      # including the audio worklets.
+      # what it sends for the rest. index.wasm goes as its .br to whoever accepts Brotli and as gzip to the others: each
+      # total has its own limit, and the .br is not a file of its own in either. All files count, including the audio
+      # worklets.
       - name: Report and limit size
         env:
           PCK_LIMIT: 2097152 # 2 MiB, index.pck as built
-          DOWNLOAD_LIMIT: 12582912 # 12 MiB, everything compressed
+          DOWNLOAD_LIMIT: 9437184 # 9 MiB, with the engine as index.wasm.br
+          GZIP_DOWNLOAD_LIMIT: 12582912 # 12 MiB, with the engine as gzip
         run: |
           set -euo pipefail
           total=0
+          gzip_total=0
           rows=""
           for f in build/web/*; do
             raw=$(stat -c %s "$f")
             case $f in
-              *.br) continue ;;
-              */index.wasm) sent=$(stat -c %s "$f.br") ;;
+              */index.wasm.br) continue ;;
               *.png) sent=$raw ;;
               *) sent=$(gzip -4 -c "$f" | wc -c) ;;
+            esac
+            gzip_total=$((gzip_total + sent))
+            case $f in
+              */index.wasm) sent=$(stat -c %s "$f.br") ;;
             esac
             total=$((total + sent))
             rows+="| ${f##*/} | $raw | $sent |"$'\n'
@@ -113,12 +119,14 @@ jobs:
             printf '%s' "$rows"
             echo
             echo "- index.pck: $pck bytes (limit $PCK_LIMIT)"
-            echo "- Compressed download: $total bytes (limit $DOWNLOAD_LIMIT)"
+            echo "- Download, engine as Brotli: $total bytes (limit $DOWNLOAD_LIMIT)"
+            echo "- Download, engine as gzip: $gzip_total bytes (limit $GZIP_DOWNLOAD_LIMIT)"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "index.pck: $pck / $PCK_LIMIT; download: $total / $DOWNLOAD_LIMIT"
+          echo "index.pck: $pck / $PCK_LIMIT; download: $total / $DOWNLOAD_LIMIT; gzip: $gzip_total / $GZIP_DOWNLOAD_LIMIT"
           failed=0
           if [ "$pck" -gt "$PCK_LIMIT" ]; then echo "::error::index.pck is over its limit"; failed=1; fi
-          if [ "$total" -gt "$DOWNLOAD_LIMIT" ]; then echo "::error::the compressed download is over its limit"; failed=1; fi
+          if [ "$total" -gt "$DOWNLOAD_LIMIT" ]; then echo "::error::the download is over its limit"; failed=1; fi
+          if [ "$gzip_total" -gt "$GZIP_DOWNLOAD_LIMIT" ]; then echo "::error::the download without Brotli is over its limit"; failed=1; fi
           exit "$failed"
 
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
