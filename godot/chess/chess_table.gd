@@ -5,36 +5,40 @@ extends "res://shared/game_table.gd"
 const Model := preload("res://chess/model.gd")
 const Piece := preload("res://chess/piece.gd")
 const Geometry := preload("res://shared/board_geometry.gd")
-const Baked := preload("res://baked.gd")
+const Wood := preload("res://shared/wood/wood.gd")
+const Ending := preload("res://shared/wood/ending.gd")
 
-# Safe areas: the checkers composition, with room for the fifteen pieces a side can lose.
+# Safe areas. WIDE: the board in the middle, what was taken at its left, the other player's slips and your sheet at its
+# right. Upright, the height follows the canvas (_design_size).
 const WIDE := {
-	"size": Vector2(800, 510), "origin": Vector2(164.8, 19.8), "cell": 58.8,
-	"top": Vector2(61, 44), "top_step": Vector2(0, 18), "bottom": Vector2(739, 466), "bottom_step": Vector2(0, -18),
-	"icon": 36.0, "title": Vector2(718, 30), "top_note": Vector2(718, 132), "bottom_note": Vector2(82, 462),
-	# Each player's name goes over their clock.
-	"name_up": Vector2(0, -28), "name_down": Vector2(0, -28), "name_width": 130.0, "winner_width": 130.0,
+	"size": Vector2(800, 510), "origin": Vector2(176, 27), "cell": 56.0, "rim": 0.3, # ten units over the frame
+	"top": Vector2(24, 66), "top_step": Vector2(28, 50), "bottom": Vector2(24, 478), "bottom_step": Vector2(28, -50),
+	"row": 5, "icon": 40.0, "name": Rect2(660, 24, 132, 34), "clock": Rect2(660, 66, 84, 32),
+	"sheet": Rect2(656, 420, 140, 80),
 }
 const TALL := {
-	"size": Vector2(380, 540), "origin": Vector2(4, 84), "cell": 46.5, "rim": 0.085, # 46.5 is 44 px at 360 wide
-	"top": Vector2(26, 27), "top_step": Vector2(15, 0), "bottom": Vector2(26, 513), "bottom_step": Vector2(15, 0),
-	"icon": 30.0, "title": Vector2(140, 480), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
-	# Between each tray and the board: under the top clock and over the bottom one.
-	"name_up": Vector2(0, 28), "name_down": Vector2(0, -28), "name_width": 92.0, "winner_width": 70.0,
+	"size": Vector2(380, 540), "cell": 46.5, "rim": 0.085, # 46.5 is 44 px at 360 wide
+	"top_step": Vector2(15, 0), "bottom_step": Vector2(15, 0), "row": 15, "icon": 24.0, "name": Rect2(10, 8, 170, 30),
+	"clock": Rect2(286, 8, 84, 30),
 }
+const TALL_HIGH := [540.0, 760.0] # the least and the most height upright
 const LOST_MAX := 15
-const TITLE_ROOM := 262.0 # the tall title's line ends before the bottom name
-const TITLES := {"xadrez-relampago": ["Relâmpago", "3 min + 2 s", "por jogada"]}
+const TITLES := {"xadrez-relampago": "Relâmpago: 3 min + 2 s por jogada"}
 const ENDS := {
-	"mate": ["Xeque-mate", "", ""], "stalemate": ["Empate", "rei afogado", ""],
-	"material": ["Empate", "material", "insuficiente"], "repetition": ["Empate", "posição", "repetida 3×"],
-	"fifty": ["Empate", "regra dos", "50 lances"],
+	"mate": ["Xeque-mate", ""], "stalemate": ["Empate", "rei afogado"], "material": ["Empate", "material insuficiente"],
+	"repetition": ["Empate", "posição repetida 3×"], "fifty": ["Empate", "regra dos 50 lances"],
 }
-const CHECK := Color("d93a2b")
-const CHOICE := Color("e3c79f")
+# Direction A (DESIGN.md): violet for what you may choose, orange for the last move, brick for check.
+const LAST := Color("c5480f")
+const RING := 0.43 # radius of a ring, in squares
+const RING_WIDTH := 0.065
+const DOT := 0.16
 const DRAG_START := 8.0
-const MOVE := 0.26
-const CAPTURE := 0.3
+# Weight, never effects (hub42/a, "Motion"): the taken piece is lifted off first and laid on the table; the taker
+# lands, starting a little later.
+const MOVE := 0.42
+const TAKE := 0.62
+const TAKE_LEAD := 0.3
 
 @onready var _board: Node2D = $Board
 @onready var _underlay: Node2D = $Underlay
@@ -55,20 +59,38 @@ var _press := {}
 var _promoting: Array = [] # the promotions of the pawn being moved, while this person chooses
 var _sent := {} # move waiting for the server
 var _dragged := false # the sent piece already stands at its destination
-var _board_art: Node2D
+var _ending := Ending.new()
+var _thrown := false # the paper of the end was thrown
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _taken_square := -1 # where a move shown without motion took a piece, marked until the next update
 var _over_square := -1 # the offered square under a dragged piece
 
 
 func _ready() -> void:
-	_board_art = Baked.new(_board)
-	add_child(_board_art)
-	move_child(_board_art, 0)
+	Piece.load_art()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_overlay.z_index = 20 # over the pieces, which lie row by row
 	_underlay.draw.connect(_draw_underlay)
 	_piles.draw.connect(_draw_piles)
 	_overlay.draw.connect(_draw_overlay)
 	super()
+	_bold.base_font = Wood.FACE
+	_bold.variation_embolden = 0.0
+	add_child(_ending)
+
+
+func before_update(message: Dictionary) -> void:
+	super(message)
+	_ending.stop()
+	_thrown = false
+
+
+## A new size or a turned phone changes the room and where the paper lies: it is thrown again, at rest and silent.
+func _resize() -> void:
+	_ending.stop()
+	super()
+	if _thrown:
+		_throw_end(_settle_round, false, false)
 
 
 ## The clocks are the only thing that moves on its own: redraw when the second shown changes, not every frame.
@@ -89,13 +111,30 @@ func apply_result(message: Dictionary) -> void:
 
 
 func _design_size() -> Vector2:
-	_metrics = WIDE if _wide else TALL
+	if _wide:
+		_metrics = WIDE
+		return _metrics["size"]
+	var canvas := get_viewport_rect().size
+	var high := clampf(380.0 * canvas.y / maxf(canvas.x, 1.0), TALL_HIGH[0], TALL_HIGH[1])
+	_metrics = TALL.duplicate()
+	_metrics["size"] = Vector2(380, high)
+	var board: float = _metrics["cell"] * 8.0
+	var top := maxf(80.0, roundf((high - board) / 2.0) - 4.0)
+	_metrics["origin"] = Vector2(4, top)
+	_metrics["top"] = Vector2(22, top - 16.0)
+	_metrics["bottom"] = Vector2(22, top + board + 20.0)
+	var sheet := 64.0 if high >= 600.0 else 48.0
+	_metrics["sheet"] = Rect2(6, high - sheet - 6.0, 368, sheet)
 	return _metrics["size"]
 
 
 func _set_visible_area(area: Rect2) -> void:
 	_board.visible_area = area
-	_board_art.fit(area, scale.x)
+
+
+## No yellow line: your sheet says whose turn it is.
+func _turn_spot() -> Vector2:
+	return Vector2.INF
 
 
 func _cancel_input() -> void:
@@ -133,7 +172,7 @@ func apply_update(message: Dictionary) -> void:
 	_cancel_input()
 	_settle_round += 1
 
-	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
+	_board.place(_metrics["origin"], _metrics["cell"], _metrics["rim"])
 	_flipped = _plays_black()
 	var moving: bool = message["animate"] and not _reduced
 	var duration := _sync_pieces(move if moving else {}, arrived)
@@ -141,7 +180,8 @@ func apply_update(message: Dictionary) -> void:
 	_taken_square = -1 if moving or move.is_empty() else int(move["captured"])
 	_redraw()
 	if message["animate"] and not move.is_empty():
-		_sound_move(move, duration)
+		_sound_move(move, 0.0 if duration == 0.0 or arrived else (TAKE_LEAD + MOVE if move["captured"] >= 0 else MOVE),
+				duration)
 	# A board nobody has moved on yet: each player is told which pieces are theirs.
 	if fresh and _match_seat != null and [_view["white"], _view["black"]].has(_match_seat):
 		_notify(_overlay, "Você joga de %s" % ("pretas" if _view["black"] == _match_seat else "brancas"))
@@ -153,22 +193,61 @@ func _on_settled() -> void:
 	_redraw()
 
 
-func _end_pause() -> float:
-	return 0.2
+## The end on the wooden table (shared/wood/ending.gd), once the last move is at rest; no shared effect.
+func _play_end() -> void:
+	if _replayed:
+		_throw_end(_settle_round, false)
+		return
+	var delay := (_rest_at - Time.get_ticks_msec()) / 1000.0
+	if delay <= 0.0:
+		_throw_end(_settle_round, not _reduced)
+	else:
+		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round, not _reduced))
 
 
-func _turn_spot() -> Vector2:
+func _throw_end(round_id: int, motion: bool, heard := true) -> void:
+	if round_id != _settle_round or _result.is_empty():
+		return
+	var outcome := "" # "" while only watching
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			outcome = entry["outcome"]
+	var moment := "win" if _winner_seat() >= 0 else "tie"
+	if outcome != "":
+		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
 	var cell: float = _metrics["cell"]
-	return _metrics["origin"] + Vector2(cell * 4.0, cell * 8.12)
+	var piece := _end_piece()
+	if piece != null:
+		piece.z_index = 9
+	# No "others": a neighbour pushed off its square would change the position that decided the match.
+	var options := {"piece": piece, "small": _end_reason(), "motion": motion,
+			"room": _design_size().x - 40.0, "reach": Vector2(0.45, 0.7) * cell}
+	if heard and not _replayed:
+		options["sound"] = _sounds.play
+	_thrown = true
+	_ending.play(moment, _end_words(outcome), _end_at(), options)
+	_redraw()
 
 
-## The winner's half of the board.
-func _winner_spot(seat: int) -> Vector2:
-	if _view.is_empty() or seat < 0:
-		return super(seat)
-	var side := "w" if _view["white"] == seat else "b"
+## On the half of the board away from where it was decided, so that the position is still read.
+func _end_at() -> Vector2:
 	var cell: float = _metrics["cell"]
-	return _metrics["origin"] + Vector2(cell * 4.0, cell * (6.0 if side == _bottom_side() else 2.0))
+	var centre: Vector2 = _metrics["origin"] + Vector2.ONE * cell * 4.0
+	if _view.is_empty() or _view["last"].is_empty():
+		return centre
+	return centre + Vector2(0, cell * (1.8 if _center(_view["last"][1]).y < centre.y else -1.8))
+
+
+## How it ended, under the words of who won.
+func _end_reason() -> String:
+	var end: String = _view.get("end", "")
+	if end == "mate":
+		return "Xeque-mate"
+	if ENDS.has(end):
+		return ENDS[end][1]
+	if _result["reason"] == "timeout" and _winner_seat() < 0:
+		return "Tempo esgotado, sem peças para dar mate"
+	return ENDED.get(_result["reason"], "")
 
 
 ## The piece that gave mate.
@@ -178,15 +257,9 @@ func _end_piece() -> Node2D:
 	return _nodes.get(_view["last"][1])
 
 
-## The mover lands first; a captured piece reaches its tray CAPTURE later.
-func _sound_move(move: Dictionary, duration: float) -> void:
-	var taken: bool = move["captured"] >= 0
-	var landing := maxf(duration - CAPTURE, 0.0) if taken else duration
-	_sounds.play("piece", landing)
-	var cell: float = _metrics["cell"]
-	if taken:
-		var colour: Color = Piece.LOOKS[_side_of(move["piece"]) != "w"][0]
-		_effects.play("capture", _center(move["captured"]), {"colour": colour, "radius": cell * 0.45, "delay": landing})
+## The piece is heard where it lands, `landing` seconds from now.
+func _sound_move(move: Dictionary, landing: float, duration: float) -> void:
+	_sounds.play("capture" if move["captured"] >= 0 else "piece", landing)
 	# The move that ends the match leaves the end to speak alone.
 	if _turn_seats.is_empty():
 		return
@@ -199,13 +272,15 @@ func _sound_move(move: Dictionary, duration: float) -> void:
 func _refresh(_animate: bool) -> void:
 	if not is_node_ready():
 		return
-	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
+	_board.place(_metrics["origin"], _metrics["cell"], _metrics["rim"])
 	if _view.is_empty():
 		return
 	_flipped = _plays_black()
 	_busy = false
+	_dragged = false # a piece dropped and not yet answered is back on its square
 	_sync_pieces({}, false)
 	_redraw()
+	_ending.place(_end_at())
 
 
 func _on_table_changed() -> void:
@@ -295,7 +370,7 @@ func _sync_pieces(move: Dictionary, arrived: bool) -> float:
 			node.piece = piece
 		node.position = _center(square)
 		node.scale = size
-		node.z_index = 0
+		node.z_index = _depth(square)
 		node.lift = 0.0
 
 	if mover == null:
@@ -305,49 +380,55 @@ func _sync_pieces(move: Dictionary, arrived: bool) -> float:
 
 func _walk(mover: Node2D, rook: Node2D, move: Dictionary, arrived: bool) -> float:
 	var duration := 0.0
-	mover.z_index = 2
-	_motion = create_tween()
+	var lead := TAKE_LEAD if not _leaving.is_empty() else 0.0
+	mover.z_index = 10
+	_motion = create_tween().set_parallel()
 	if not arrived:
 		mover.position = _center(move["from"])
-		_glide(_motion, mover, _center(move["to"]), MOVE, 0.0)
-		duration += MOVE
+		_glide(_motion, mover, _center(move["to"]), MOVE, 0.0, lead)
+		duration = lead + MOVE
 	if rook != null:
 		rook.position = _center(move["rook"][0])
-		var tweener := _motion if arrived else _motion.parallel()
-		tweener.tween_property(rook, "position", _center(move["rook"][1]), MOVE).set_trans(Tween.TRANS_SINE)
-		if arrived:
-			duration += MOVE
+		_motion.tween_property(rook, "position", _center(move["rook"][1]), MOVE).set_trans(Tween.TRANS_CUBIC)
+		duration = maxf(duration, MOVE)
 	for node in _leaving:
 		var side := _side_of(node.piece)
-		node.z_index = 1
-		_motion.tween_property(node, "position", _pile_spot(side, maxi(0, _view["captured"][side].length() - 1)), CAPTURE)
-		_motion.parallel().tween_property(node, "scale", Piece.scale_for(_metrics["icon"]), CAPTURE)
-		_motion.parallel().tween_method(node.hop.bind(0.0), 0.0, 1.0, CAPTURE)
-		duration += CAPTURE
-	_motion.tween_callback(_land.bind(mover, _view["board"][move["to"]]))
-	# Keeps the tween valid when nothing else moves.
-	_motion.tween_interval(0.01)
+		node.z_index = 9
+		_motion.tween_property(node, "position", _pile_spot(side, maxi(0, _view["captured"][side].length() - 1)), TAKE) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_motion.tween_property(node, "scale", Piece.scale_for(_metrics["icon"]), TAKE)
+		_motion.tween_method(node.hop.bind(0.0), 0.0, 1.0, TAKE)
+		duration = maxf(duration, TAKE)
+	_motion.chain().tween_callback(_land.bind(mover, move["to"], _view["board"][move["to"]]))
 	return duration
 
 
-func _land(mover: Node2D, becomes: String) -> void:
+func _land(mover: Node2D, square: int, becomes: String) -> void:
 	for node in _leaving:
 		node.queue_free()
 	_leaving.clear()
 	_in_flight = {"w": 0, "b": 0}
-	mover.z_index = 0
+	mover.z_index = _depth(square)
 	if becomes != "." and becomes != mover.piece:
 		mover.piece = becomes
-		var rest := mover.scale
-		mover.scale = rest * 1.25
-		_feedback_tween(mover).tween_property(mover, "scale", rest, 0.18)
+		# No pop on the move that ends the match: the paper takes the size it finds as the piece's own.
+		if not _turn_seats.is_empty():
+			var rest := mover.scale
+			mover.scale = rest * 1.25
+			_feedback_tween(mover).tween_property(mover, "scale", rest, 0.18)
 	_redraw()
 
 
-## A piece on its way: it rises and comes down on arrival. `from` is how high it starts.
-func _glide(tween: Tween, node: Node2D, to: Vector2, seconds: float, from: float) -> void:
-	tween.tween_property(node, "position", to, seconds).set_trans(Tween.TRANS_SINE)
-	tween.parallel().tween_method(node.hop.bind(from), 0.0, 1.0, seconds)
+## A piece on its way: it rises in one arc and comes down on arrival. `from` is how high it starts.
+func _glide(tween: Tween, node: Node2D, to: Vector2, seconds: float, from: float, wait := 0.0) -> void:
+	tween.tween_property(node, "position", to, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT) \
+			.set_delay(wait)
+	tween.parallel().tween_method(node.hop.bind(from), 0.0, 1.0, seconds).set_delay(wait)
+
+
+## The nearer row lies over the farther one.
+func _depth(square: int) -> int:
+	return 1 + Geometry.cell(square, _flipped).y
 
 
 ## The colour at the bottom of the screen.
@@ -360,17 +441,8 @@ func _pile_spot(side: String, index: int) -> Vector2:
 	var at_top := side == _bottom_side()
 	var first: Vector2 = _metrics["top"] if at_top else _metrics["bottom"]
 	var step: Vector2 = _metrics["top_step"] if at_top else _metrics["bottom_step"]
-	return first + step * index
-
-
-## The slot behind each row of lost pieces.
-func _trays() -> Array[Rect2]:
-	var trays: Array[Rect2] = []
-	for end: String in ["top", "bottom"]:
-		var first: Vector2 = _metrics[end]
-		var last: Vector2 = first + _metrics[end + "_step"] * (LOST_MAX - 1)
-		trays.append(Rect2(first, Vector2.ZERO).expand(last).grow(_metrics["icon"] * 0.55))
-	return trays
+	var row: int = _metrics["row"]
+	return first + step * Vector2(index % row, index / row)
 
 
 # --- drawing ------------------------------------------------------------------
@@ -386,12 +458,6 @@ func _square_rect(square: int, inset: float) -> Rect2:
 	return Rect2(_center(square) - Vector2.ONE * cell / 2.0, Vector2.ONE * cell).grow(-cell * inset)
 
 
-## The colour of the last move on a square: the one that shows on its wood.
-static func _last_mark(square: int) -> Color:
-	# a1 is 0 and dark, seen from either side.
-	return Palette.LAST if (square % 8 + square / 8) % 2 == 0 else Palette.LAST_ON_LIGHT
-
-
 ## The squares the chosen piece may go to.
 func _offered() -> Array:
 	return Model.targets(_legal, _selected) if _selected >= 0 and _can_act() else []
@@ -400,44 +466,48 @@ func _offered() -> Array:
 func _draw_underlay() -> void:
 	if _view.is_empty():
 		return
-	_draw_notes()
+	_draw_slips()
 	var cell: float = _metrics["cell"]
 	for square: int in _view["last"]:
-		var mark := _last_mark(square)
-		_underlay.draw_rect(_square_rect(square, 0.0), Color(mark, 0.35))
-		_underlay.draw_rect(_square_rect(square, 0.04), mark, false, cell * 0.065)
+		_ring(square, LAST)
 	var check: int = _view["check"]
 	if check >= 0:
-		_underlay.draw_rect(_square_rect(check, 0.0), Color(CHECK, 0.8))
-		_underlay.draw_circle(_center(check), cell * 0.45, Palette.TEXT, false, cell * 0.05, true)
+		_underlay.draw_rect(_square_rect(check, 0.0), Color(Wood.BRICK, 0.55))
+		_ring(check, Wood.BRICK, 1.4)
 	if _view["end"] == "stalemate":
 		var stuck := _stalemated_king()
 		if stuck >= 0:
-			_underlay.draw_circle(_center(stuck), cell * 0.45, Palette.LAST, false, cell * 0.07, true)
+			_ring(stuck, Wood.CHOICE, 1.6)
 	if _taken_square >= 0:
 		var reach: Vector2 = Vector2.ONE * cell * 0.4
 		for flip: Vector2 in [Vector2.ONE, Vector2(-1, 1)]:
 			_underlay.draw_line(_center(_taken_square) - reach * flip, _center(_taken_square) + reach * flip,
-					Palette.WARNING, cell * 0.06, true)
+					Wood.BRICK, cell * 0.08, true)
 	# A move sent and not yet answered keeps its square and where it goes.
 	if not _sent.is_empty():
-		_underlay.draw_rect(_square_rect(_sent["from"], 0.0), Color(Palette.TURN, 0.55))
+		_ring(_sent["from"], Wood.CHOICE)
 		if not _dragged:
-			_dashed(_underlay, _square_rect(_sent["to"], 0.06), 0.22)
+			for i in 8:
+				_underlay.draw_arc(_center(_sent["to"]), cell * RING, TAU * i / 8.0, TAU * (i + 0.55) / 8.0, 8,
+						Wood.CHOICE, cell * RING_WIDTH, true)
 	if _busy:
 		return
 	if _selected >= 0 and _can_act():
-		_underlay.draw_rect(_square_rect(_selected, 0.0), Color(Palette.TURN, 0.55))
+		_ring(_selected, Wood.CHOICE)
 	if _over_square >= 0:
-		_underlay.draw_rect(_square_rect(_over_square, 0.0), Color(Palette.TURN, 0.55))
+		_underlay.draw_rect(_square_rect(_over_square, 0.0), Color(Wood.CHOICE, 0.45))
 	for square: int in _offered():
 		# En passant lands on an empty square and takes all the same.
 		var takes: bool = _view["board"][square] != "." or _takes_in_passing(_selected, square)
 		if takes:
-			_corners(_square_rect(square, 0.0), cell * 0.27)
+			_ring(square, Wood.CHOICE, 1.4)
 		else:
-			_underlay.draw_circle(_center(square), cell * 0.17, Palette.INK, true, -1.0, true)
-			_underlay.draw_circle(_center(square), cell * 0.13, Palette.TURN, true, -1.0, true)
+			_underlay.draw_circle(_center(square), cell * DOT, Wood.CHOICE, true, -1.0, true)
+
+
+func _ring(square: int, colour: Color, heavy := 1.0) -> void:
+	var cell: float = _metrics["cell"]
+	_underlay.draw_circle(_center(square), cell * RING, colour, false, cell * RING_WIDTH * heavy, true)
 
 
 ## The king of whoever has no move: the side that did not move last.
@@ -454,60 +524,81 @@ func _takes_in_passing(from: int, to: int) -> bool:
 	return _view["board"][from].to_lower() == "p" and from % 8 != to % 8
 
 
-## The four corners of a square that holds something to take.
-func _corners(rect: Rect2, size: float) -> void:
-	for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
-			Vector2(rect.position.x, rect.end.y)]:
-		var across := Vector2(signf(rect.get_center().x - corner.x) * size, 0)
-		var down := Vector2(0, signf(rect.get_center().y - corner.y) * size)
-		var points := PackedVector2Array([corner, corner + across, corner + down])
-		_underlay.draw_colored_polygon(points, Palette.TURN)
-		_underlay.draw_line(corner + across, corner + down, Palette.INK, 1.5, true)
+## What the sheet says while the match goes: the line in large, the one in small ("" for none).
+func _said() -> Array:
+	var seat: int = _view["white" if _bottom_side() == "w" else "black"]
+	var small: String = "Xeque" if _view["check"] >= 0 and not _busy else TITLES.get(_view["mode"], "")
+	if _match_seat == null or not [_view["white"], _view["black"]].has(_match_seat):
+		return [_seat_label(seat, 22.0, 150.0), small]
+	if _turn_seats.is_empty():
+		return ["", small]
+	if _turn_seats.has(_match_seat):
+		return ["Sua vez", small]
+	return ["Vez de " + _seat_label(_view["black" if _view["white"] == _match_seat else "white"], 22.0, 100.0), small]
 
 
-## The mode or how the match ended, and each end's clock under its colour.
-func _draw_notes() -> void:
-	var lines: Array = TITLES.get(_view["mode"], [])
-	if ENDS.has(_view["end"]) and not _busy:
-		lines = ENDS[_view["end"]]
-	elif _view["check"] >= 0:
-		lines = ["Xeque", "", ""]
-	var winner := "" if _busy else _winner(14.0 if _wide else 15.0, _metrics["winner_width"])
-	var bare := false # time ran out against who could not mate: a draw, and the board says why
-	# A draw by rule has said so already.
-	if winner != "" and (_view["end"] == "mate" or not ENDS.has(_view["end"])):
-		var head: String = "Xeque-mate" if _view["end"] == "mate" else ENDED.get(_result["reason"], "Fim da partida")
-		bare = _result["reason"] == "timeout" and _winner_seat() < 0
-		if bare:
-			lines = [head, "Empate, sem peças", "para dar mate"]
-		elif _wide:
-			var whole := _winner(14.0, _metrics["winner_width"])
-			var fits: bool = _text_width(whole, 14.0) <= _metrics["winner_width"]
-			lines = [head] + ([whole, ""] if fits else _winner_lines(14.0, _metrics["winner_width"]))
-		else:
-			lines = [head, _winner(15.0, TITLE_ROOM - _text_width("%s:  venceu" % head, 15.0)), ""]
-	if not lines.is_empty():
-		var title: Vector2 = _metrics["title"]
-		if _wide:
-			for i in lines.size():
-				_text(_underlay, title + Vector2(0, 0 if i == 0 else 6.0 + 17.0 * i), lines[i], 18 if i == 0 else 14,
-						Palette.TEXT)
-		elif bare: # one line would not fit between the board and the trays
-			_text(_underlay, title - Vector2(0, 6), "%s: empate" % lines[0], 13, Palette.TEXT)
-			_text(_underlay, title + Vector2(0, 8), "sem peças para dar mate", 13, Palette.TEXT)
-		else:
-			var rest := " ".join(PackedStringArray(lines.slice(1))).strip_edges()
-			_text(_underlay, title, lines[0] if rest.is_empty() else "%s: %s" % [lines[0], rest], 15, Palette.TEXT)
+func _fit(text: String, size: float, width: float) -> float:
+	while size > 13.0 and _text_width(text, size) > width:
+		size -= 1.0
+	return size
+
+
+## A clock as written, and whether it warns.
+func _clock_said(seat: int) -> Array:
+	var ms := _time_left(seat, Time.get_ticks_msec())
+	if ms < 0:
+		return ["–", false]
+	var seconds := ceili(ms / 1000.0)
+	var low := ms < LOW_MS
+	return [("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60], low]
+
+
+## The other player's name and clock on slips, and your sheet with whose turn it is and your clock. Who only watches
+## reads the near player's name there; a violet frame says who is to move.
+func _draw_slips() -> void:
 	var bottom := _bottom_side()
-	for note: String in ["top_note", "bottom_note"]:
-		var side := bottom if note == "bottom_note" else ("w" if bottom == "b" else "b")
-		var seat: int = _view["white" if side == "w" else "black"]
-		_draw_clock(_underlay, _metrics[note], seat)
-		Piece.draw_piece(_underlay, _metrics[note] - Vector2(CLOCK.x / 2.0 - 14.0, 1.0), 28.0,
-				"P" if side == "w" else "p")
-		var offset: Vector2 = _metrics["name_down" if note == "bottom_note" else "name_up"]
-		_name_plate(_underlay, _metrics[note] + offset, _seat_label(seat, 15.0, _metrics["name_width"]),
-				_turn_seats.has(seat), 15.0)
+	var near: int = _view["white" if bottom == "w" else "black"]
+	var far: int = _view["black" if bottom == "w" else "white"]
+	var name_box: Rect2 = _metrics["name"]
+	var said := _seat_label(far, 19.0, name_box.size.x - 44.0)
+	var slip := Rect2(name_box.position, Vector2(clampf(_text_width(said, 19.0) + 48.0, 80.0, name_box.size.x),
+			name_box.size.y))
+	Wood.slip(_underlay, slip, -0.015)
+	if _turn_seats.has(far):
+		_underlay.draw_rect(slip.grow(1.0), Wood.CHOICE, false, 3.0)
+	Piece.draw_piece(_underlay, Vector2(slip.position.x + 17.0, slip.get_center().y + 3.0), 26.0,
+			"p" if bottom == "w" else "P")
+	_text(_underlay, Vector2(slip.position.x + 32.0, slip.get_center().y), said, 19.0, Wood.INK, -1)
+	var clock: Rect2 = _metrics["clock"]
+	var time := _clock_said(far)
+	Wood.slip(_underlay, clock, 0.015)
+	_text(_underlay, clock.get_center(), time[0], 19.0, Wood.BRICK if time[1] else Wood.INK)
+
+	if not _result.is_empty() or _view["end"] != "":
+		return # the paper of the end says it; no sheet left with a clock alone
+	var sheet: Rect2 = _metrics["sheet"]
+	var lines := _said()
+	var mine := _clock_said(near)
+	var beat := _pulse if _your_seat != null and near == _your_seat else 1.0
+	Wood.slip(_underlay, sheet)
+	if _turn_seats.has(near) and near != _match_seat: # your own says "Sua vez"
+		_underlay.draw_rect(sheet.grow(1.0), Wood.CHOICE, false, 3.0)
+	var left := sheet.position.x + 12.0
+	var small: String = lines[1]
+	if _wide: # a column: one thing under another
+		var middle := sheet.get_center().x
+		_text(_underlay, Vector2(middle, sheet.position.y + 18.0), lines[0], _fit(lines[0], 20.0, sheet.size.x - 12.0), Wood.INK)
+		_text(_underlay, Vector2(middle, sheet.position.y + 42.0), mine[0], 22.0 * beat,
+				Wood.BRICK if mine[1] else Wood.INK)
+		_text(_underlay, Vector2(middle, sheet.position.y + 66.0), small, _fit(small, 14.0, sheet.size.x - 8.0), Wood.INK)
+		return
+	var room := sheet.size.x - 110.0
+	var first := sheet.get_center().y if small.is_empty() else sheet.position.y + sheet.size.y * 0.33
+	_text(_underlay, Vector2(left, first), lines[0], _fit(lines[0], 22.0, room), Wood.INK, -1)
+	if not small.is_empty():
+		_text(_underlay, Vector2(left, sheet.position.y + sheet.size.y * 0.74), small, _fit(small, 15.0, room), Wood.INK, -1)
+	_text(_underlay, Vector2(sheet.end.x - 14.0, sheet.get_center().y), mine[0], 22.0 * beat,
+			Wood.BRICK if mine[1] else Wood.INK, 1)
 
 
 func _draw_piles() -> void:
@@ -516,10 +607,22 @@ func _draw_piles() -> void:
 	for side: String in ["w", "b"]:
 		var lost: String = _view["captured"][side]
 		var order := range(maxi(0, mini(lost.length(), LOST_MAX) - _in_flight[side]))
-		if _pile_spot(side, 1).y < _pile_spot(side, 0).y:
-			order.reverse() # a stack going up is drawn from its top, so that each piece keeps its head in sight
-		for i: int in order:
-			Piece.draw_piece(_piles, _pile_spot(side, i), _metrics["icon"], lost[i])
+		# The farther row first, so that each piece keeps its head in sight.
+		var sorted: Array = Array(order)
+		sorted.sort_custom(func(a: int, b: int) -> bool: return _pile_spot(side, a).y < _pile_spot(side, b).y)
+		for i: int in sorted:
+			Piece.draw_shade(_piles, _pile_spot(side, i), _metrics["icon"], lost[i])
+		for i: int in sorted:
+			Piece.draw_body(_piles, _pile_spot(side, i), _metrics["icon"], lost[i])
+
+
+## A sentence on a slip, for a moment.
+func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
+	if _notice.is_empty():
+		return
+	var half := Vector2(_text_width(_notice, 19.0) / 2.0 + 16.0, 20.0)
+	Wood.slip(canvas, Rect2(at - half, half * 2.0), -0.02)
+	_text(canvas, at, _notice, 19.0, Wood.INK)
 
 
 ## The mark of the checked king, over the pieces, and the choice of a promotion.
@@ -531,21 +634,18 @@ func _draw_overlay() -> void:
 	var check: int = _view["check"]
 	if check >= 0:
 		var badge := _center(check) + Vector2(0.33, -0.33) * cell
-		_overlay.draw_circle(badge, cell * 0.19, Palette.TEXT, true, -1.0, true)
-		_overlay.draw_circle(badge, cell * 0.155, CHECK, true, -1.0, true)
-		_text(_overlay, badge, "!", cell * 0.3, Palette.TEXT)
+		_overlay.draw_circle(badge, cell * 0.19, Wood.PAPER, true, -1.0, true)
+		_overlay.draw_circle(badge, cell * 0.155, Wood.BRICK, true, -1.0, true)
+		_text(_overlay, badge, "!", cell * 0.3, Wood.PAPER)
 	if _promoting.is_empty():
 		return
-	var squares := Rect2(_metrics["origin"], Vector2.ONE * cell * 8.0)
-	_overlay.draw_rect(squares, Color(Palette.INK, 0.6))
-	var panel := _choice_rect(0).merge(_choice_rect(3)).grow_individual(10, 34, 10, 10)
-	_panel(_overlay, panel, Palette.INK, Palette.TURN, 2)
-	_text(_overlay, Vector2(panel.get_center().x, panel.position.y + 17), "Promover para", 15, Palette.TEXT)
+	var panel := _choice_rect(0).merge(_choice_rect(3)).grow_individual(12, 36, 12, 14)
+	Wood.slip(_overlay, panel, -0.01)
+	_text(_overlay, Vector2(panel.get_center().x, panel.position.y + 18), "Promover para", 17, Wood.INK)
 	for i in _promoting.size():
-		var rect := _choice_rect(i)
-		_panel(_overlay, rect, CHOICE)
+		var face := Wood.block(_overlay, _choice_rect(i), "tan")
 		var which: String = _promoting[i]["promotion"]
-		Piece.draw_piece(_overlay, rect.get_center(), rect.size.x,
+		Piece.draw_piece(_overlay, face.get_center() + Vector2(0, face.size.y * 0.12), face.size.x * 0.66,
 				which.to_upper() if _bottom_side() == "w" else which)
 
 
@@ -602,7 +702,7 @@ func _drag_to(at: Vector2) -> void:
 		_hold_still()
 	var node: Node2D = _nodes[_press["square"]]
 	node.position = at
-	node.z_index = 5
+	node.z_index = 10
 	node.lift = 1.0
 	# The finger hides the piece: the square it would go to lights up.
 	var under := Geometry.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
@@ -622,7 +722,7 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 	var square: int = press["square"]
 	var node: Node2D = _nodes[square]
 	if press["dragging"]:
-		node.z_index = 0
+		node.z_index = _depth(square)
 		var target := Geometry.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
 		if not canceled and target >= 0 and _offered().has(target):
 			_move(square, target, true)
@@ -660,6 +760,7 @@ func _move(from: int, to: int, dragged: bool) -> void:
 		_pieces.move_child(node, -1)
 		node.position = _center(to)
 		node.lift = 0.0
+		node.z_index = _depth(to)
 	if moves.size() == 1 and moves[0]["promotion"] == "":
 		_send(moves[0], dragged)
 		return
