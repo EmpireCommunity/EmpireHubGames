@@ -385,20 +385,16 @@ func _sheet_box() -> Rect2:
 	return _metrics["sheet"]
 
 
-## Over the lower part of the last trick.
+## Over the lower part of the last trick; with no card on the table, where the spent hand was, clear of the plates.
 func _end_at() -> Vector2:
-	if _shown.is_empty(): # a result may come before any update
-		return _design_size() / 2.0
+	if _shown.is_empty() or _shown["trick"].is_empty(): # a result may also come before any update
+		return Vector2(_design_size().x / 2.0, _metrics["hand"].y)
 	return _metrics["heart"] + Vector2(0, CardView.size_of(_trick_card()).y * 0.6)
 
 
 func _end_neighbours() -> Array:
 	return _shown.get("trick", []).map(func(entry: Dictionary) -> Node2D: return _nodes.get(entry["card"])) \
 			.filter(func(node: Variant) -> bool: return node != null)
-
-
-func _turn_spot() -> Vector2:
-	return _above(_metrics["hand"], _metrics["hand_card"])
 
 
 func _on_table_changed() -> void:
