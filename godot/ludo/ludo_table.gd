@@ -16,8 +16,8 @@ const WIDE := {
 	"note": Vector2(724, 322), "symbol": Vector2(724, 160),
 }
 const TALL := {
-	"size": Vector2(380, 500), "origin": Vector2(2.5, 44), "cell": 25.0, "die": Vector2(190, 456), "side": 56.0,
-	"note": Vector2(190, 22), "symbol": Vector2(122, 456),
+	"size": Vector2(380, 500), "origin": Vector2(10, 46), "cell": 24.0, "die": Vector2(190, 462), "side": 56.0,
+	"note": Vector2(190, 22), "symbol": Vector2(122, 462),
 }
 const STEP := 0.15 # one cell of a move
 const LONG_MOVE := 1.2 # a move of many cells shortens its steps
