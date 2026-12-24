@@ -26,9 +26,14 @@ static func run(root: Node, check: Callable) -> void:
 	var unfit: Vector2 = table._hits[9].get_center()
 	table._press_at(unfit)
 	table._release_at(unfit, false)
-	check.call(table._status()[0] == "Essa pedra não encaixa", "an unfit tile is refused in words")
+	check.call(table._status()[0] == "Essa peça não encaixa", "an unfit tile is refused in words")
 	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": seats})
 	check.call(table._status()[0] == "Vez de Bia", "and whose turn it is when not yours")
+	var held: Node2D = table._nodes[9]
+	held.position += Vector2(0, -50) # in a flight or under a finger
+	var at: Vector2 = held.position
+	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": seats})
+	check.call(held.position == at, "a table message alone moves no tile")
 
 	var won := {"reason": "score", "seats": [1, 3].map(
 			func(seat: int) -> Dictionary: return {"seat": seat, "outcome": "win"})}
@@ -39,6 +44,21 @@ static func run(root: Node, check: Callable) -> void:
 	table._match_seat = null
 	check.call(table._status()[0] == "Bia e Duda venceram", "a watcher reads the names")
 	table.queue_free()
+
+	# Two tied of four are named as the banner does, and a result keeps the last hand's offer from coming back.
+	var tied: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(tied)
+	tied.apply_table({"yourSeat": 0, "turnSeats": [], "seats": seats})
+	var view := {"mode": "block", "round": 1, "chain": [[6, 6]], "boneyard": 0, "teams": [], "passed": [],
+			"players": [0, 1, 2, 3].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 2, "out": false})}
+	var secret := {"hand": [[6, 1]], "legal": [{"type": "play", "tile": [6, 1], "end": "right"}]}
+	tied.apply_update({"v": 1, "type": "update", "seq": 1, "events": [], "animate": false, "view": view, "secret": null})
+	tied.apply_result({"result": {"reason": "score", "seats": [0, 1, 2, 3].map(func(seat: int) -> Dictionary:
+			return {"seat": seat, "outcome": "draw" if seat in [1, 2] else "loss"})}})
+	check.call(tied._status()[0] == "Bia e Caio empataram", "the tied are named: %s" % str(tied._status()))
+	tied._deal(tied._settle_round, tied._view, secret, [] as Array[Dictionary], false, true)
+	check.call(tied._legal.is_empty(), "no move is offered once the match has its result")
+	tied.queue_free()
 
 	# Reduced motion and mute: the hand is simply there, and nothing is heard.
 	var still: Node2D = load("res://domino/domino.tscn").instantiate()
