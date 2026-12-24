@@ -9,6 +9,8 @@ static func run(runner: SceneTree) -> void:
 	await _truco_iron_card(runner)
 	await _chair_changes_hands(runner)
 	await _nothing_covers(runner)
+	await _paper_says_it(runner)
+	await _paper_follows_the_canvas(runner)
 
 
 static func _won() -> Dictionary:
@@ -76,13 +78,14 @@ static func _truco_iron_card(runner: SceneTree) -> void:
 ## The pill is silent while the end effect says the same words; a snapshot has no effect, so it speaks at once.
 static func _end_said_once(runner: SceneTree) -> void:
 	for live: bool in [true, false]:
-		var truco: Node2D = runner._truco_scene()[0]
-		truco.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
-		truco.before_update({"animate": live})
-		truco.apply_result(_won())
-		var quiet: bool = truco._quiet
+		var capote: Node2D = load("res://capote/capote.tscn").instantiate()
+		runner.root.add_child(capote)
+		capote.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+		capote.before_update({"animate": live})
+		capote.apply_result(_won())
+		var quiet: bool = capote._quiet
 		runner._check(quiet == live, "the pill is quiet %s while the effect runs, not %s" % [live, quiet])
-		truco.queue_free()
+		capote.queue_free()
 	await runner.process_frame
 
 
@@ -112,14 +115,16 @@ static func _chair_changes_hands(runner: SceneTree) -> void:
 	await runner.process_frame
 
 
-## A call leaves out the plate under it, stays off the last trick, and the end's words stay off Duno's hands.
+## A call stays clear of the names, stays off the last trick, and the end's words stay off Duno's hands.
 static func _nothing_covers(runner: SceneTree) -> void:
 	var truco: Node2D = runner._truco_scene()[0]
 	truco.apply_update(runner._truco_update(1, runner._truco_view(), runner._truco_secret(null)))
 	var plate: Rect2 = truco._metrics["chips"]["top"]
-	runner._check(not truco._under_call(plate), "no call, the plate is drawn")
 	truco._show_raise(1, 3, true)
-	runner._check(truco._under_call(plate), "the plate under TRUCO! is left out")
+	var call: Rect2 = truco._call_box()["rect"]
+	call.position += truco._call.position
+	runner._check(not call.intersects(plate) and not call.intersects(truco._metrics["score"]),
+			"the TRUCO! paper leaves the names and the score in sight: %s" % str(call))
 	truco.queue_free()
 
 	var capote: Node2D = load("res://capote/capote.tscn").instantiate()
@@ -135,4 +140,36 @@ static func _nothing_covers(runner: SceneTree) -> void:
 	duno.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"])))
 	runner._check(duno._hands_top() >= duno._design_size().y / 2.0 + 40.0, "the hands start below the end's words")
 	duno.queue_free()
+	await runner.process_frame
+
+
+## The wood table says the end once, on a paper, and the sheet beside it says nothing.
+static func _paper_says_it(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_update(runner._truco_update(1, runner._truco_view({"phase": "over", "turn": null}),
+			runner._truco_secret(null)))
+	runner._check(truco._paper_words.is_empty(), "no paper before the result")
+	truco.apply_result(_won())
+	runner._check(truco._paper_words.get("title") == "Você venceu!", "the paper says it: %s" % str(truco._paper_words))
+	truco.apply_update(runner._truco_update(2, runner._truco_view(), runner._truco_secret(null)))
+	runner._check(truco._paper_words.is_empty(), "and goes with the next match")
+	truco.queue_free()
+	await runner.process_frame
+
+
+## A phone turned after the end: the paper moves with the layout, whole and at rest.
+static func _paper_follows_the_canvas(runner: SceneTree) -> void:
+	var size_before: Vector2i = runner.root.size
+	runner.root.size = Vector2i(800, 500)
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_update(runner._truco_update(1, runner._truco_view({"phase": "over", "turn": null}),
+			runner._truco_secret(null)))
+	truco.apply_result(_won())
+	runner.root.size = Vector2i(390, 652)
+	truco._resize()
+	var wide: float = truco._ending._options["room"]
+	runner._check(truco._ending._at.is_equal_approx(truco._end_at()) and wide <= truco._design_size().x,
+			"the paper is laid again, no wider than the canvas: %s %f" % [str(truco._ending._at), wide])
+	truco.queue_free()
+	runner.root.size = size_before
 	await runner.process_frame

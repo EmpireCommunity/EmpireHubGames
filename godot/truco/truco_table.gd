@@ -1,38 +1,36 @@
-extends "res://shared/card_table.gd"
+extends "res://shared/wood/card_table.gd"
 ## The truco table. It decides no rule: it draws view, events and secret, and offers only the legal intents.
 
 const Model := preload("res://truco/model.gd")
 
-# Safe areas of the three compositions (card_table.gd, `_shape`). All in table units.
+# Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
+# name tags, their backs beside them; `sheet` is the paper at your side, with the sentence and the blocks.
 const WIDE := {
-	"size": Vector2(800, 500), "heart": Vector2(400, 205), "card": 58.0, "hand": Vector2(400, 420), "hand_card": 92.0,
-	"slots": {"bottom": Vector2(400, 258), "right": Vector2(474, 204), "top": Vector2(400, 150), "left": Vector2(326, 204)},
-	"chips": {"top": Rect2(318, 10, 164, 70), "left": Rect2(14, 170, 140, 70), "right": Rect2(646, 170, 140, 70),
-			"bottom": Rect2(318, 384, 164, 70)},
-	"score": Rect2(12, 10, 210, 68), "value": Rect2(578, 10, 210, 68), "status": Vector2(400, 330),
-	"deck": Vector2(214, 150), "call": Vector2(400, 196), "call_size": 86.0, "ask": Vector2(400, 44), "ask_size": 46.0, "spread": 102.0,
-	"run": Rect2(16, 384, 180, 60), "accept": Rect2(604, 352, 180, 60), "raise": Rect2(604, 420, 180, 60),
-	"solo": Rect2(604, 390, 180, 60), "cover": Rect2(16, 390, 180, 60), "play": Rect2(604, 384, 180, 60),
+	"size": Vector2(800, 500), "heart": Vector2(400, 196), "card": 96.0, "hand": Vector2(372, 390), "hand_card": 116.0,
+	"slots": {"bottom": Vector2(400, 214), "right": Vector2(452, 194), "top": Vector2(400, 176), "left": Vector2(348, 194)},
+	"chips": {"top": Rect2(335, 46, 130, 32), "left": Rect2(10, 236, 120, 32), "right": Rect2(670, 236, 120, 32),
+			"bottom": Rect2(335, 300, 130, 32)},
+	"score": Rect2(664, 56, 124, 82), "value": Rect2(664, 148, 124, 46), "status": Vector2(400, 300),
+	"deck": Vector2(142, 138), "deck_card": 70.0, "call": Vector2(562, 232), "call_size": 56.0, "ask": Vector2(562, 232),
+	"ask_size": 46.0, "spread": 124.0, "sheet": Rect2(564, 374, 230, 120),
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 268), "card": 60.0, "hand": Vector2(195, 502), "hand_card": 96.0,
-	"slots": {"bottom": Vector2(195, 324), "right": Vector2(266, 264), "top": Vector2(195, 208), "left": Vector2(124, 264)},
-	"chips": {"top": Rect2(122, 80, 146, 76), "left": Rect2(4, 232, 82, 88), "right": Rect2(304, 232, 82, 88),
-			"bottom": Rect2(122, 464, 146, 76)},
-	"score": Rect2(6, 6, 196, 68), "value": Rect2(210, 6, 174, 68), "status": Vector2(195, 402),
-	"deck": Vector2(48, 148), "call": Vector2(195, 262), "call_size": 78.0, "ask": Vector2(195, 114), "ask_size": 44.0, "spread": 106.0,
-	"run": Rect2(6, 582, 122, 54), "accept": Rect2(134, 582, 122, 54), "raise": Rect2(262, 582, 122, 54),
-	"solo": Rect2(198, 582, 186, 54), "cover": Rect2(6, 582, 186, 54), "play": Rect2(198, 582, 186, 54),
+	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "hand": Vector2(195, 424), "hand_card": 112.0,
+	"slots": {"bottom": Vector2(195, 266), "right": Vector2(250, 252), "top": Vector2(195, 232), "left": Vector2(140, 252)},
+	"chips": {"top": Rect2(130, 48, 130, 32), "left": Rect2(4, 236, 82, 32), "right": Rect2(304, 236, 82, 32),
+			"bottom": Rect2(130, 352, 130, 32)},
+	"score": Rect2(272, 62, 112, 82), "value": Rect2(272, 152, 112, 44), "status": Vector2(195, 540),
+	"deck": Vector2(58, 128), "deck_card": 80.0, "call": Vector2(268, 224), "call_size": 56.0, "ask": Vector2(268, 224),
+	"ask_size": 46.0, "spread": 119.0, "sheet": Rect2(6, 516, 378, 118),
 }
 const SQUARE := {
-	"size": Vector2(500, 500), "heart": Vector2(250, 180), "card": 54.0, "hand": Vector2(250, 370), "hand_card": 84.0,
-	"slots": {"bottom": Vector2(250, 232), "right": Vector2(320, 180), "top": Vector2(250, 128), "left": Vector2(180, 180)},
-	"chips": {"top": Rect2(177, 6, 146, 70), "left": Rect2(6, 188, 100, 88), "right": Rect2(394, 188, 100, 88),
-			"bottom": Rect2(177, 344, 146, 70)},
-	"score": Rect2(6, 6, 162, 68), "value": Rect2(332, 6, 162, 68), "status": Vector2(250, 288),
-	"deck": Vector2(56, 102), "call": Vector2(250, 180), "call_size": 72.0, "ask": Vector2(250, 40), "ask_size": 34.0, "spread": 94.0,
-	"run": Rect2(6, 438, 160, 58), "accept": Rect2(170, 438, 160, 58), "raise": Rect2(334, 438, 160, 58),
-	"solo": Rect2(254, 438, 240, 58), "cover": Rect2(6, 438, 240, 58), "play": Rect2(254, 438, 240, 58),
+	"size": Vector2(500, 500), "heart": Vector2(250, 196), "card": 76.0, "hand": Vector2(250, 326), "hand_card": 86.0,
+	"slots": {"bottom": Vector2(250, 208), "right": Vector2(292, 192), "top": Vector2(250, 176), "left": Vector2(208, 192)},
+	"chips": {"top": Rect2(190, 42, 120, 30), "left": Rect2(6, 214, 104, 30), "right": Rect2(390, 214, 104, 30),
+			"bottom": Rect2(190, 260, 120, 30)},
+	"score": Rect2(386, 46, 108, 82), "value": Rect2(386, 136, 108, 44), "status": Vector2(250, 420),
+	"deck": Vector2(52, 118), "deck_card": 56.0, "call": Vector2(366, 214), "call_size": 46.0, "ask": Vector2(366, 214),
+	"ask_size": 38.0, "spread": 94.0, "sheet": Rect2(6, 394, 488, 100),
 }
 const MATCH_POINTS := 12
 const CALLS := {3: "TRUCO!", 6: "SEIS!", 9: "NOVE!", 12: "DOZE!"}
@@ -43,8 +41,7 @@ const PLAY_HOLD := 0.3
 const SEE_HOLD := 0.3 # the last card is seen before the trick is judged
 const TRICK_HOLD := 0.65
 const SAY_HOLD := 0.8
-const POINTS_HOLD := 1.7
-const LAST_HOLD := 0.7 # the deciding hand: the end effect follows within 2 s (DESIGN.md)
+const POINTS_HOLD := 1.4 # with the gathering and the deal, inside the 4 s the server waits
 const CALL_STAY := 1.3
 
 var _metrics: Dictionary = WIDE
@@ -57,6 +54,9 @@ var _pending_index := -1
 var _last_index := -1
 var _won := -1 # the seat whose card takes the trick being shown
 var _tied := false
+var _animated := false # the last update came to be watched, not to restore a table
+var _dealing := 0.0 # seconds the deck takes to have the old trick back before it deals
+var _new_hand := false # and it deals one: the trick goes back into the deck, not to who took it
 
 
 # --- messages -----------------------------------------------------------------
@@ -70,6 +70,8 @@ func apply_update(message: Dictionary) -> void:
 		failed.emit("malformed truco update")
 		return
 	var events := Model.events(message["events"])
+	_animated = message["animate"]
+	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	var after := view.duplicate(true)
 	after["hand"] = secret.get("hand", [])
 	after["partner"] = secret.get("partner", [])
@@ -77,6 +79,7 @@ func apply_update(message: Dictionary) -> void:
 	var legal: Dictionary = secret.get("legal", {})
 
 	_cancel_input() # a press began on the hand that was: its index means nothing now
+	_put_paper_away()
 	_seq = message["seq"]
 	_forget_result(_seq)
 	_settle_round += 1
@@ -105,10 +108,9 @@ func apply_update(message: Dictionary) -> void:
 
 ## The table as the update leaves it, with what this person may do now.
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
-	# The card that took the last trick stays on the table, for the end.
-	if state["phase"] == "over" and _won >= 0 and not _shown.is_empty():
-		var winner := _won
-		state["trick"] = _shown["trick"].filter(func(entry: Dictionary) -> bool: return entry["seat"] == winner)
+	# The last trick stays on the table, under the paper of the end.
+	if state["phase"] == "over" and _animated and not _shown.is_empty():
+		state["trick"] = _shown["trick"]
 	_shown = state
 	_won = -1
 	_tied = false
@@ -126,9 +128,12 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at + PLAY_HOLD
 		"trick":
 			_later(at + SEE_HOLD, _show_trick.bind(event["winner"], event["seat"]))
+			if after["phase"] == "over": # the last trick stays, for the paper to lie on
+				return at + SEE_HOLD
 			var gone := at + SEE_HOLD + TRICK_HOLD
-			if after["phase"] != "over" or event["winner"] < 0:
-				_later(gone, _sweep_trick.bind(event["seat"]))
+			if _new_hand: # it stays through the call of the points, and the deal gathers it
+				return gone
+			_later(gone, _sweep_trick.bind(event["seat"]))
 			return gone + MOVE
 		"raise":
 			_later(at, _show_raise.bind(event["seat"], event["to"], answers))
@@ -150,10 +155,10 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at + (SAY_HOLD if not event["play"] else 0.0)
 		"hand_end":
 			_later(at, _show_points.bind(event["winner"], event["points"], after["phase"] == "over"))
-			return at + (LAST_HOLD if after["phase"] == "over" else POINTS_HOLD)
+			return at if after["phase"] == "over" else at + POINTS_HOLD
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + MOVE + DEAL_STEP * 2.0
+			return at + Wood.GATHER + Wood.GATHER_GAP + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 # the faces turn on their own, within the server's wait
 	return at
 
 
@@ -185,8 +190,7 @@ func _show_trick(winner: int, seat: int) -> void:
 	_won = seat if winner >= 0 else -1
 	_tied = winner < 0
 	if _won >= 0:
-		_effects.play("capture", _metrics["slots"][_side_of(seat, _seat_list())],
-				{"colour": GOLD_SOFT, "radius": _metrics["card"] * 0.9})
+		_sounds.play("capture")
 	else:
 		_sounds.play("knock")
 	_refresh(not _reduced)
@@ -240,20 +244,18 @@ func _show_points(winner: int, points: int, last: bool) -> void:
 		_shown["points"] = score
 		title = "%s +%d" % [_side_name(winner, 46.0, 170.0), points]
 		sub = "%d x %d" % [score[_first_side()], score[1 - _first_side()]]
-	_show_call(title, sub, GOLD_SOFT if winner == _first_side() else MUTED, _metrics["call"], 46.0, not _reduced)
-	_later((LAST_HOLD if last else POINTS_HOLD) - 0.05, _hide_call)
-	if not last:
-		if winner >= 0: # it rises to the score it has just changed
-			var box: Rect2 = _metrics["score"]
-			_effects.play("points", Vector2(box.end.x - 24.0, box.end.y + 30.0),
-					{"colour": GOLD_SOFT if winner == _first_side() else MUTED})
-		else:
-			_sounds.play("round")
+	if not last: # the deciding hand is said by the paper of the end
+		_show_call(title, sub, GOLD_SOFT, _metrics["call"], 46.0, not _reduced)
+		_later(POINTS_HOLD - 0.05, _hide_call)
+		_sounds.play("points" if winner >= 0 else "round")
 	_refresh(false)
 
 
 func _show_deal(after: Dictionary) -> void:
 	_hide_call()
+	var gathered := _gather(_shown["trick"].map(func(entry: Dictionary) -> String:
+			return _trick_id(entry["seat"], entry["card"])), _metrics["deck"], _metrics["deck_card"], not _reduced)
+	_won = -1
 	_clear_cards()
 	for key: String in ["vira", "manilha", "hand", "players", "seated", "partner", "iron", "points"]:
 		_shown[key] = after[key].duplicate(true) if after[key] is Array else after[key]
@@ -267,8 +269,17 @@ func _show_deal(after: Dictionary) -> void:
 	var from := {}
 	for i in _shown["hand"].size():
 		from[_hand_id(i, _shown["hand"][i])] = _metrics["deck"]
-	_sounds.play("deal")
+	for i in (1 if _reduced else maxi(_shown["hand"].size(), 1)):
+		_sounds.play("deal", gathered + i * Wood.DEAL_GAP) # one for each card that slides in
+	_dealing = gathered
 	_refresh(not _reduced, from)
+	_dealing = 0.0
+	if not _reduced:
+		_turn_over("vira", gathered + Wood.VIRA_TURNS)
+		var hand: Array = _shown["hand"]
+		for i in hand.size():
+			if not hand[i].is_empty(): # the iron hand stays face down
+				_turn_over(_hand_id(i, hand[i]), gathered + Wood.HAND_TURNS + i * Wood.DEAL_GAP)
 	if _shown["iron"] or after["phase"] == "eleven":
 		var whose := "" if _shown["iron"] else _side_name(_eleven_side(), 20.0, 220.0)
 		_show_call("Mão de ferro" if _shown["iron"] else "Mão de onze", whose, GOLD_SOFT, _metrics["call"], 40.0,
@@ -299,8 +310,19 @@ func _heart() -> Vector2:
 	return _metrics["heart"]
 
 
-func _turn_spot() -> Vector2:
-	return _above(_metrics["hand"], _metrics["hand_card"])
+func _sheet_box() -> Rect2:
+	return _metrics["sheet"]
+
+
+## Over the lower part of the last trick.
+func _end_at() -> Vector2:
+	return Vector2(_design_size().x / 2.0, _metrics["heart"].y + CardView.size_of(_metrics["card"]).y * 0.55)
+
+
+func _end_neighbours() -> Array:
+	return _shown.get("trick", []).map(func(entry: Dictionary) -> Node2D:
+		return _nodes.get(_trick_id(entry["seat"], entry["card"]))).filter(func(node: Variant) -> bool:
+		return node != null)
 
 
 func apply_result(message: Dictionary) -> void:
@@ -390,7 +412,9 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 	var width: float = _metrics["card"]
 
 	var deck: Vector2 = _metrics["deck"]
-	goals["vira"] = {"card": _shown["vira"], "position": deck + Vector2(8, 0), "width": width * 0.86}
+	var small: float = _metrics["deck_card"]
+	goals["vira"] = {"card": _shown["vira"], "position": deck + Vector2(small * 0.42, small * 0.22), "width": small,
+			"rotation": PI / 2.0}
 
 	var trick: Array = _shown["trick"]
 	var seats := _seat_list()
@@ -401,7 +425,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		var id := _trick_id(seat, entry["card"])
 		var turned: float = {"bottom": 0.0, "right": 0.06, "top": -0.03, "left": -0.06}[side]
 		goals[id] = {"card": entry["card"], "position": _metrics["slots"][side], "width": width, "rotation": turned,
-				"ring": GOLD_SOFT if seat == _won else Color.TRANSPARENT, "z": 3 if seat == _won else 1,
+				"ring": CHOICE if seat == _won else Color.TRANSPARENT, "z": 3 if seat == _won else 1,
 				"dim": entry["card"].is_empty(), "lift": 1.0 if seat == _won else 0.0}
 		if not from.has(id) and not _nodes.has(id):
 			from[id] = _seat_spot(seat)
@@ -420,7 +444,9 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 			at.y -= 24.0
 		_rests[i] = at
 		goals[_hand_id(i, hand[i])] = {"card": hand[i], "position": at, "width": big,
-				"ring": TURN if can else Color.TRANSPARENT, "dim": can and _covering, "z": 4, "delay": i * DEAL_STEP}
+				"rotation": (i - (hand.size() - 1) / 2.0) * 0.06,
+				"ring": _ring_of(can, playable.size(), hand.size()), "dim": can and _covering, "z": 4, "delay": _dealing + i * Wood.DEAL_GAP,
+				"time": Wood.DEAL_TIME, "lift": 1.0 if i == _pending_index else 0.0}
 		if can:
 			var size := CardView.size_of(big)
 			_hits.append({"rect": Rect2(at - size / 2.0, size).grow_individual(4, 8, 4, 12), "index": i})
@@ -446,24 +472,20 @@ func _build_buttons(offer: Dictionary) -> void:
 		return
 	var value: int = _shown["value"]
 	if offer["decide"]:
-		_button("run", _metrics["cover"], "Correr", "stop", "eles +1")
-		_button("go", _metrics["play"], "Jogar", "go", "a mão vale 3")
+		_row([["run", "Correr", "stop", "eles +1"], ["go", "Jogar", "go", "a mão vale 3"]])
 	elif offer["answer"]:
 		var to: int = _shown["raise"].get("to", value)
-		_button("run", _metrics["run"], "Correr", "stop", "eles +%d" % value)
-		var more: int = offer["raise"]
-		if more > 0:
-			_button("accept", _metrics["accept"], "Aceitar", "go", "vale %d" % to)
-			_button("raise", _metrics["raise"], RAISE_LABEL[more], "call")
-		else:
-			_button("accept", _metrics["play"], "Aceitar", "go", "vale %d" % to)
+		var answers := [["run", "Correr", "stop", "eles +%d" % value], ["accept", "Aceitar", "go", "vale %d" % to]]
+		if offer["raise"] > 0:
+			answers.append(["raise", RAISE_LABEL[offer["raise"]], "call", ""])
+		_row(answers)
 	else:
-		var to: int = offer["raise"]
-		if to > 0:
-			_button("raise", _metrics["solo"], RAISE_LABEL[to], "call", "vale %d" % to)
+		var row := []
 		if offer["cover"]:
-			_button("cover", _metrics["cover"], "Jogar coberta", "quiet", "toque para voltar" if _covering else "",
-					_covering)
+			row.append(["cover", "Jogar coberta", "quiet", "toque para voltar" if _covering else "", _covering])
+		if offer["raise"] > 0:
+			row.append(["raise", RAISE_LABEL[offer["raise"]], "call", "vale %d" % offer["raise"]])
+		_row(row)
 
 
 # --- input --------------------------------------------------------------------
@@ -529,107 +551,96 @@ func _draw_under(canvas: Node2D) -> void:
 		var side := _side_of(seat, seats)
 		if side == "bottom" and _match_seat != null:
 			continue # your own cards say it
-		if _under_call(_metrics["chips"][side]):
-			continue # a plate half under the call reads through it
-		_draw_chip(canvas, seat, player["cards"], _metrics["chips"][side], side)
+		_draw_seat(canvas, seat, player["cards"], _metrics["chips"][side], side)
 
 
 func _draw_score(canvas: Node2D) -> void:
 	var box: Rect2 = _metrics["score"]
-	_panel(canvas, box, PANEL)
+	Wood.slip(canvas, box, 0.03)
 	for row in 2:
 		var side := _first_side() if row == 0 else 1 - _first_side()
-		var y := box.position.y + box.size.y * (0.27 + 0.46 * row)
-		var color := TEXT if row == 0 else MUTED
+		var y := box.position.y + box.size.y * (0.29 + 0.42 * row)
+		_text(canvas, Vector2(box.position.x + 10, y), _side_name(side, 17.0, box.size.x - 54.0), 17.0, INK_WOOD, -1)
+		_text(canvas, Vector2(box.end.x - 10, y), str(_shown["points"][side]), 30.0, INK_WOOD, 1)
 		if _ended() and _winners().any(func(seat: int) -> bool: return _shown["teams"][side].has(seat)):
-			_panel(canvas, Rect2(box.position.x + 4, y - 15.0, box.size.x - 8, 30), Color(GOLD, 0.22), GOLD, 2)
-			color = TEXT
-		_text(canvas, Vector2(box.position.x + 10, y), _side_name(side, 18.0, box.size.x - 64.0), 18.0, color, -1)
-		_text(canvas, Vector2(box.end.x - 10, y), str(_shown["points"][side]), 28.0, GOLD_SOFT, 1)
+			canvas.draw_rect(Rect2(box.position.x + 10, y + 13.0, box.size.x - 20, 3.0), CHOICE)
 
 
 ## What the hand is worth, and who has taken each of its three tricks.
 func _draw_value(canvas: Node2D) -> void:
 	var box: Rect2 = _metrics["value"]
 	var value: int = _shown["value"]
-	_panel(canvas, box, PANEL, GOLD if value > 1 else Color.TRANSPARENT, 2 if value > 1 else 0)
+	Wood.slip(canvas, box, -0.03)
 	var middle := box.get_center().x
-	_text(canvas, Vector2(middle, box.position.y + 20), "Vale %d" % value, 26.0 if value > 1 else 22.0,
-			GOLD_SOFT if value > 1 else TEXT)
+	_text(canvas, Vector2(middle, box.position.y + 13), "Vale %d" % value, 17.0, BRICK if value > 1 else INK_WOOD)
 	var tricks: Array = _shown["tricks"]
 	for i in 3:
-		var at := Vector2(middle + (i - 1) * 34.0, box.position.y + 48)
+		var at := Vector2(middle + (i - 1) * 24.0, box.position.y + 32)
 		if i >= tricks.size():
-			canvas.draw_arc(at, 10.0, 0.0, TAU, 24, Color(MUTED, 0.6), 2.0, true)
+			canvas.draw_arc(at, 8.0, 0.0, TAU, 24, Color(SOFT_INK, 0.6), 1.5, true)
 		elif tricks[i] < 0: # tied: an equals sign
-			canvas.draw_circle(at, 11.0, Color("7f6cac"), true, -1.0, true)
-			canvas.draw_rect(Rect2(at + Vector2(-6, -4.5), Vector2(12, 3)), TEXT)
-			canvas.draw_rect(Rect2(at + Vector2(-6, 1.5), Vector2(12, 3)), TEXT)
+			canvas.draw_rect(Rect2(at + Vector2(-7, -4.5), Vector2(14, 3)), INK_WOOD)
+			canvas.draw_rect(Rect2(at + Vector2(-7, 1.5), Vector2(14, 3)), INK_WOOD)
 		elif _match_seat == null:
-			canvas.draw_circle(at, 11.0, GOLD, true, -1.0, true)
-			_text(canvas, at, _name_of(_shown["teams"][tricks[i]][0], 14.0, INF).left(1).to_upper(), 14.0, INK)
+			_text(canvas, at, _name_of(_shown["teams"][tricks[i]][0], 15.0, INF).left(1).to_upper(), 15.0, INK_WOOD)
 		elif tricks[i] == _first_side(): # taken: a tick
-			canvas.draw_circle(at, 11.0, GOLD, true, -1.0, true)
 			canvas.draw_polyline(PackedVector2Array(
-					[at + Vector2(-6, 0), at + Vector2(-2, 5), at + Vector2(6, -5)]), INK, 3.0, true)
+					[at + Vector2(-7, 0), at + Vector2(-2, 6), at + Vector2(8, -7)]), CHOICE, 3.5, true)
 		else: # lost: a cross
-			canvas.draw_circle(at, 11.0, DANGER, true, -1.0, true)
-			canvas.draw_line(at + Vector2(-5, -5), at + Vector2(5, 5), TEXT, 3.0, true)
-			canvas.draw_line(at + Vector2(-5, 5), at + Vector2(5, -5), TEXT, 3.0, true)
+			canvas.draw_line(at + Vector2(-6, -6), at + Vector2(6, 6), BRICK, 3.5, true)
+			canvas.draw_line(at + Vector2(-6, 6), at + Vector2(6, -6), BRICK, 3.5, true)
+
+
+## A back lying on the wood, turned by `angle`.
+func _lay_back(canvas: CanvasItem, at: Vector2, width: float, angle: float, alpha := 1.0) -> void:
+	var size := CardView.size_of(width)
+	var about := Rect2(-size / 2.0, size)
+	var baked: Dictionary = _art.face("", width)
+	canvas.draw_set_transform(at, angle)
+	_art.shadow(canvas, about, 0.0, angle, Transform2D(angle, at))
+	canvas.draw_texture_rect(baked["texture"], about, false, Color(1, 1, 1, alpha))
+	canvas.draw_set_transform(Vector2.ZERO)
 
 
 ## The label under the deck that names the manilha.
 func _manilha_rect() -> Rect2:
-	var high := CardView.size_of(_metrics["card"] * 0.86).y
-	return Rect2(_metrics["deck"] + Vector2(-44, high / 2.0 + 1.0), Vector2(88, 42))
+	var high := CardView.size_of(_metrics["deck_card"]).y
+	return Rect2(_metrics["deck"] + Vector2(-44, high / 2.0 + 12.0), Vector2(104, 28))
 
 
 ## The deck beside the vira, and the word for which rank is the strongest in this hand.
 func _draw_deck(canvas: Node2D) -> void:
 	var deck: Vector2 = _metrics["deck"]
-	var width: float = _metrics["card"] * 0.86
-	var size := CardView.size_of(width)
+	var width: float = _metrics["deck_card"]
 	for i in 3:
-		var at := deck + Vector2(-20 + i * 2.0, -i * 2.0)
-		var baked: Dictionary = _art.face("", width)
-		canvas.draw_texture_rect(baked["texture"], Rect2(at - size / 2.0, size), false)
-	var below := deck + Vector2(0, size.y / 2.0 + 12.0)
+		_lay_back(canvas, deck + Vector2(-2.0 + i * 1.2, -i * 1.8), width, 0.0)
 	var tag := _manilha_rect()
-	_panel(canvas, tag, PANEL)
-	_text(canvas, below, "Manilha", 16.0, MUTED)
-	# The same star marks the manilhas on the cards.
-	_text(canvas, below + Vector2(-9, 18), _shown["manilha"], 20.0, GOLD_SOFT)
-	_star(canvas, below + Vector2(13, 18), 9.0)
+	Wood.slip(canvas, tag, -0.02)
+	_text(canvas, tag.get_center(), "Manilha: %s" % _shown["manilha"], 17.0, INK_WOOD)
 
 
-func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String) -> void:
-	var turn := _turn_of(seat)
-	var alpha := 1.0 if _connected(seat) else 0.5
-	var won := _ended() and _winners().has(seat)
-	_panel(canvas, box, Color(INK, 0.86 * alpha), GOLD if won else TURN if turn else Color.TRANSPARENT,
-			3 if turn or won else 0)
-	var middle := box.get_center().x
-	var partner := _duplas() and _your_seat != null and _is_you(_your_seat) and side == "top"
-	var width := box.size.x - 8.0
-	var lines := _name_lines(seat, 17.0, width) if side in ["left", "right"] \
-			else PackedStringArray([_name_of(seat, 17.0, width)])
-	for i in lines.size():
-		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 17.0, Color(TEXT, alpha))
-	# The cards they still hold, as backs.
-	var back := 16.0 # small enough to leave the note clear of the foot
-	var size := CardView.size_of(back)
-	var y := box.position.y + 26.0 + NAME_STEP * (lines.size() - 1)
-	var baked: Dictionary = _art.face("", back)
+## Another seat: its backs fanned by the edge, and its name on a slip. A violet frame says it is to act.
+func _draw_seat(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String) -> void:
+	var alpha := 1.0 if _connected(seat) else 0.55
+	var wide := 62.0 if side == "top" else 30.0
+	var fan := Vector2(box.get_center().x, box.position.y - 40.0 if side == "top" else box.end.y + 26.0)
 	for i in cards:
-		var at := Vector2(middle + (i - (cards - 1) / 2.0) * (back + 3.0) - back / 2.0, y)
-		canvas.draw_texture_rect(baked["texture"], Rect2(at, size), false, Color(1, 1, 1, alpha))
-	var note := "parceiro" if partner else ""
+		var turn := (i - (cards - 1) / 2.0) * 0.13
+		_lay_back(canvas, fan + Vector2(turn * wide * 4.0, absf(turn) * 14.0), wide, turn, alpha)
+	var said := _name_of(seat, 19.0, box.size.x - 14.0)
+	var width := clampf(_text_width(said, 19.0) + 30.0, 64.0, box.size.x)
+	var slip := Rect2(box.get_center() - Vector2(width / 2.0, box.size.y / 2.0), Vector2(width, box.size.y))
+	Wood.slip(canvas, slip, -0.015 if side != "right" else 0.02)
+	if _turn_of(seat):
+		canvas.draw_rect(slip.grow(1.0), CHOICE, false, 3.0)
+	var note := ""
+	if _duplas() and _match_seat != null and _is_you(_match_seat) and side == "top":
+		note = "parceiro"
 	if not _connected(seat):
 		note = "sem conexão"
-	if won:
-		note = "venceu"
+	_text(canvas, box.get_center(), said, 19.0, Color(INK_WOOD, alpha))
 	if not note.is_empty():
-		_text(canvas, Vector2(middle, box.end.y - 13.0), note, 14.0, Color(GOLD_SOFT, alpha))
+		_tag(canvas, Vector2(box.get_center().x, box.end.y + 12.0), note, PAPER, INK_WOOD, 14.0)
 
 
 func _turn_of(seat: int) -> bool:
@@ -644,7 +655,7 @@ func _draw_over(canvas: Node2D) -> void:
 	if _shown.is_empty():
 		return
 	_draw_marks(canvas)
-	_draw_status(canvas)
+	_status_pill(canvas, Vector2.ZERO, _status()[0], false)
 	_draw_buttons(canvas)
 
 
@@ -657,22 +668,23 @@ func _draw_marks(canvas: Node2D) -> void:
 		var at: Vector2 = _metrics["slots"][side]
 		var half := CardView.size_of(_metrics["card"]).y / 2.0
 		if entry["card"].is_empty():
-			_tag(canvas, at, "coberta", PANEL, TEXT)
+			_tag(canvas, at, "coberta", PAPER, INK_WOOD)
 		if entry["seat"] == _won:
-			_tag(canvas, at + Vector2(0, half - 4.0), "Leva!", GOLD, INK)
+			_tag(canvas, at + Vector2(0, half - 6.0), "Leva!", PAPER, INK_WOOD, 19.0)
 	if _tied:
-		_tag(canvas, _metrics["heart"], "Empatou", TEXT, INK)
+		_tag(canvas, _metrics["heart"], "Empatou", PAPER, INK_WOOD, 19.0)
 	if _shown["phase"] == "eleven" and not _shown["partner"].is_empty():
 		var middle: Vector2 = _metrics["heart"]
 		var half := CardView.size_of(_metrics["card"]).y / 2.0
-		_tag(canvas, middle - Vector2(0, half + 16.0), "Cartas do parceiro", PANEL, TEXT)
+		_tag(canvas, middle - Vector2(0, half + 16.0), "Cartas do parceiro", PAPER, INK_WOOD)
 
 
 ## The cards that carry the manilha star now: those of its rank, at rest. The vira is the one before it.
 func _starred() -> Array:
 	return _at_rest().filter(func(id: String) -> bool:
 		var card: String = _nodes[id].card
-		return id != "vira" and not card.is_empty() and card.left(card.length() - 1) == _shown["manilha"])
+		return id != "vira" and _nodes[id].face_up == 1.0 and not card.is_empty() \
+				and card.left(card.length() - 1) == _shown["manilha"])
 
 
 ## The sentence that says whose turn it is and what is asked; gold when it is this person's.
@@ -740,6 +752,3 @@ func _end_words(outcome: String) -> String:
 		return _end_name(seat, " e  venceram", winners.size())))
 
 
-func _draw_status(canvas: Node2D) -> void:
-	var said := _status()
-	_status_pill(canvas, _metrics["status"], said[0], said[1], _ended() and _outcome() == "win")

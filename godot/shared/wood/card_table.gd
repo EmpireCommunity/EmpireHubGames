@@ -1,0 +1,272 @@
+extends "res://shared/card_table.gd"
+## A card table on the wood (README.md): wooden felt, card stock, the sentence and the choices on a paper at your side,
+## calls on paper, and the end thrown on the table. A game extends this and keeps only its own rules and layout.
+
+const Wood := preload("res://shared/wood/wood.gd")
+const Ending := preload("res://shared/wood/ending.gd")
+const WoodCards := preload("res://shared/wood/cards.gd")
+const PAINT := {"go": "violet", "call": "brick", "stop": "tan", "quiet": "tan"} # a button's style to its block
+const INK_WOOD := Wood.INK
+const PAPER := Wood.PAPER
+const ON_BLOCK := Wood.ON_BLOCK
+const CHOICE := Wood.CHOICE
+const BRICK := Wood.BRICK
+const SOFT_INK := Wood.SOFT_INK
+const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
+
+var _ending := Ending.new() # how the match ends on screen
+var _paper_words := {} # {title, why} the end has said; {} while the match goes
+var _heavy := FontVariation.new()
+
+
+func _init() -> void:
+	_art.free()
+	_art = WoodCards.new()
+
+
+func _ready() -> void:
+	super()
+	_bold.base_font = Wood.FACE
+	_bold.variation_embolden = 0.0
+	_heavy.base_font = Wood.HEAVY
+	add_child(_ending)
+
+
+## A sentence on one line, or broken near its middle when it does not fit.
+func _two_lines(said: String, size: float, room: float) -> PackedStringArray:
+	if _text_width(said, size) <= room:
+		return PackedStringArray([said])
+	var cut := said.rfind(" ", said.length() / 2 + 4)
+	if cut <= 0:
+		cut = said.find(" ")
+	if cut <= 0:
+		return PackedStringArray([said])
+	return PackedStringArray([said.left(cut), said.substr(cut + 1)])
+
+
+## Where the paper at your side lies; each game says.
+func _sheet_box() -> Rect2:
+	var design := _design_size()
+	return Rect2(6.0, design.y - 124.0, design.x - 12.0, 118.0)
+
+
+## Where the paper of the end lands, and the cards beside the deciding one, which give way to it.
+func _end_at() -> Vector2:
+	return _design_size() / 2.0
+
+
+func _end_neighbours() -> Array:
+	return []
+
+
+## The ring of a card that can be played, only when some cannot: a whole hand is not outlined.
+func _ring_of(can: bool, playable: int, held: int) -> Color:
+	return CHOICE if can and playable < held else Color.TRANSPARENT
+
+
+func before_update(message: Dictionary) -> void:
+	super(message)
+	_put_paper_away()
+
+
+## Before the next update lays the nodes: the end lets go of them.
+func _put_paper_away() -> void:
+	_paper_words = {}
+	_ending.stop()
+
+
+## A phone turned: the end lets go, the table puts its nodes where the new layout has them, and the end is laid again
+## at rest, with the words and the paper cut for the new width.
+func _resize() -> void:
+	var ended := not _paper_words.is_empty()
+	_ending.stop()
+	super()
+	if ended:
+		_throw_paper(false, false)
+
+
+## The big words are a weight heavier.
+func _shout(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Color) -> void:
+	var usual := _bold
+	_bold = _heavy
+	_text(canvas, at, text, size, color)
+	_bold = usual
+
+
+## No yellow line: the paper at your side says whose turn it is.
+func _turn_spot() -> Vector2:
+	return Vector2.INF
+
+
+## The end is a paper thrown on the table, with the deciding card slapped down under it; no shared effect.
+func _play_end() -> void:
+	if _replayed:
+		_throw_paper(false)
+	else:
+		_later(maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0), _throw_paper.bind(not _reduced))
+
+
+## Held after the last card rests for as long as the longest end takes.
+func _end_pause() -> float:
+	return Ending.LIFE["win"] - Effects.LIFE["win"]
+
+
+func _throw_paper(motion: bool, heard := true) -> void:
+	var outcome := _outcome()
+	var moment := "win" if _winner_seat() >= 0 else "tie"
+	if outcome != "":
+		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
+	_paper_words = {"title": _end_words(outcome), "why": ENDED.get(_result.get("reason", ""), "")}
+	var card := _end_piece()
+	var options := {"small": _paper_words["why"], "motion": motion, "room": _design_size().x - 40.0,
+			"others": _end_neighbours().filter(func(node: Node2D) -> bool: return node != card)}
+	if card:
+		options["piece"] = card
+		options["reach"] = CardView.size_of(card.width) / 2.0
+	if heard and not _replayed:
+		options["sound"] = _sounds.play
+	_ending.play(moment, _paper_words["title"], _end_at(), options)
+	_over.queue_redraw()
+
+
+## The finished trick turns over on its way back into the deck at `to`, shrinking to the deck's `width`; with reduced
+## motion it is just gone. Returns how long it takes.
+func _gather(ids: Array, to: Vector2, width: float, motion: bool) -> float:
+	var sent := 0
+	for id: String in ids:
+		var node: Node2D = _nodes.get(id)
+		if node == null:
+			continue
+		if _motion.has(id):
+			_motion[id].kill()
+			_motion.erase(id)
+		_nodes.erase(id)
+		if not motion:
+			node.queue_free()
+			continue
+		var wait := sent * Wood.GATHER_GAP
+		var back := node.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		back.tween_property(node, "position", to, Wood.GATHER).set_delay(wait)
+		back.tween_property(node, "rotation", 0.0, Wood.GATHER).set_delay(wait)
+		back.tween_property(node, "scale", Vector2.ONE * width / node.width, Wood.GATHER).set_delay(wait)
+		back.tween_property(node, "face_up", -1.0, Wood.GATHER).set_delay(wait) # edge on at the half
+		back.chain().tween_callback(node.queue_free)
+		sent += 1
+	return Wood.GATHER + (sent - 1) * Wood.GATHER_GAP if sent else 0.0
+
+
+## The card lies on its back until `after` seconds from now, then turns.
+func _turn_over(id: String, after: float) -> void:
+	var node: Node2D = _nodes.get(id)
+	if node == null:
+		return
+	node.face_up = -1.0
+	var turn := node.create_tween()
+	turn.tween_property(node, "face_up", 1.0, Wood.TURN_TIME).set_delay(after).set_trans(Tween.TRANS_CUBIC) \
+			.set_ease(Tween.EASE_IN_OUT)
+	turn.finished.connect(_over.queue_redraw) # the manilha's star waits for the face
+
+
+func _draw_felt(canvas: Node2D) -> void:
+	Wood.table(canvas, _visible.grow(2.0))
+
+
+func _tag(canvas: CanvasItem, at: Vector2, text: String, _fill: Color, ink: Color, size := 17.0) -> void:
+	var width := _text_width(text, size) + 22.0
+	Wood.slip(canvas, Rect2(at - Vector2(width / 2.0, size * 0.85), Vector2(width, size * 1.7)), -0.025)
+	_text(canvas, at, text, size, BRICK if ink == BRICK else INK_WOOD)
+
+
+## The mark of a manilha, in the table's violet.
+func _star(canvas: CanvasItem, at: Vector2, radius: float) -> void:
+	var points := PackedVector2Array()
+	for i in 10:
+		var reach := radius if i % 2 == 0 else radius * 0.48
+		points.append(at + Vector2(0, -reach).rotated(TAU * i / 10.0))
+	canvas.draw_colored_polygon(points, CHOICE)
+	points.append(points[0])
+	canvas.draw_polyline(points, PAPER, 1.5, true)
+
+
+## The paper at your side: what is asked or whose turn it is, and the blocks under it.
+func _sheet_rect() -> Rect2:
+	var box := _sheet_box()
+	if _buttons.is_empty():
+		return Rect2(box.position.x, box.end.y - SHEET_STRIP, box.size.x, SHEET_STRIP)
+	return box
+
+
+## The sentence a card table says goes on the paper at your side, not where the felt's pill stood; once the paper of
+## the end is down it says nothing.
+func _status_pill(canvas: CanvasItem, _at: Vector2, text: String, _mine: bool, _won := false) -> void:
+	var said := "" if not _paper_words.is_empty() else text
+	if said.is_empty() and _buttons.is_empty():
+		return
+	var box := _sheet_rect()
+	Wood.slip(canvas, box)
+	var at := Vector2(box.position.x + 14.0, box.position.y + (box.size.y / 2.0 if _buttons.is_empty() else 25.0))
+	var room := box.size.x - 24.0
+	var size := _fit_size(said, 22.0, room, 17.0)
+	var lines := _two_lines(said, size, room)
+	for i in lines.size():
+		_text(canvas, at + Vector2(0, (i - (lines.size() - 1) / 2.0) * size * 1.15), lines[i],
+				_fit_size(lines[i], size, room, 13.0), INK_WOOD, -1)
+
+
+func _draw_buttons(canvas: Node2D) -> void:
+	for button in _buttons:
+		var rect: Rect2 = button["rect"]
+		var down: bool = _pressed == button["id"] or button["held"]
+		var style: String = button["style"]
+		var ink := INK_WOOD if style in ["stop", "quiet"] else ON_BLOCK
+		var face := Wood.block(canvas, rect, PAINT[style], down)
+		if button["held"]:
+			canvas.draw_rect(face.grow(1.0), CHOICE, false, 3.0)
+		var sub: String = button["sub"]
+		var centre := face.get_center() - Vector2(0, 0 if sub.is_empty() else 8)
+		_text(canvas, centre, button["label"], _fit_size(button["label"], 22.0, rect.size.x - 8.0, 14.0), ink)
+		if not sub.is_empty():
+			_text(canvas, centre + Vector2(0, 19), sub, _fit_size(sub, 15.0, rect.size.x - 6.0, 13.0), ink)
+
+
+## The blocks of the sheet, side by side at its foot, from the right: each {id, label, style, sub, held?}. The way
+## on is wider than the others, and a block alone does not take the whole paper.
+func _row(blocks: Array) -> void:
+	var box := _sheet_box()
+	var gap := 8.0
+	var weights := blocks.map(func(block: Array) -> float: return 1.35 if block[2] == "go" else 1.0)
+	var whole: float = weights.reduce(func(sum: float, weight: float) -> float: return sum + weight, 0.0)
+	var room := box.size.x - 24.0 - gap * (blocks.size() - 1)
+	var one := minf(room / maxf(whole, 1.0), 180.0)
+	var high := 58.0 if box.size.y >= 110.0 else 50.0
+	var x := box.end.x - 12.0 - one * whole - gap * (blocks.size() - 1)
+	for i in blocks.size():
+		var block: Array = blocks[i]
+		var width: float = one * weights[i]
+		_button(block[0], Rect2(x, box.end.y - high - 8.0, width, high), block[1], block[2], block[3],
+				block.size() > 4 and block[4])
+		x += width + gap
+
+
+## The call, on a paper of its own: brick on stock, thrown down a little askew.
+func _call_box() -> Dictionary:
+	var title: String = _call_text["title"]
+	var sub: String = _call_text["sub"]
+	var room := _design_size().x * 0.62
+	var size := _fit_size(title, _call_text["size"], room - 24.0, 24.0)
+	var small := _fit_size(sub, 18.0, room - 20.0, 13.0)
+	var width := maxf(_text_width(title, size), _text_width(sub, small)) + 36.0
+	var height := size * 1.35 + (26.0 if not sub.is_empty() else 0.0)
+	var up := height / 2.0 if sub.is_empty() else size * 0.7
+	return {"rect": Rect2(-width / 2.0, -up, width, height), "size": size, "small": small}
+
+
+func _draw_call() -> void:
+	if _call_text.is_empty():
+		return
+	var box := _call_box()
+	var rect: Rect2 = box["rect"]
+	Wood.slip(_call, rect, -0.07)
+	_shout(_call, Vector2.ZERO, _call_text["title"], box["size"], BRICK)
+	if not _call_text["sub"].is_empty():
+		_text(_call, Vector2(0, box["size"] * 0.62 + 10.0), _call_text["sub"], box["small"], INK_WOOD)
