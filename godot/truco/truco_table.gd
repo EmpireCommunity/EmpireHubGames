@@ -33,13 +33,13 @@ const WIDE := {
 	"ask_size": 46.0, "spread": 96.0, "sheet": Rect2(552, 374, 242, 120),
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 282), "card": 104.0, "hand": Vector2(195, 424), "hand_card": 108.0,
-	"slots": {"bottom": Vector2(195, 300), "right": Vector2(248, 282), "top": Vector2(195, 258), "left": Vector2(142, 282)},
-	"chips": {"top": Rect2(130, 48, 130, 32), "left": Rect2(4, 250, 82, 32), "right": Rect2(304, 250, 82, 32),
+	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "hand": Vector2(195, 424), "hand_card": 122.0,
+	"slots": {"bottom": Vector2(195, 266), "right": Vector2(250, 252), "top": Vector2(195, 232), "left": Vector2(140, 252)},
+	"chips": {"top": Rect2(130, 48, 130, 32), "left": Rect2(4, 236, 82, 32), "right": Rect2(304, 236, 82, 32),
 			"bottom": Rect2(130, 352, 130, 32)},
 	"score": Rect2(272, 62, 112, 82), "value": Rect2(272, 152, 112, 44), "status": Vector2(195, 540),
-	"deck": Vector2(52, 130), "deck_card": 62.0, "call": Vector2(268, 232), "call_size": 56.0, "ask": Vector2(268, 232),
-	"ask_size": 46.0, "spread": 104.0, "sheet": Rect2(6, 516, 378, 118),
+	"deck": Vector2(58, 128), "deck_card": 80.0, "call": Vector2(268, 224), "call_size": 56.0, "ask": Vector2(268, 224),
+	"ask_size": 46.0, "spread": 112.0, "sheet": Rect2(6, 516, 378, 118),
 }
 const SQUARE := {
 	"size": Vector2(500, 500), "heart": Vector2(250, 196), "card": 76.0, "hand": Vector2(250, 326), "hand_card": 84.0,
@@ -75,7 +75,6 @@ var _won := -1 # the seat whose card takes the trick being shown
 var _tied := false
 var _end_paper := Node2D.new() # the paper thrown over the table when the match ends
 var _ending := {} # {title, why, ink} written on it; {} while the match goes
-var _window := Node2D.new() # the window's falloff, over the cards and under the words
 var _heavy := FontVariation.new()
 
 
@@ -89,9 +88,6 @@ func _ready() -> void:
 	_bold.base_font = WoodCards.FACE
 	_bold.variation_embolden = 0.0
 	_heavy.base_font = WoodCards.HEAVY
-	_window.z_index = 9
-	_window.draw.connect(func() -> void: _window.draw_texture_rect(LIGHT, _visible.grow(2.0), false))
-	add_child(_window)
 	_end_paper.z_index = 22
 	_end_paper.draw.connect(_draw_end_paper)
 	add_child(_end_paper)
@@ -105,11 +101,6 @@ func before_update(message: Dictionary) -> void:
 func _put_paper_away() -> void:
 	_ending = {}
 	_end_paper.queue_redraw()
-
-
-func _set_visible_area(area: Rect2) -> void:
-	super(area)
-	_window.queue_redraw()
 
 
 ## The big words are a weight heavier.
@@ -517,6 +508,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 			at.y -= 24.0
 		_rests[i] = at
 		goals[_hand_id(i, hand[i])] = {"card": hand[i], "position": at, "width": big,
+				"rotation": (i - (hand.size() - 1) / 2.0) * 0.05,
 				"ring": CHOICE if can else Color.TRANSPARENT, "dim": can and _covering, "z": 4, "delay": i * DEAL_STEP}
 		if can:
 			var size := CardView.size_of(big)
@@ -559,16 +551,23 @@ func _build_buttons(offer: Dictionary) -> void:
 		_row(row)
 
 
-## The blocks of the sheet, side by side at its foot: each {id, label, style, sub, held?}.
+## The blocks of the sheet, side by side at its foot, from the right: each {id, label, style, sub, held?}. The way
+## on is wider than the others, and a block alone does not take the whole paper.
 func _row(blocks: Array) -> void:
 	var box: Rect2 = _metrics["sheet"]
 	var gap := 8.0
-	var width := (box.size.x - 24.0 - gap * (blocks.size() - 1)) / maxi(blocks.size(), 1)
+	var weights := blocks.map(func(block: Array) -> float: return 1.35 if block[2] == "go" else 1.0)
+	var whole: float = weights.reduce(func(sum: float, weight: float) -> float: return sum + weight, 0.0)
+	var room := box.size.x - 24.0 - gap * (blocks.size() - 1)
+	var one := minf(room / maxf(whole, 1.0), 180.0)
 	var high := 58.0 if box.size.y >= 110.0 else 50.0
+	var x := box.end.x - 12.0 - one * whole - gap * (blocks.size() - 1)
 	for i in blocks.size():
 		var block: Array = blocks[i]
-		_button(block[0], Rect2(box.position.x + 12.0 + i * (width + gap), box.end.y - high - 8.0, width, high),
-				block[1], block[2], block[3], block.size() > 4 and block[4])
+		var width: float = one * weights[i]
+		_button(block[0], Rect2(x, box.end.y - high - 8.0, width, high), block[1], block[2], block[3],
+				block.size() > 4 and block[4])
+		x += width + gap
 
 
 # --- input --------------------------------------------------------------------
@@ -629,6 +628,7 @@ func _draw_felt(canvas: Node2D) -> void:
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
 	canvas.draw_texture_rect(WOOD, Rect2(area.position / unit, area.size / unit), true)
 	canvas.draw_set_transform(Vector2.ZERO)
+	canvas.draw_texture_rect(LIGHT, area, false) # the window's falloff
 
 
 ## A slip of paper lying on the wood, `angle` as it was put down.
@@ -742,14 +742,17 @@ func _draw_deck(canvas: Node2D) -> void:
 func _draw_seat(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String) -> void:
 	var alpha := 1.0 if _connected(seat) else 0.55
 	var won := _ended() and _winners().has(seat)
-	var wide := 58.0 if side == "top" else 34.0
-	var fan := Vector2(box.get_center().x, box.position.y - 40.0 if side == "top" else box.end.y + 34.0)
+	var wide := 62.0 if side == "top" else 30.0
+	var fan := Vector2(box.get_center().x, box.position.y - 40.0 if side == "top" else box.end.y + 26.0)
 	for i in cards:
 		var turn := (i - (cards - 1) / 2.0) * 0.13
 		_lay_back(canvas, fan + Vector2(turn * wide * 4.0, absf(turn) * 14.0), wide, turn, alpha)
-	_slip(canvas, box, -0.015 if side != "right" else 0.02)
+	var said := _name_of(seat, 19.0, box.size.x - 14.0)
+	var width := clampf(_text_width(said, 19.0) + 30.0, 64.0, box.size.x)
+	var slip := Rect2(box.get_center() - Vector2(width / 2.0, box.size.y / 2.0), Vector2(width, box.size.y))
+	_slip(canvas, slip, -0.015 if side != "right" else 0.02)
 	if _turn_of(seat):
-		canvas.draw_rect(box.grow(1.0), CHOICE, false, 3.0)
+		canvas.draw_rect(slip.grow(1.0), CHOICE, false, 3.0)
 	var note := ""
 	if _duplas() and _match_seat != null and _is_you(_match_seat) and side == "top":
 		note = "parceiro"
@@ -757,7 +760,6 @@ func _draw_seat(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 		note = "sem conexão"
 	if won:
 		note = "venceu"
-	var said := _name_of(seat, 19.0, box.size.x - 14.0)
 	_text(canvas, box.get_center(), said, 19.0, Color(INK_WOOD, alpha))
 	if not note.is_empty():
 		_tag(canvas, Vector2(box.get_center().x, box.end.y + 12.0), note, PAPER, INK_WOOD, 14.0)
