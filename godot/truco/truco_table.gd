@@ -54,21 +54,7 @@ var _pending_index := -1
 var _last_index := -1
 var _won := -1 # the seat whose card takes the trick being shown
 var _tied := false
-
-
-func _init() -> void:
-	_art.free()
-	_art = WoodCards.new()
-
-
-func _ready() -> void:
-	super()
-	_bold.base_font = Wood.FACE
-	_bold.variation_embolden = 0.0
-	_heavy.base_font = Wood.HEAVY
-	_end_paper.z_index = 22
-	_end_paper.draw.connect(_draw_end_paper)
-	add_child(_end_paper)
+var _animated := false # the last update came to be watched, not to restore a table
 
 
 # --- messages -----------------------------------------------------------------
@@ -82,6 +68,7 @@ func apply_update(message: Dictionary) -> void:
 		failed.emit("malformed truco update")
 		return
 	var events := Model.events(message["events"])
+	_animated = message["animate"]
 	var after := view.duplicate(true)
 	after["hand"] = secret.get("hand", [])
 	after["partner"] = secret.get("partner", [])
@@ -119,7 +106,7 @@ func apply_update(message: Dictionary) -> void:
 ## The table as the update leaves it, with what this person may do now.
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
 	# The last trick stays on the table, under the paper of the end.
-	if state["phase"] == "over" and not _shown.is_empty():
+	if state["phase"] == "over" and _animated and not _shown.is_empty():
 		state["trick"] = _shown["trick"]
 	_shown = state
 	_won = -1
