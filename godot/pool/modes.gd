@@ -72,6 +72,35 @@ static func versus(view: Dictionary, on_table: Array, your_seat: Variant) -> Dic
 	return {"players": players, "balls": balls}
 
 
+const ENDINGS := {
+	"eight_early": "A 8 caiu antes da hora", "eight_wrong_pocket": "A 8 caiu na caçapa errada",
+	"eight_with_foul": "A 8 caiu em tacada com falta", "third_foul": "Terceira falta seguida",
+}
+
+
+## The reason under the winner, from the view's "ended"; "" when the table has nothing to add.
+static func ending(view: Dictionary) -> String:
+	var how: String = view.get("ended", "")
+	if ENDINGS.has(how):
+		return ENDINGS[how]
+	if how != "points" and how != "cleared":
+		return ""
+	if view["mode"] == BRASILEIRA and view["scores"].size() > 1:
+		var points: Array = view["scores"].map(func(entry: Dictionary) -> int: return entry["value"])
+		points.sort()
+		return "%d a %d pontos" % [points[-1], points[0]]
+	return "A 9 caiu" if view["mode"] == "bola-9" else "A 8 caiu na caçapa cantada"
+
+
+## "Caiu a 3", "Caíram a 3 e a 5": what dropped, for who saw no ball move.
+static func potted(numbers: Array) -> String:
+	if numbers.is_empty():
+		return ""
+	var named: Array = numbers.map(func(n: int) -> String: return "a %d" % n)
+	var last: String = named.pop_back()
+	return "Caiu %s" % last if named.is_empty() else "Caíram %s e %s" % [", ".join(named), last]
+
+
 ## Why the turn passed. `who` is empty for this person's own foul.
 static func foul_line(code: String, who: String) -> String:
 	if code == "rebreak":

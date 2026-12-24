@@ -62,7 +62,7 @@ largura e de 500 a 640 de altura, conforme o espaço.
 | Passar | A palavra | 800 ms | `knock` | Igual |
 | Jogada recusada | A peça volta e balança 6 unidades | 160 ms | `refused` | Já no lugar |
 | Fim da mão | A chamada com o placar | até a próxima distribuição | `round` | Sem entrada |
-| Vitória `*` | A luz abre no vencedor, a peça que decidiu salta e pousa, anel dourado, losangos em duas levas | 1,1 s | `win` | Luz, anel e palavras, parados |
+| Vitória `*` | A luz abre no vencedor, a peça que decidiu salta e pousa, anel dourado, losangos em duas levas, o brasão de latão atrás das palavras | 1,1 s | `win` | Luz, anel e palavras, parados |
 | Derrota `*` | A mesa escurece a partir das bordas, e nomes e placar continuam legíveis | 1,1 s | `loss` | Escura, parada |
 | Empate `*` | Duas barras iguais abrem do centro para os dois lados | 1,1 s | `tie` | Barras e palavras, paradas |
 
@@ -74,6 +74,8 @@ A curva é `cubic-bezier(.16, 1, .3, 1)`: chega rápido e assenta devagar. Traje
 1. O efeito começa quando a última jogada parou. A mesa segura `animated` por `delay + LIFE[momento]`. O fim leva 1,2 s de
    alvo e 2 s no máximo, contados do repouso da última jogada, não da chegada da atualização: uma captura dupla ou uma
    caminhada no ludo pode demorar mais.
+   Só o dominó passa dos 2 s: segura `animated` por cerca de 2,8 s, para as últimas mãos ficarem 1,5 s à vista antes da
+   janela do hub.
 2. Quem dispara é o `result`, nunca a `view`: desistência e tempo esgotado não têm evento próprio. Nesses casos `animated`
    já foi enviado, e o efeito cabe no 1,2 s que o hub espera.
 3. O momento sai do `outcome` do lugar `_match_seat`: `win`, `loss`, ou `draw`, que é `tie`. Nunca de `_winner_seat()`, que
@@ -96,7 +98,7 @@ O fim toca um som só: `win`, `loss` ou `tie`, sem `points` junto.
 O hub pode pedir `quality: "light"` para um celular fraco. Sem o campo, vale a alta. A troca é na hora.
 
 - **Menos pixels:** no máximo 1,5 do canvas para cada um da página. O texto continua nítido.
-- **Efeitos:** a vitória fica sem a luz e sem os losangos. Anel, palavras, peça que salta e som continuam.
+- **Efeitos:** a vitória fica sem a luz, sem os losangos e sem o brasão. Anel, palavras, peça que salta e som continuam.
 
 | Quadros por segundo, tela de densidade 3 | Alta | Leve |
 |---|---|---|

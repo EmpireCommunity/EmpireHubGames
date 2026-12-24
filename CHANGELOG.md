@@ -15,6 +15,7 @@
 
 ### Added
 
+- Art made for the project (`godot/art`): jack, queen and king for the cards, and the emblem of the win.
 - Light quality, when the hub asks for it (`settings`, `quality: "light"`): at most 1.5 canvas pixels for each one of the
   page, and no lamp or flying diamonds in the win.
 - Ludo: the last move stays marked (where it left and the pawn that made it), the table says who rolls again and why,
@@ -52,6 +53,10 @@
 
 ### Changed
 
+- Pool: the table says whose turn it is and how to shoot (also on a phone), why the match ended, the tie decider and
+  what dropped when nothing moves; the called pocket is seen by everyone. A shot can be taken whole by keyboard (pocket
+  1 to 6, spin on W A S D, ball in hand with B). Respotted balls fade in, the kitchen is shaded, a dropped ball rings
+  its pocket, and a refused or pocket-less shot says so.
 - Domino: the table says whose turn it is ("Sua vez", "Vez de …", what to do when nothing fits), who won and why a tap
   did nothing; a watcher sees the name of the bottom seat. The result says who went out or why the table closed, shows
   the tiles and pips left in every mode, waits for the last tile and closes with a tap. New hands are dealt in motion,
