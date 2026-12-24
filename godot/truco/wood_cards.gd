@@ -80,7 +80,7 @@ func _suit(canvas: CanvasItem, suit: String, at: Vector2, size: float, ink: Colo
 	var box := Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size)
 	var source := Rect2(Vector2(cell.x * ORDER.find(suit), 0), cell)
 	if turned:
-		box = Rect2(box.position + box.size, -box.size)
+		box = Rect2(box.position, -box.size) # a negative size flips in place
 	canvas.draw_texture_rect_region(SUIT_STRIP, box, source, ink)
 
 

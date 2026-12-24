@@ -133,8 +133,8 @@ func _throw_paper(motion: bool) -> void:
 		_sounds.play(moment)
 	_ending = {"title": _end_words(outcome), "why": ENDED.get(_result.get("reason", ""), ""),
 			"ink": CHOICE if moment == "win" else INK_WOOD}
-	var box: Rect2 = _metrics["sheet"]
-	var at := Vector2(_design_size().x / 2.0, box.position.y - 56.0)
+	# Over the lower part of the last trick.
+	var at := Vector2(_design_size().x / 2.0, _metrics["heart"].y + CardView.size_of(_metrics["card"]).y * 0.55)
 	_end_paper.position = at
 	_end_paper.rotation = -0.05
 	_end_paper.scale = Vector2.ONE
@@ -201,10 +201,9 @@ func apply_update(message: Dictionary) -> void:
 
 ## The table as the update leaves it, with what this person may do now.
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
-	# The card that took the last trick stays on the table, for the end.
-	if state["phase"] == "over" and _won >= 0 and not _shown.is_empty():
-		var winner := _won
-		state["trick"] = _shown["trick"].filter(func(entry: Dictionary) -> bool: return entry["seat"] == winner)
+	# The last trick stays on the table, under the paper of the end.
+	if state["phase"] == "over" and not _shown.is_empty():
+		state["trick"] = _shown["trick"]
 	_shown = state
 	_won = -1
 	_tied = false
@@ -222,8 +221,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at + PLAY_HOLD
 		"trick":
 			_later(at + SEE_HOLD, _show_trick.bind(event["winner"], event["seat"]))
-			if after["phase"] == "over" and event["winner"] >= 0:
-				return at + SEE_HOLD + MOVE
+			if after["phase"] == "over": # the last trick stays, for the paper to lie on
+				return at + SEE_HOLD
 			var gone := at + SEE_HOLD + TRICK_HOLD
 			_later(gone, _sweep_trick.bind(event["seat"]))
 			return gone + MOVE
