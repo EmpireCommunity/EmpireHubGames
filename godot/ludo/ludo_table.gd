@@ -311,7 +311,7 @@ func _play(events: Array) -> float:
 	if events.is_empty():
 		_arrange(SETTLE)
 		_die_colour_of_turn()
-		return 0.0
+		return SETTLE
 	_motion = create_tween()
 	for event: Dictionary in events:
 		var player := Model.player(_view["players"], event["seat"])
