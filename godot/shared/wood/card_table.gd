@@ -226,8 +226,10 @@ func _not_yet(node: Node2D) -> void:
 	_sounds.play("refused")
 	var ring: Color = node.ring
 	node.ring = BRICK # also what is seen with reduced motion, and with the sound off
-	get_tree().create_timer(0.3).timeout.connect(func() -> void:
-		if is_instance_valid(node) and node.ring == BRICK:
+	var back := node.create_tween() # the card's own: it goes with the card
+	back.tween_interval(0.3)
+	back.tween_callback(func() -> void:
+		if node.ring == BRICK:
 			node.ring = ring)
 	if not _reduced:
 		_shake(node, node.position, 0.0)
