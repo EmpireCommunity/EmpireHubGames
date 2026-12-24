@@ -4,6 +4,9 @@
 
 ### Added
 
+- Chess table (`godot/chess`), for Xadrez and Relâmpago: pieces drawn in code, the board turned to whoever plays black,
+  legal squares, the last move, the king in check, the pieces each side lost, a choice of piece on promotion, castling and
+  en passant animated, and both bank clocks at their ends of the board.
 - The web build carries `index.wasm.br` (Brotli 11): the hub server sends the engine at about 6.8 MB.
 
 ### Fixed

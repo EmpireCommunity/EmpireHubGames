@@ -4,7 +4,7 @@ extends "res://shared/game_table.gd"
 
 const Model := preload("res://checkers/model.gd")
 const PathChoice := preload("res://checkers/path_choice.gd")
-const Geometry := preload("res://checkers/geometry.gd")
+const Geometry := preload("res://shared/board_geometry.gd")
 const Piece := preload("res://checkers/piece.gd")
 const Baked := preload("res://baked.gd")
 
@@ -26,9 +26,6 @@ const TITLES := {
 	"relampago": ["Relâmpago", "quem zerar o tempo", "perde"],
 	"perde-ganha": ["Perde-ganha", "quem ficar sem", "peças vence"],
 }
-const NOTE := Vector2(92, 34)
-const LOW_MS := 20_000 # a clock below this warns
-const WARNING := Color("ff8080")
 const DRAG_START := 8.0
 const MOVE := 0.22 # one step of the path
 const PATH_MAX := 0.9 # a long capture shortens its steps
@@ -47,8 +44,6 @@ var _nodes := {} # square -> Piece
 var _leaving: Array[Node2D] = [] # captured pieces on their way out
 var _in_flight := {"w": 0, "b": 0}
 var _motion: Tween
-var _turn_left := 0 # ms on the running clock when the hub last said
-var _turn_at := -1 # ticks of that moment, -1 when nothing runs
 var _second := -1
 var _prefix: Array = [] # empty: no piece chosen
 var _press := {}
@@ -68,19 +63,6 @@ func _ready() -> void:
 	super()
 
 
-func apply_table(message: Dictionary) -> void:
-	_turn_left = message.get("turnMsLeft", 0)
-	_turn_at = Time.get_ticks_msec()
-	super(message)
-
-
-func apply_result(message: Dictionary) -> void:
-	# The running clock stops where it was.
-	_turn_left = _time_left_of_turn(Time.get_ticks_msec())
-	_turn_at = -1
-	super(message)
-
-
 ## Only Relâmpago has something that moves on its own: redraw when the second shown changes, not every frame.
 func _process(_delta: float) -> void:
 	if _view.is_empty() or _view["mode"] != "relampago" or _turn_at < 0 or _turn_seats.is_empty():
@@ -89,17 +71,6 @@ func _process(_delta: float) -> void:
 	if second != _second:
 		_second = second
 		_underlay.queue_redraw()
-
-
-func _time_left_of_turn(now: int) -> int:
-	return _turn_left if _turn_at < 0 else maxi(0, _turn_left - (now - _turn_at))
-
-
-## A seat's clock: the one running for whoever plays, the bank the hub sent for the other.
-func _time_left(seat: int, now: int) -> int:
-	if _turn_seats.has(seat):
-		return _time_left_of_turn(now)
-	return _seats.get(seat, {}).get("bankMs", 0)
 
 
 ## The colour, "w" or "b", of whoever sits at the top or bottom end of the board.
@@ -124,19 +95,12 @@ func _draw_mode() -> void:
 		_text(_underlay, title, "%s: %s %s" % [lines[0], lines[1], lines[2]], 15, Palette.TEXT)
 	for note: String in ["top_note", "bottom_note"]:
 		var side := _side_at(note)
-		var rect := Rect2(_metrics[note] - NOTE / 2.0, NOTE)
-		var at := Vector2(rect.position.x + 28.0, rect.get_center().y)
 		if mode == "perde-ganha":
 			var left: int = PIECES_PER_SIDE - _taken()[side]
+			var at: Vector2 = _metrics[note] + Vector2(28.0 - CLOCK.x / 2.0, 0)
 			_text(_underlay, at, "%s %d" % ["falta" if left == 1 else "faltam", left], 15, Palette.TEXT, -1)
 			continue
-		var seat: int = _view["white" if side == "w" else "black"]
-		var ms := _time_left(seat, Time.get_ticks_msec())
-		var seconds := ceili(ms / 1000.0)
-		var low := ms < LOW_MS
-		_panel(_underlay, rect, Color("0d0a14", 0.85), Palette.TURN if _turn_seats.has(seat) else Color.TRANSPARENT, 2)
-		_text(_underlay, at, ("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60], 19,
-				WARNING if low else Palette.TEXT, -1)
+		_draw_clock(_underlay, _metrics[note], _view["white" if side == "w" else "black"])
 
 
 func _design_size() -> Vector2:
@@ -447,7 +411,7 @@ func _draw_piles() -> void:
 			Piece.draw_disc(_piles, at, _metrics["radius"], side)
 	if TITLES.has(_view["mode"]):
 		for note: String in ["top_note", "bottom_note"]:
-			Piece.draw_disc(_piles, _metrics[note] - Vector2(NOTE.x / 2.0 - 15.0, 0), 9.0, _side_at(note))
+			Piece.draw_disc(_piles, _metrics[note] - Vector2(CLOCK.x / 2.0 - 15.0, 0), 9.0, _side_at(note))
 
 
 ## The squares of a multiple capture carry their order along the path.

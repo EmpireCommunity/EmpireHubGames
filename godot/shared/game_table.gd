@@ -10,6 +10,9 @@ signal failed(message: String)
 const Palette := preload("res://shared/palette.gd")
 const Sounds := preload("res://shared/sounds.gd")
 
+const CLOCK := Vector2(92, 34)
+const LOW_MS := 20_000 # a clock below this warns
+
 var _seq := 0
 var _your_seat: Variant = null
 var _seats := {} # seat -> {name, connected}
@@ -22,6 +25,8 @@ var _settle_round := 0
 var _bold := FontVariation.new()
 var _feedback: Array[Tween] = [] # shakes, returns and the like, outside the main motion of a move
 var _sounds := Sounds.new()
+var _turn_left := 0 # ms on the running clock when the hub last said
+var _turn_at := -1 # ticks of that moment, -1 when nothing runs
 
 
 func _ready() -> void:
@@ -91,6 +96,8 @@ func apply_settings(message: Dictionary) -> void:
 
 
 func apply_table(message: Dictionary) -> void:
+	_turn_left = message.get("turnMsLeft", 0)
+	_turn_at = Time.get_ticks_msec()
 	# A table message right after an update must not cut its animation short.
 	var moved_seat: bool = typeof(message["yourSeat"]) != typeof(_your_seat) or message["yourSeat"] != _your_seat
 	_your_seat = message["yourSeat"]
@@ -117,11 +124,37 @@ func apply_preview(_message: Dictionary) -> void:
 
 
 func apply_result(_message: Dictionary) -> void:
-	# The hub shows the result; the table only stops offering moves.
+	# The hub shows the result; the table only stops offering moves, and the running clock stops where it was.
+	_turn_left = _time_left_of_turn(Time.get_ticks_msec())
+	_turn_at = -1
 	_cancel_input()
 	if not _legal.is_empty():
 		_legal.clear()
 		_refresh(false)
+
+
+# --- clocks -------------------------------------------------------------------
+
+func _time_left_of_turn(now: int) -> int:
+	return _turn_left if _turn_at < 0 else maxi(0, _turn_left - (now - _turn_at))
+
+
+## A seat's clock: the one running for whoever plays, the bank the hub sent for the other.
+func _time_left(seat: int, now: int) -> int:
+	if _turn_seats.has(seat):
+		return _time_left_of_turn(now)
+	return _seats.get(seat, {}).get("bankMs", 0)
+
+
+## One seat's clock in a panel of CLOCK size around `centre`; what says whose it is goes in its left part.
+func _draw_clock(canvas: CanvasItem, centre: Vector2, seat: int) -> void:
+	var rect := Rect2(centre - CLOCK / 2.0, CLOCK)
+	var ms := _time_left(seat, Time.get_ticks_msec())
+	var seconds := ceili(ms / 1000.0)
+	var low := ms < LOW_MS
+	_panel(canvas, rect, Color("0d0a14", 0.85), Palette.TURN if _turn_seats.has(seat) else Color.TRANSPARENT, 2)
+	_text(canvas, Vector2(rect.position.x + 28.0, centre.y), ("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60],
+			19, Palette.WARNING if low else Palette.TEXT, -1)
 
 
 # --- helpers ------------------------------------------------------------------
