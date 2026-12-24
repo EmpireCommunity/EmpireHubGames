@@ -30,6 +30,7 @@
 <script src="recorded-checkers.js"></script>
 <script src="recorded-pool.js"></script>
 <script src="recorded-chess.js"></script>
+<script src="recorded-discard.js"></script>
 <script>
   const query = new URLSearchParams(location.search);
   const log = document.getElementById("log");
@@ -85,8 +86,8 @@
         later(400, () => send({ v: 1, type: "rejected", seq: message.seq, code: current.reject }));
         return;
       }
-      const { type, tile, path, move, end } = message.intent;
-      const reply = type === "place" ? placed(message) : current.replies?.[[type, tile ?? path ?? move, end].join()];
+      const { type, tile, path, move, card, end, colour } = message.intent;
+      const reply = type === "place" ? placed(message) : current.replies?.[[type, tile ?? path ?? move ?? card, end ?? colour].join()];
       if (reply) later(150, () => reply.forEach(send));
     },
   };
