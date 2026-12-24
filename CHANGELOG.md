@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Domino: the table says whose turn it is ("Sua vez", "Vez de …", what to do when nothing fits), who won and why a tap
+  did nothing; a watcher sees the name of the bottom seat. The result says who went out or why the table closed, shows
+  the tiles and pips left in every mode, waits for the last tile and closes with a tap. New hands are dealt in motion,
+  the pairs' points rise at their score, a phone uses its height, and the back of a tile no longer reads as a card.
+
 ### Added
 
 - `DESIGN.md`: the visual and sound language of the eight tables, and `godot/shared/effects.gd` with the effects they

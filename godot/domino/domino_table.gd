@@ -10,6 +10,7 @@ const Seats := preload("res://domino/seats.gd")
 const Duplas := preload("res://domino/duplas.gd")
 const TileArt := preload("res://domino/tile_art.gd")
 const Baked := preload("res://baked.gd")
+const Effects := preload("res://shared/effects.gd")
 
 # Safe areas (ux.md): wide when the canvas is at least as wide as it is tall.
 const WIDE := {
@@ -29,14 +30,14 @@ const CHOSEN := 0.65
 const DRAG_START := 8.0
 const MOVE := 0.22
 const PASS_HOLD := 0.6
-const PASS_SHOW := 1.5 # who passed is worth reading; it does not hold the next move back
+const PASS_SHOW := 0.8 # DESIGN.md, "Passar"
 const REVEAL_HOLD := 1.1
 const CLOSE_HOLD := 0.5 # the finished chain stays this long before the next hand takes the table
 const REVEAL_STAY := 6.0 # a Duplas hand's result, over the next hand, unless tapped before
 const TALL_MOST := 640.0 # a tall canvas is used up to here: more room for the chain
 const PILL := 32.0 # the sentence of the table, between the chain and the hand
 const DEAL := 0.6 # the hand flying in
-const LEAST_TEXT := 13
+const REFUSAL := "Essa pedra não encaixa"
 const UNFIT := 0.66 # shade of a tile that fits neither end
 const WAITING := 0.82 # shade of the hand while another seat plays
 
@@ -74,6 +75,7 @@ var _rack := Rect2() # the ledge the hand stands on
 var _motion: Tween
 var _note := "" # why the last tap did nothing
 var _pill := Node2D.new()
+var _fx := Effects.new(self) # the moments of effects.gd that are this table's to call
 var _said: Array = ["", false]
 var _art := TileArt.new()
 var _table_art: Node2D # the wooden table, drawn once
@@ -88,6 +90,7 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	_pill.draw.connect(_draw_pill)
 	add_child(_pill) # over the tiles of a result too
+	add_child(_fx)
 	super()
 
 
@@ -108,7 +111,7 @@ static func tall(canvas: Vector2) -> Dictionary:
 
 
 func _pixels(size: float) -> int:
-	return maxi(LEAST_TEXT, super(size))
+	return maxi(Effects.LEAST_PIXELS, super(size))
 
 
 func _set_visible_area(area: Rect2) -> void:
@@ -166,6 +169,7 @@ func apply_update(message: Dictionary) -> void:
 
 	_seq = message["seq"]
 	_forget_result(_seq)
+	_fx.stop()
 	_settle_round += 1
 	if not ending.is_empty():
 		_reveal = ending
@@ -207,7 +211,8 @@ func apply_update(message: Dictionary) -> void:
 		if moving:
 			hold = maxf(hold, MOVE * _draws(events))
 		if not ending.is_empty():
-			hold = wait + REVEAL_HOLD
+			# A match that ends is held by the shared end effect; a hand that the match goes past, by its result.
+			hold = wait + (REVEAL_HOLD if _reveal_closes else 0.0)
 	_settle_after(hold, _seq)
 
 
@@ -368,7 +373,7 @@ func _show_reveal(id: int, moving := false) -> void:
 	if moving:
 		_pop_reveal()
 		if _reveal_closes:
-			_fly_points()
+			_score_points()
 	if _reveal_closes:
 		get_tree().create_timer(REVEAL_STAY).timeout.connect(_close_reveal.bind(id))
 
@@ -384,26 +389,15 @@ func _pop_reveal() -> void:
 		tween.tween_property(node, "scale", rest, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## The pairs' points go from the result to their score.
-func _fly_points() -> void:
+## What the hand gave rises at the pair's score.
+func _score_points() -> void:
 	var points: int = _reveal["points"]
 	if not _pairs() or points <= 0 or _reveal["winners"].is_empty():
 		return
 	var teams := _ordered_teams()
 	for i in teams.size():
-		if not teams[i]["seats"].has(_reveal["winners"][0]):
-			continue
-		var node := Node2D.new()
-		node.draw.connect(func() -> void:
-			_panel(node, Rect2(-24, -16, 48, 32), Tiles.TURN)
-			_text(node, Vector2.ZERO, "+%d" % points, 19.0, Tiles.INK))
-		node.position = _reveal_panel().get_center()
-		_overlay.add_child(node)
-		var tween := node.create_tween()
-		tween.tween_interval(0.35)
-		tween.tween_property(node, "position", _score_box(i).get_center(), 0.5) \
-				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		tween.tween_callback(node.queue_free)
+		if teams[i]["seats"].has(_reveal["winners"][0]):
+			_fx.play("points", _score_box(i).get_center() + Vector2(0, 44), {"text": "+%d" % points})
 
 
 func _close_reveal(id: int) -> void:
@@ -727,6 +721,17 @@ func _end_line(size: float, width: float) -> String:
 	return "%s venceram" % " e ".join(seats.map(func(seat: int) -> String: return _name_fit(seat, size, each)))
 
 
+## For the end effect of game_table.gd: pairs have their own words.
+func _end_words(_outcome: String) -> String:
+	return _end_line(34.0, get_viewport_rect().size.x / scale.x - 60.0)
+
+
+## Where the end effect opens: the winner's chip, or the hand.
+func _winner_spot(seat: int) -> Vector2:
+	var chips := _chips()
+	return chips[seat]["center"] if chips.has(seat) else Vector2(_metrics["hand_x"], _hand_top)
+
+
 ## [sentence, whether it is this person's turn].
 func _status() -> Array:
 	if _view.is_empty():
@@ -755,20 +760,18 @@ func _status() -> Array:
 	return ["Sua vez", true]
 
 
-## Redraws the sentence; a new one that concerns this person pops in.
+## Redraws the sentence; when the turn becomes this person's, the line of effects.gd opens under it.
 func _say() -> void:
 	var said := _status()
 	_pill.position = Vector2(_metrics["hand_x"], _hand_top - LIFT - 8.0 - PILL / 2.0)
 	_pill.queue_redraw()
 	if said == _said:
 		return
+	var turned: bool = said[0] == "Sua vez" or said[0].begins_with("Sua vez:")
+	var was: bool = str(_said[0]).begins_with("Sua vez") or _said[0] == "Enviando…" or _said[0] == REFUSAL
 	_said = said
-	if said[1] and not _reduced:
-		_pill.scale = Vector2.ONE * 1.3
-		_feedback_tween(_pill).tween_property(_pill, "scale", Vector2.ONE, MOVE) \
-				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	else:
-		_pill.scale = Vector2.ONE
+	if turned and not was:
+		_fx.play("turn", _pill.position + Vector2(0, PILL / 2.0 + 4.0))
 
 
 func _draw_pill() -> void:
@@ -1093,7 +1096,7 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 
 ## A tile that fits neither end shakes, and the table says why.
 func _refuse(key: int) -> void:
-	_note = "Essa pedra não encaixa"
+	_note = REFUSAL
 	_sounds.play("refused")
 	_overlay.queue_redraw()
 	if not _reduced and _goals.has(key):
