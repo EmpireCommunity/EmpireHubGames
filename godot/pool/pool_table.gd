@@ -94,6 +94,7 @@ func _ready() -> void:
 	var at := _painter.get_index()
 	_cloth = Baked.new(_painter) # nothing of it redraws while the balls roll
 	_cloth.name = "Cloth"
+	_cloth._view.transparent_bg = true # the wood shows round the table's corners and shadow
 	add_child(_cloth)
 	move_child(_cloth, at)
 	add_child(_ending)
@@ -969,7 +970,7 @@ func _draw_under() -> void:
 				for dash in 10:
 					var from := TAU * dash / 10.0
 					_under.draw_arc(spot, (POCKET_RING - 2.0) * table_unit, from, from + TAU / 18.0, 6,
-							INVALID if _nag else Wood.CHOICE, 4.0 if _nag else 2.0, true)
+							INVALID if _nag else Wood.PAPER, 4.0 if _nag else 2.0, true)
 	if _drag == "place" or _placing:
 		return # no guide while the cue ball is in the fingers
 	var guide := _guide()
@@ -991,8 +992,8 @@ func _draw_called(pocket: int) -> void:
 	var spot: Vector2 = _table_at * Table.POCKET_SPOTS[pocket]
 	var radius: float = POCKET_RING * _cloth.scale.x
 	var colour := Wood.CHOICE if _my_turn() else Palette.TEXT # yellow is for who plays now
-	_under.draw_circle(spot, radius, Color(colour, 0.3), true, -1.0, true)
-	_under.draw_arc(spot, radius, 0.0, TAU, 40, colour, 3.0, true)
+	_under.draw_circle(spot, radius, Color(colour, 0.55), true, -1.0, true)
+	_under.draw_arc(spot, radius, 0.0, TAU, 40, Wood.PAPER, 3.0, true)
 
 
 ## Ball in hand behind the head string: the area is shaded, as the D is.
@@ -1010,7 +1011,7 @@ func _draw_ball_on() -> void:
 	var radius := Table.ball_radius(_wide) * 1.55
 	var colour := Wood.CHOICE if _my_turn() else Color(Palette.TEXT, 0.85)
 	_under.draw_circle(at, radius, Color(colour, 0.18), true, -1.0, true)
-	_under.draw_arc(at, radius, 0.0, TAU, 32, colour, 2.5, true)
+	_under.draw_arc(at, radius, 0.0, TAU, 32, Wood.PAPER, 2.5, true)
 
 
 ## Where the cue ball in hand may go in Regra brasileira.
@@ -1235,6 +1236,8 @@ func _asks(short := false) -> String:
 
 ## The two lines between the table and the strip.
 func _draw_status() -> void:
+	if _ending._moment != "": # the paper of the end says it, once
+		return
 	var news := _news()
 	var colour := Wood.BRICK if not _foul.is_empty() and _tie < 0 and not _finished else Wood.INK
 	var ended := _ended_line()
