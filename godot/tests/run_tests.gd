@@ -38,6 +38,7 @@ func _run() -> void:
 	_test_tracks()
 	_test_touch_to_intent()
 	_test_pool_parsing()
+	_test_pool_panel()
 	_test_seats()
 	_test_duplas()
 	await _test_duplas_table()
@@ -273,6 +274,22 @@ func _test_touch_to_intent() -> void:
 		_check((to_design.affine_inverse() * (to_design * at)).is_equal_approx(at), "touch round trip")
 	_check((PoolTable.sim_to_design(false) * Vector2(2000, 0)).y > (PoolTable.sim_to_design(false) * Vector2.ZERO).y,
 			"on a narrow screen the table is turned: its length runs down")
+
+
+## The hub's frames of a phone lying down give 396x390 and 620x390: the panel is read there, with the table as large as
+## before; the other canvases keep the drawing's own metrics.
+func _test_pool_panel() -> void:
+	for canvas: Vector2 in [Vector2(396, 390), Vector2(620, 390)]:
+		var fitted := PoolTable.fitted(canvas)
+		var size: Vector2 = fitted["size"]
+		var unit := minf(canvas.x / size.x, canvas.y / size.y)
+		var own: Vector2 = PoolTable.WIDE["size"]
+		_check(is_equal_approx(unit, minf(canvas.x / own.x, canvas.y / own.y)), "the table keeps its size at %s" % canvas)
+		_check(fitted["font"] * unit >= PoolTable.PANEL_PIXELS, "the panel is read at %s" % canvas)
+		for rect: Rect2 in fitted["trays"] + fitted["versus"] + [fitted["sequence"]]:
+			_check(rect.end.y <= size.y, "the strip is inside the composition at %s" % canvas)
+	for canvas: Vector2 in [Vector2(1024, 528), Vector2(1120, 708), Vector2(390, 652)]:
+		_check(PoolTable.fitted(canvas) == PoolTable.metrics(canvas.x >= canvas.y), "%s keeps the drawing's metrics" % canvas)
 
 
 func _test_pool_parsing() -> void:

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Pool: on a phone lying down, in the hub's frame, the panel's text is at least 12 px: the foul and each player's
+  strip take the height the table leaves free. The table and the controls stay where they were.
 - Pool: balls come to rest with their number upright; turned around, a 6 read as a 9.
 - Dominoes, Bloqueio: the "passou" tag survives a reload. The public view now says who passed and has not played since,
   and the table reads it there.
