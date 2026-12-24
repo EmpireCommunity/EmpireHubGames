@@ -1,18 +1,19 @@
-extends "res://shared/card_table.gd"
+extends "res://shared/wood/card_table.gd"
 ## The table of the discard game. It decides no rule: it draws view, events and secret, and offers only the
 ## legal intents.
 
 const Model := preload("res://discard/model.gd")
 const HandLayout := preload("res://discard/hand_layout.gd")
+const DunoCards := preload("res://discard/wood_cards.gd")
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units.
 const WIDE := {
 	"size": Vector2(800, 500), "heart": Vector2(400, 172), "pile": Vector2(336, 166), "top": Vector2(462, 166),
 	"pile_card": 72.0, "top_card": 82.0, "colour": Vector2(400, 260), "status": Vector2(400, 298),
-	"hand": Rect2(118, 318, 564, 176), "hand_card": 76.0, "call": Vector2(400, 162), "call_size": 68.0,
+	"hand": Rect2(14, 318, 596, 176), "hand_card": 76.0, "call": Vector2(400, 162), "call_size": 68.0,
 	"chips": {"top": Rect2(318, 8, 164, 66), "left": Rect2(14, 140, 140, 78), "right": Rect2(646, 140, 140, 78),
 			"bottom": Rect2(318, 372, 164, 66)},
-	"draw": Rect2(8, 420, 104, 60), "pass": Rect2(688, 420, 104, 60),
+	"sheet": Rect2(620, 350, 172, 144),
 }
 const SQUARE := {
 	"size": Vector2(500, 500), "heart": Vector2(250, 150), "pile": Vector2(200, 146), "top": Vector2(302, 146),
@@ -20,15 +21,15 @@ const SQUARE := {
 	"hand": Rect2(6, 282, 488, 150), "hand_card": 64.0, "call": Vector2(250, 146), "call_size": 58.0,
 	"chips": {"top": Rect2(177, 6, 146, 66), "left": Rect2(6, 108, 100, 96), "right": Rect2(394, 108, 100, 96),
 			"bottom": Rect2(177, 326, 146, 66)},
-	"draw": Rect2(6, 438, 240, 58), "pass": Rect2(254, 438, 240, 58),
+	"sheet": Rect2(6, 408, 488, 88),
 }
 const TALL := {
 	"size": Vector2(390, 640), "heart": Vector2(195, 214), "pile": Vector2(146, 208), "top": Vector2(248, 208),
 	"pile_card": 66.0, "top_card": 80.0, "colour": Vector2(195, 300), "status": Vector2(195, 340),
-	"hand": Rect2(6, 366, 378, 208), "hand_card": 72.0, "call": Vector2(195, 208), "call_size": 58.0,
+	"hand": Rect2(6, 322, 378, 208), "hand_card": 72.0, "call": Vector2(195, 208), "call_size": 58.0,
 	"chips": {"top": Rect2(122, 8, 146, 74), "left": Rect2(4, 110, 82, 96), "right": Rect2(304, 110, 82, 96),
 			"bottom": Rect2(122, 434, 146, 74)},
-	"draw": Rect2(6, 582, 186, 54), "pass": Rect2(198, 582, 186, 54),
+	"sheet": Rect2(6, 540, 378, 96),
 }
 const PLAY_HOLD := 0.3
 const DRAW_STEP := 0.12
@@ -48,6 +49,11 @@ var _under_top := "" # the card below the top one
 var _flying_to_top: Variant = null
 var _end := {} # {seq, reveal} of the match that ended on this board
 var _resting := true # the last moment of the update is on the table
+
+
+func _init() -> void:
+	_art.free()
+	_art = DunoCards.new()
 
 
 # --- messages -----------------------------------------------------------------
@@ -288,9 +294,8 @@ func _design_size() -> Vector2:
 	return _metrics["size"]
 
 
-## Between the line that says it and the hand.
-func _turn_spot() -> Vector2:
-	return Vector2(_metrics["hand"].get_center().x, _metrics["status"].y + 21.0)
+func _sheet_box() -> Rect2:
+	return _metrics["sheet"]
 
 
 func _heart() -> Vector2:
@@ -360,27 +365,23 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 	_strip = placed["strip"]
 	var width: float = placed["width"]
 	var playable: Array = offer.get("play", [])
+	var some_unplayable := hand.any(func(card: String) -> bool: return not playable.has(card))
 	var dealt := 0
 	for slot in order.size():
 		var index := order[slot]
 		var card: String = hand[index]
 		var at: Vector2 = placed["spots"][slot]
-		var can := playable.has(card)
-		if can:
+		var raised := some_unplayable and playable.has(card)
+		if raised:
 			at.y -= 9.0
-		if index == _selected:
-			at.y -= 16.0
 		_rests[index] = at
 		goals[_hand_id(index)] = {"card": card, "position": at, "width": width,
-				"ring": TURN if can else Color.TRANSPARENT, "dim": not offer.is_empty() and not can, "z": 3,
-				"lift": 1.0 if index == _selected else 0.0}
+				"z": 3, "lift": 1.0 if index == _selected else 0.75 if raised else 0.0}
 		if from.has(_hand_id(index)):
 			goals[_hand_id(index)]["delay"] = dealt * DEAL_STEP
 			dealt += 1
 		var size := CardView.size_of(width)
-		# the chosen card is lifted: the spot it left is still its own, or the second tap falls on its neighbour
-		var below := 22.0 if index == _selected else 6.0
-		_hits.append({"rect": Rect2(at - size / 2.0, size).grow_individual(2, 4, 2, below), "index": index})
+		_hits.append({"rect": Rect2(at - size / 2.0, size), "index": index})
 
 	_build_buttons(offer)
 	_place(goals, animate and not _reduced, from)
@@ -397,15 +398,18 @@ func _build_buttons(offer: Dictionary) -> void:
 		var middle := _picker_middle()
 		for i in 4:
 			var at := middle + Vector2(-156.0 + 160.0 * (i % 2), -78.0 + 74.0 * (i / 2))
-			_button("colour%d" % i, Rect2(at, Vector2(152, 66)), Cards.COLOUR_NAMES[i], "colour%d" % i)
+			_button("colour%d" % i, Rect2(at, Vector2(152, 66)), Cards.COLOUR_NAMES[i], "quiet")
 		_button("back", Rect2(middle + Vector2(-76, 78), Vector2(152, 56)), "Voltar", "stop")
 		return
 	if offer.is_empty():
 		return
+	var blocks := []
 	if offer["draw"]:
-		_button("draw", _metrics["draw"], "Comprar", "go" if offer["play"].is_empty() else "quiet")
+		blocks.append(["draw", "Comprar", "go" if offer["play"].is_empty() else "quiet", ""])
 	if offer["pass"]:
-		_button("pass", _metrics["pass"], "Passar", "go" if offer["play"].is_empty() else "stop")
+		blocks.append(["pass", "Passar", "go" if offer["play"].is_empty() else "stop", ""])
+	if not blocks.is_empty():
+		_row(blocks)
 
 
 # --- input --------------------------------------------------------------------
@@ -488,7 +492,7 @@ func _send(move: Dictionary) -> void:
 
 func _pile_rect() -> Rect2:
 	var size := CardView.size_of(_metrics["pile_card"])
-	return Rect2(_metrics["pile"] - size / 2.0, size).grow(8.0)
+	return Rect2(_metrics["pile"] - size / 2.0, size)
 
 
 # --- drawing ------------------------------------------------------------------
@@ -514,63 +518,44 @@ func _draw_pile(canvas: Node2D) -> void:
 	var width: float = _metrics["pile_card"]
 	var size := CardView.size_of(width)
 	var left: int = _shown["pile"]
-	var baked: Dictionary = _art.face("", width)
 	for i in clampi(ceili(left / 20.0), 0, 4):
-		var spot := at + Vector2(-i * 2.0, -i * 2.0)
-		canvas.draw_texture_rect(baked["texture"], Rect2(spot - size / 2.0, size), false)
-	if not _offer().is_empty() and _offer()["draw"]:
-		_panel(canvas, Rect2(at - size / 2.0, size).grow(6.0), Color(TURN, 0.1), TURN, 3)
-	if _shown["reveal"].is_empty(): # the hands of the end lie over it
-		_tag(canvas, at + Vector2(0, size.y / 2.0 + 8.0), "Monte %d" % left, PANEL, TEXT)
-
+		_lay_back(canvas, at - Vector2.ONE * (i * 2.0), width, -0.04)
+	if _shown["reveal"].is_empty():
+		_tag(canvas, at + Vector2(0, size.y / 2.0 + 10.0), "Monte %d" % left, PAPER, INK_WOOD)
 
 ## The colour in force, by its symbol and its name: it is not always the colour of the card on top.
 func _draw_colour(canvas: Node2D) -> void:
 	var at: Vector2 = _metrics["colour"]
 	var colour: int = _shown["colour"]
 	var name: String = Cards.COLOUR_NAMES[colour]
-	var width := _text_width("Cor: " + name, 20.0) + 56.0
-	var box := Rect2(at - Vector2(width / 2.0, 19), Vector2(width, 38))
-	_panel(canvas, box, Cards.COLOURS[colour], TEXT, 2)
-	var ink: Color = INK if colour == 2 else TEXT
-	Cards.colour_symbol(canvas, colour, Vector2(box.position.x + 24, at.y), 28.0, ink, Cards.COLOURS[colour])
-	_text(canvas, Vector2(box.position.x + 44, at.y), "Cor: " + name, 20.0, ink, -1)
+	var said := "Cor: " + name
+	var width := _text_width(said, 20.0) + 46.0
+	var box := Rect2(at - Vector2(width / 2.0, 18), Vector2(width, 36))
+	Wood.slip(canvas, box, 0.015)
+	var ink: Color = INK_WOOD if colour == 2 else DunoCards.INKS[colour]
+	Cards.colour_symbol(canvas, colour, Vector2(box.position.x + 20, at.y), 22.0, ink, PAPER)
+	_text(canvas, Vector2(box.position.x + 36, at.y), said, 20.0, INK_WOOD, -1)
 
 
-## Two arrows round the middle, the way play goes: 1 goes to the right first, which is counterclockwise. With
-## two players it makes no difference and nothing is drawn.
+## The direction matters only while at least three seats are in play.
 func _draw_direction(canvas: Node2D) -> void:
-	if _shown["players"].filter(func(player: Dictionary) -> bool: return not player["out"]).size() < 3:
+	if _active(_shown) < 3:
 		return
-	var middle: Vector2 = _metrics["heart"]
-	var radius: float = absf(_metrics["top"].x - _metrics["pile"].x) / 2.0 + _metrics["top_card"] * 0.7
-	var turn := -1.0 if _shown["direction"] == 1 else 1.0
-	# Both arcs reach higher than low: their lower tips stay clear of the pile's label.
-	for arc: Vector2 in [Vector2(-0.7, 0.2), Vector2(PI - 0.2, PI + 0.7)]:
-		var from := arc.x if turn > 0.0 else arc.y
-		var to := arc.y if turn > 0.0 else arc.x
-		canvas.draw_arc(middle, radius, from, to, 24, Color(GOLD, 0.65), 4.0, true)
-		var tip := middle + Vector2(cos(to), sin(to)) * radius
-		var along := Vector2(-sin(to), cos(to)) * turn
-		var across := along.orthogonal()
-		canvas.draw_colored_polygon(PackedVector2Array(
-				[tip + along * 14.0, tip + across * 8.0, tip - across * 8.0]), Color(GOLD, 0.85))
-
+	var clockwise: bool = _shown["direction"] != 1
+	var at: Vector2 = _metrics["heart"] + Vector2(0, -_metrics["top_card"] * 0.9)
+	_tag(canvas, at, "Sentido horário" if clockwise else "Sentido anti-horário", PAPER, INK_WOOD)
 
 func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var seat: int = player["seat"]
-	var turn: bool = _shown["turn"] == seat and not player["out"] and _result.is_empty()
-	var won := _ended() and _winners().has(seat)
-	var alpha := 1.0 if _connected(seat) and not player["out"] else 0.5
-	_panel(canvas, box, Color(INK, 0.86 * alpha), GOLD if won else TURN if turn else Color.TRANSPARENT,
-			3 if turn or won else 0)
+	var alpha := 1.0 if _connected(seat) and not player["out"] else 0.72
+	Wood.slip(canvas, box, -0.02 if box.get_center().x < _metrics["heart"].x else 0.02)
 	var middle := box.get_center().x
-	var room := box.size.x - 8.0
-	var lines := _name_lines(seat, 17.0, room) if box.size.x <= 100.0 \
+	var room := box.size.x - 12.0
+	var lines := _name_lines(seat, 17.0, room) if box.size.y >= 84.0 \
 			else PackedStringArray([_name_of(seat, 17.0, room)])
 	for i in lines.size():
-		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 17.0, Color(TEXT, alpha))
-	var below := NAME_STEP * (lines.size() - 1) # what a second line pushes down
+		_text(canvas, Vector2(middle, box.position.y + 13.0 + NAME_STEP * i), lines[i], 17.0, Color(INK_WOOD, alpha))
+	var below := NAME_STEP * (lines.size() - 1)
 	var note := ""
 	if player["out"]:
 		note = "saiu"
@@ -578,24 +563,14 @@ func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 		note = "sem conexão"
 	elif player["cards"] == 1:
 		note = "ÚLTIMA!"
-	if won:
-		note = "venceu"
 	if not player["out"]:
-		var low := box.size.y - below < 80.0 # the note below needs the room
-		var width := 16.0 if low else 20.0
-		var size := CardView.size_of(width)
-		var spot := Vector2(middle - 24.0, box.position.y + (24.0 if low else 28.0) + below)
-		var baked: Dictionary = _art.face("", width)
-		canvas.draw_texture_rect(baked["texture"], Rect2(spot, size), false, Color(1, 1, 1, alpha))
-		_text(canvas, Vector2(middle + 14.0, spot.y + size.y / 2.0), str(player["cards"]), 24.0,
-				Color(GOLD_SOFT, alpha))
+		var at := Vector2(middle, box.position.y + 36.0 + below)
+		_lay_back(canvas, at - Vector2(14, 0), 16.0, -0.13, alpha)
+		_text(canvas, at + Vector2(9, 0), str(player["cards"]), 22.0, Color(INK_WOOD, alpha))
 	if not note.is_empty():
-		var y := minf(box.end.y - 10.0, box.position.y + 66.0 + below)
-		if note == "ÚLTIMA!":
-			_tag(canvas, Vector2(middle, y), note, DANGER, TEXT, 12.0)
-		else:
-			_text(canvas, Vector2(middle, y), note, 14.0, Color(MUTED, alpha))
-
+		var y := minf(box.end.y - 9.0, box.position.y + 58.0 + below)
+		_text(canvas, Vector2(middle, y), note, _fit_size(note, 15.0, room, 13.0),
+				BRICK if note == "ÚLTIMA!" else SOFT_INK)
 
 func _draw_over(canvas: Node2D) -> void:
 	if _shown.is_empty():
@@ -614,11 +589,8 @@ func _draw_over(canvas: Node2D) -> void:
 	_status_pill(canvas, pill, said[0], said[1], _ended() and _outcome() == "win")
 	if not _picking.is_empty():
 		var middle := _picker_middle()
-		# The veil stops at the hand, whose colours matter just now.
-		canvas.draw_rect(Rect2(_visible.position, Vector2(_visible.size.x, _metrics["hand"].position.y
-				- _visible.position.y)), Color(INK, 0.6))
-		_panel(canvas, Rect2(middle - Vector2(172, 126), Vector2(344, 272)), Color(INK, 0.96), GOLD, 3)
-		_text(canvas, middle - Vector2(0, 102), "Escolha a cor", 24.0, GOLD_SOFT)
+		Wood.slip(canvas, Rect2(middle - Vector2(172, 126), Vector2(344, 272)), -0.012)
+		_text(canvas, middle - Vector2(0, 102), "Escolha a cor", 24.0, INK_WOOD)
 	_draw_buttons(canvas)
 
 

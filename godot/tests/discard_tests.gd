@@ -41,8 +41,8 @@ static func run(runner: SceneTree) -> void:
 	runner._check(ended._end_pause() == 0.0, "a match someone finished is told at once")
 	ended.apply_result({"result": {"reason": "normal", "seats": [{"seat": 0, "outcome": "loss"},
 			{"seat": 1, "outcome": "win"}]}})
-	var wins: Array = ended._effects._shown.filter(func(entry: Dictionary) -> bool: return entry["moment"] == "loss")
-	runner._check(wins.size() == 1 and ended._quiet, "one end effect and a silent pill: %d" % wins.size())
+	runner._check(ended._ending._moment == "loss" and ended._ending_due,
+			"the wooden loss ending speaks while the status sheet stays quiet")
 	ended.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["0-5"]),
 			[{"type": "end", "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": ["1-1"]}]}]))
 	runner._check(ended._end_pause() == ended.FINAL_STAY, "a blocked one holds on the hands")
