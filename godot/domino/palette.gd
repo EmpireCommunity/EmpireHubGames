@@ -9,6 +9,7 @@ const TILE_EDGE := Color("cbbf9f")
 const TILE_INK := Color("352e3d")
 const BACK := Color("5a469a")
 const BACK_LINE := Color("faf6ea")
+const BACK_TINT := Color("6b57ab") # the back is the same picture, tinted
 const BACK_MARK := Color("faf6ea")
 const PIN := Color("9a7b3c") # the brass of the middle, lit
 const CHOICE := Wood.CHOICE # what can be chosen, whose turn it is here, your win

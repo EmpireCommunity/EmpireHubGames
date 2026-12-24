@@ -4,12 +4,13 @@ extends Node2D
 
 const Palette := preload("res://domino/palette.gd")
 const Wood := preload("res://shared/wood/wood.gd")
+const STANDING := preload("res://domino/tile-standing.png")
+const LYING := preload("res://domino/tile-lying.png")
 const BASE := 80.0 # drawn at this short side, then scaled
 const CORNER := 12.0
-const THICK := 9.0 # the side of the slab
+const THICK := 0.0 # the picture carries its own edge
 const RISE := 14.0 # how far up a lifted tile goes
 const NEAR := 0.08 # how much larger it looks up there
-const SUN := Vector2(-0.6, -0.8) # towards the light, on screen
 const CELL := Vector2(BASE + 28.0, BASE * 2.0 + 28.0) # the slab and its side, whatever the turn
 const PIPS := {
 	0: [], 1: [Vector2(0, 0)], 2: [Vector2(-1, -1), Vector2(1, 1)],
@@ -91,84 +92,31 @@ func _draw() -> void:
 ## slides away as the tile goes up. In the tile's own units.
 static func draw_shadow(canvas: CanvasItem, turn: float, raised := 0.0, _fade := 1.0) -> void:
 	var size := Vector2(BASE, BASE * 2.0) * (1.0 + NEAR * raised)
-	Wood.shadow(canvas, Rect2(-size / 2.0, size), 6.0 + 30.0 * raised, turn)
+	Wood.shadow(canvas, Rect2(-size / 2.0, size), 8.0 + 30.0 * raised, turn)
 
 
-## The slab itself, resting and centred on the origin: side, face, bevel and what is on the face.
+## The tile itself, resting and centred on the origin: its picture (README.md) with the pips and the middle line on it.
+## The picture is lit from the upper left, so it is never turned: standing or lying as the tile ends up, and the node's
+## own turn is undone under it.
 static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
 	var size := Vector2(BASE, BASE * 2.0)
-	var rect := Rect2(-size / 2.0, size)
-	var side := Vector2(0, THICK).rotated(-turn)
+	var lies := posmod(roundi(turn / (PI / 2.0)), 2) == 1
+	var picture: Texture2D = LYING if lies else STANDING
+	var screen := Vector2(size.y, size.x) if lies else size
 	var back := shown.is_empty()
-	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(int(CORNER))
-	var edge := Palette.BACK.darkened(0.3) if back else Palette.TILE_EDGE
-	for layer: Array in [[1.0, edge.darkened(0.4)], [0.75, edge], [0.4, edge.lightened(0.14)]]:
-		box.bg_color = layer[1]
-		canvas.draw_style_box(box, Rect2(rect.position + side * layer[0], size))
-
-	# The face, a little paler towards the light, with a bevel all round.
-	var base := Palette.BACK if back else Palette.TILE_FACE
-	var points := _rounded(rect, CORNER)
-	var colours := PackedColorArray()
-	var bevel := PackedColorArray()
-	for point in points:
-		var from_middle := (point / (size / 2.0)).rotated(turn)
-		var towards := clampf(from_middle.dot(SUN), -1.0, 1.0)
-		var tone := base.lightened(0.14 * towards) if towards > 0.0 else base.darkened(-0.09 * towards)
-		colours.append(tone)
-		var glint := Color(1, 1, 1, 0.95 * towards) if towards > 0.0 else Color(edge.darkened(0.25), -towards)
-		bevel.append(glint)
-	canvas.draw_polygon(points, colours)
-	points.append(points[0])
-	bevel.append(bevel[0])
-	canvas.draw_polyline_colors(points, bevel, 3.5, true)
-
-	var down := Vector2(0.9, 1.3).rotated(-turn) # from a groove to its lit lower wall
+	canvas.draw_set_transform(Vector2.ZERO, -turn)
+	canvas.draw_texture_rect(picture, Rect2(-screen / 2.0, screen), false, Palette.BACK_TINT if back else Color.WHITE)
+	canvas.draw_set_transform(Vector2.ZERO)
+	var line := Vector2(size.x * 0.34, 0)
 	if back:
-		# The groove of the middle on both sides of the mark: a domino seen from behind, not a playing card.
-		var inlay := StyleBoxFlat.new()
-		inlay.draw_center = false
-		inlay.set_corner_radius_all(int(CORNER) - 4)
-		inlay.set_border_width_all(4)
-		inlay.border_color = Palette.BACK_LINE
-		canvas.draw_style_box(inlay, rect.grow(-7.0))
-		var mark := PackedVector2Array()
-		var core := PackedVector2Array()
-		for corner: Vector2 in [Vector2(0, -34), Vector2(23, 0), Vector2(0, 34), Vector2(-23, 0), Vector2(0, -34)]:
-			mark.append(corner)
-			core.append(corner * 0.35)
-		var cast := Transform2D(0.0, down * 2.0) * mark
-		canvas.draw_polyline(cast, Color(0, 0, 0, 0.35), 6.0, true)
-		canvas.draw_polyline(mark, Palette.BACK_MARK, 6.0, true)
-		canvas.draw_colored_polygon(core.slice(0, 4), Palette.BACK_MARK)
-		for side_x: float in [-1.0, 1.0]:
-			var from := Vector2(side_x * 27.0, 0)
-			var to := Vector2(side_x * 39.0, 0)
-			canvas.draw_line(from + down, to + down, Color(1, 1, 1, 0.5), 5.0, true)
-			canvas.draw_line(from, to, base.darkened(0.45), 5.0, true)
-	else:
-		var left := Vector2(-28, 0)
-		var right := Vector2(28, 0)
-		canvas.draw_line(left + down, right + down, Color.WHITE, 4.0, true)
-		canvas.draw_line(left, right, Palette.TILE_EDGE.darkened(0.3), 4.0, true)
-		for half in 2:
-			var center := Vector2(0, -40.0 if half == 0 else 40.0)
-			for pip: Vector2 in PIPS[shown[half]]:
-				var at := center + pip * 21.0
-				canvas.draw_circle(at + down, 8.8, Color.WHITE, true, -1.0, true)
-				canvas.draw_circle(at, 8.6, Palette.TILE_INK, true, -1.0, true)
-		# The brass pin of the middle.
-		canvas.draw_circle(down, 6.0, Color(0, 0, 0, 0.25), true, -1.0, true)
-		canvas.draw_circle(Vector2.ZERO, 5.5, Palette.PIN, true, -1.0, true)
-		canvas.draw_circle(-down, 2.6, Color(1, 0.93, 0.72), true, -1.0, true)
-
-
-static func _rounded(rect: Rect2, corner: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	var centres := [rect.end - Vector2(corner, corner), Vector2(rect.position.x + corner, rect.end.y - corner),
-			rect.position + Vector2(corner, corner), Vector2(rect.end.x - corner, rect.position.y + corner)]
-	for quarter in 4:
-		for step in 7:
-			points.append(centres[quarter] + Vector2.from_angle((quarter + step / 6.0) * PI / 2.0) * corner)
-	return points
+		# The middle line in the paper's colour: a domino seen from behind, not a playing card.
+		canvas.draw_line(-line, line, Palette.BACK_LINE, 4.0, true)
+		canvas.draw_circle(Vector2.ZERO, 5.0, Palette.BACK_LINE, true, -1.0, true)
+		return
+	canvas.draw_line(-line, line, Palette.TILE_INK, 3.5, true)
+	for half in 2:
+		var center := Vector2(0, -size.y / 4.0 if half == 0 else size.y / 4.0)
+		for pip: Vector2 in PIPS[shown[half]]:
+			# 27, 50 and 73 % across; 14, 25 and 36 % down each half.
+			canvas.draw_circle(center + pip * Vector2(size.x * 0.23, size.y * 0.11), size.x * 0.096, Palette.TILE_INK,
+					true, -1.0, true)

@@ -38,11 +38,11 @@ static func run(root: Node, check: Callable) -> void:
 	var won := {"reason": "score", "seats": [1, 3].map(
 			func(seat: int) -> Dictionary: return {"seat": seat, "outcome": "win"})}
 	table.apply_result({"result": won})
-	check.call(table._status()[0] == "A outra dupla venceu", "a lost match says who won")
+	check.call(table._ending._words == "A outra dupla venceu", "a lost match says who won")
 	table._match_seat = 3
-	check.call(table._status()[0] == "Sua dupla venceu!", "a partner's win is yours")
+	check.call(table._end_line(20.0, 300.0) == "Sua dupla venceu!", "a partner's win is yours")
 	table._match_seat = null
-	check.call(table._status()[0] == "Bia e Duda venceram", "a watcher reads the names")
+	check.call(table._end_line(20.0, 300.0) == "Bia e Duda venceram", "a watcher reads the names")
 	table.queue_free()
 
 	# Two tied of four are named as the banner does, and a result keeps the last hand's offer from coming back.
@@ -55,7 +55,7 @@ static func run(root: Node, check: Callable) -> void:
 	tied.apply_update({"v": 1, "type": "update", "seq": 1, "events": [], "animate": false, "view": view, "secret": null})
 	tied.apply_result({"result": {"reason": "score", "seats": [0, 1, 2, 3].map(func(seat: int) -> Dictionary:
 			return {"seat": seat, "outcome": "draw" if seat in [1, 2] else "loss"})}})
-	check.call(tied._status()[0] == "Bia e Caio empataram", "the tied are named: %s" % str(tied._status()))
+	check.call(tied._ending._words == "Bia e Caio empataram", "the tied are named on the paper: " + tied._ending._words)
 	tied._deal(tied._settle_round, tied._view, secret, [] as Array[Dictionary], false, true)
 	check.call(tied._legal.is_empty(), "no move is offered once the match has its result")
 	tied.queue_free()

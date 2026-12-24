@@ -778,7 +778,7 @@ func _throw_end(round_id: int) -> void:
 		options["others"] = _beside(piece)
 		options["reach"] = Vector2.ONE * piece.rest_width
 	if not _replayed:
-		options["sound"] = _sounds.play.bind(moment)
+		options["sound"] = _sounds.play
 	_ending.play(moment, _end_words(outcome), _metrics["chain"].get_center(), options)
 	_overlay.queue_redraw()
 
