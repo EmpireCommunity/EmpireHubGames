@@ -17,6 +17,7 @@ for file in \
   casino-audio/audio/card-slide-1.ogg \
   casino-audio/audio/chips-collide-{1,2,3}.ogg \
   casino-audio/audio/chips-stack-1.ogg \
+  casino-audio/audio/die-throw-{1,2}.ogg \
   impact-sounds/audio/impactSoft_medium_000.ogg \
   impact-sounds/audio/impactWood_light_00{0,1}.ogg \
   impact-sounds/audio/impactWood_medium_000.ogg; do
