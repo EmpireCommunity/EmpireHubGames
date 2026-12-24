@@ -13,6 +13,7 @@ static func run(runner: SceneTree) -> void:
 	await _paper_follows_the_canvas(runner)
 	await _truco_hand_up_first(runner)
 	await _tap_before_the_table_is_ready(runner)
+	await _clock_on_the_sheet(runner)
 
 
 static func _won() -> Dictionary:
@@ -214,5 +215,15 @@ static func _tap_before_the_table_is_ready(runner: SceneTree) -> void:
 	truco._press_at(card.position)
 	truco._release_at(card.position, false)
 	runner._check(sent.is_empty() and truco._feedback.size() > before, "a tap too early shakes the card: %s" % str(sent))
+	truco.queue_free()
+	await runner.process_frame
+
+
+## The turn's time is on truco's sheet while someone is to act, and gone when the match is.
+static func _clock_on_the_sheet(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	runner._check(truco._sheet_clock() == "0:45", "the sheet says the time: " + truco._sheet_clock())
+	truco.apply_result(_won())
+	runner._check(truco._sheet_clock() == "", "no clock after the end")
 	truco.queue_free()
 	await runner.process_frame

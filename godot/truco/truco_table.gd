@@ -54,6 +54,7 @@ var _pending_index := -1
 var _last_index := -1
 var _won := -1 # the seat whose card takes the trick being shown
 var _tied := false
+var _second := -1 # of the turn's clock, as last drawn
 var _animated := false # the last update came to be watched, not to restore a table
 var _dealing := 0.0 # seconds the deck takes to have the old trick back before it deals
 var _new_hand := false # and it deals one: the trick goes back into the deck, not to who took it
@@ -489,6 +490,25 @@ func _build_buttons(offer: Dictionary) -> void:
 
 
 # --- input --------------------------------------------------------------------
+
+## The turn's clock runs on the sheet at your side (the hub's frame may then drop its own).
+func _sheet_clock() -> String:
+	if _turn_at < 0 or _turn_seats.is_empty() or _turn_left <= 0:
+		return ""
+	var left := _time_left_of_turn(Time.get_ticks_msec())
+	var seconds := ceili(left / 1000.0)
+	return ("! " if left < LOW_MS else "") + "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+func _process(_delta: float) -> void:
+	if _shown.is_empty() or _turn_at < 0 or _turn_seats.is_empty():
+		return
+	var second := ceili(_time_left_of_turn(Time.get_ticks_msec()) / 1000.0)
+	if second != _second:
+		_second = second
+		_tick_clock(second, _over)
+		_over.queue_redraw()
+
 
 func _hand_ids() -> Array:
 	var hand: Array = _shown.get("hand", [])
