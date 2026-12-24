@@ -670,7 +670,8 @@ func _key_targets() -> Array:
 	var places: Dictionary = _layout()["pawns"]
 	return _offers().map(func(offer: Dictionary) -> Dictionary:
 		var place: Dictionary = places[offer["key"]]
-		var half: Vector2 = Vector2.ONE * place["radius"]
+		# Room for the yellow ring of the offer, which the brackets must stand clear of.
+		var half: Vector2 = Vector2.ONE * (place["radius"] + _metrics["cell"] * 0.18)
 		return {"id": offer["pawn"], "rect": Rect2(place["at"] - half, half * 2.0)})
 
 
