@@ -1,13 +1,25 @@
 # EmpireHubGames
 
-Os jogos do EmpireHub: dominó, damas e sinuca. No workspace do Hub, este repositório é o submodule `source/apps/EmpireGames`.
+Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo e um jogo de cartas de descarte (título provisório Última Carta). No workspace do Hub, este repositório é o submodule `source/apps/EmpireGames`.
 
 - `rules/`: as regras, em TypeScript, executadas só no servidor.
 - `godot/`: as mesas, um único projeto Godot exportado para a web, que o Hub abre num `iframe`.
 
+## Jogos
+
+| Jogo | Lugares | Modos (`id`) | Regras | Mesa |
+|---|---|---|---|---|
+| Dominó | 2 a 4 (duplas: 4) | Compra (`draw`), Bloqueio (`block`), Duplas (`duplas`) | `rules/domino/` | `godot/domino/` |
+| Damas | 2 | Brasileira (`brasileira`), Relâmpago (`relampago`), Perde-ganha (`perde-ganha`) | `rules/checkers/` | `godot/checkers/` |
+| Sinuca | 2 | Bola 8 (`bola-8`), Bola 9 (`bola-9`), Regra brasileira (`regra-brasileira`) | `rules/pool/` | `godot/pool/` |
+| Truco Paulista | 2 ou 4 | 1 x 1 (`paulista`), duplas (`paulista-duplas`) | `rules/truco/` | `godot/truco/` |
+| Xadrez | 2 | Xadrez (`xadrez`), Relâmpago (`xadrez-relampago`) | `rules/chess/` | `godot/chess/` |
+| Ludo | 2 a 4 | Ludo (`ludo`), Ludo rápido (`ludo-rapido`) | `rules/ludo/` | `godot/ludo/` |
+| Última Carta (título provisório) | 2 a 4 | Descarte (`descarte`) | `rules/discard/` | `godot/discard/` |
+
 ## Projeto Godot
 
-`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas de dominó, de damas, de sinuca, de xadrez e de ludo, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem ou fonte; os únicos arquivos são os sons. O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
+`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas dos sete jogos, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem ou fonte; os únicos arquivos são os sons. O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
 
 ```bash
 mkdir -p build/web
@@ -33,7 +45,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/ludo/` | Cena do ludo, para os dois modos: tabuleiro virado para o seu quintal ficar embaixo à esquerda, peões distinguidos também por símbolo, peões na mesma casa lado a lado, casas seguras marcadas, destaque dos que podem andar e de onde cairiam, o dado e, no fim, quem venceu |
 | `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho, da orientação, da bola fantasma, dos trajetos e do toque até a intenção: `godot --headless --path godot --import` (num checkout novo, para os sons) e `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
 | `godot/sounds/` | Os sons das mesas, com licenças e `assets.lock.json`; vêm do EmpireAssets por `tools/sounds.sh`, sem edição (quem toca é `shared/sounds.gd`) |
-| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool`, `rules/chess` e `rules/discard` (fora do export) |
+| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool`, `rules/truco`, `rules/chess`, `rules/ludo` e `rules/discard` (fora do export) |
 
 Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório com `python3 -m http.server --bind 127.0.0.1` e abra `http://127.0.0.1:8000/godot/dev/`.
 
@@ -44,8 +56,15 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 - `rules/domino`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares, e Duplas (`duplas`), 2 contra 2 até 6 pontos ([fontes e pontuação](rules/domino/README.md)).
 - `rules/checkers`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](rules/checkers/README.md)).
 - `rules/pool`: sinuca, modos `bola-8`, `bola-9` e `regra-brasileira`; a tacada é simulada no servidor ([mesa, física e regras](rules/pool/README.md)).
+- `rules/truco`: Truco Paulista, modos `paulista` e `paulista-duplas` ([regras](rules/truco/README.md)).
 - `rules/chess`: xadrez, modos `xadrez` e `xadrez-relampago` ([regras e uso do chess.js](rules/chess/README.md)).
+- `rules/ludo`: modos `ludo` e `ludo-rapido`, de 2 a 4 lugares; o dado é rolado no servidor ([regras](rules/ludo/README.md)).
 - `rules/discard`: o jogo de descarte (título provisório Última Carta), modo `descarte`, de 2 a 4 lugares ([regras](rules/discard/README.md)).
+
+## Créditos
+
+- Sons: Casino Audio e Impact Sounds, de [Kenney](https://kenney.nl) (CC0 1.0); licenças do [Casino Audio](godot/sounds/License-casino-audio.txt) e do [Impact Sounds](godot/sounds/License-impact-sounds.txt).
+- Lances de xadrez: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
 
 ## Criar um jogo
 
