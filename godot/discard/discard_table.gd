@@ -34,7 +34,7 @@ const TALL := {
 const PLAY_HOLD := 0.3
 const DRAW_STEP := 0.12
 const GATHER_MAX := 12
-const FINAL_STAY := 1.5
+const FINAL_STAY := 0.48 # leave room for the 1.25 s paper inside the hub’s 2 s wait
 const SAY_HOLD := 0.75
 const STRIP_TO_TAP := 40.0 # a card showing less than this is chosen by a first tap and played by a second
 
@@ -49,6 +49,7 @@ var _plays := 0 # cards put on the pile since the table opened: the newest has i
 var _under_top := "" # the card below the top one
 var _gather_delay := 0.0
 var _end := {} # {seq, reveal} of the match that ended on this board
+var _arrival := {} # last authoritative view and offer while events are in flight
 var _resting := true # the last moment of the update is on the table
 
 
@@ -68,6 +69,12 @@ func apply_update(message: Dictionary) -> void:
 		failed.emit("malformed discard update")
 		return
 	var events := Model.events(message["events"])
+	var deals := events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
+	if deals:
+		_end = {}
+		_result = {}
+		_result_seq = -1
+		_put_paper_away()
 	var after := view.duplicate(true)
 	after["hand"] = secret.get("hand", [])
 	after["drawn_card"] = secret.get("drawn", "")
@@ -79,7 +86,7 @@ func apply_update(message: Dictionary) -> void:
 	# The hands stay on the final board, also when it is sent again without its events.
 	if not after["reveal"].is_empty():
 		_end = {"seq": message["seq"], "reveal": after["reveal"]}
-	elif message["seq"] == _end.get("seq"):
+	elif message["seq"] == _end.get("seq") and after["top"] == _shown.get("top"):
 		after["reveal"] = _end["reveal"]
 	else:
 		_end = {} # another board: a number that comes round again must not bring the hands back
@@ -98,12 +105,21 @@ func apply_update(message: Dictionary) -> void:
 	_drop_leaving()
 	for node: Node2D in _nodes.values():
 		node.face_up = 1.0
-	var deals := events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	if not message["animate"] or (_shown.is_empty() and not deals):
 		_under_top = ""
+		_shown = after
 		_arrive(after, legal, false)
-		_settle_after(0.0, _seq)
+		_settle_view(0.0)
 		return
+	if _reduced:
+		if deals:
+			_under_top = ""
+			_shown = after
+		_arrive(after, legal, false)
+		_reduced_cues(events, after)
+		_settle_view(0.0)
+		return
+	_arrival = {"state": after, "legal": legal}
 	_resting = false
 	_legal = []
 	if not _shown.is_empty():
@@ -118,11 +134,13 @@ func apply_update(message: Dictionary) -> void:
 			continue
 		at = _stage(event, at, after, forced)
 		forced = event["type"] == "draw" and event["forced"]
-	_later(at, _arrive.bind(after, legal, not _reduced))
-	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
+	_later(at, _arrive.bind(after, legal, true))
+	_settle_view(at + MOVE)
 
 
 func apply_result(message: Dictionary) -> void:
+	if _ending_due and _result_seq == _seq and _result == message["result"]:
+		return
 	var chosen := not _picking.is_empty() or _selected >= 0
 	_picking = ""
 	_selected = -1
@@ -133,7 +151,69 @@ func apply_result(message: Dictionary) -> void:
 		_on_table_changed()
 
 
+func apply_settings(message: Dictionary) -> void:
+	var snap: bool = message["reducedMotion"] and not _reduced
+	super(message)
+	if not snap or (_arrival.is_empty() and not (_ending_due and not _end_told()) and not _ending.is_running()):
+		return
+	var hear_result := _ending_due and not _end_told()
+	_settle_round += 1
+	_stop_feedback()
+	_drop_leaving()
+	_hide_call()
+	if not _arrival.is_empty():
+		_arrive(_arrival["state"], _arrival["legal"], false)
+	for node: Node2D in _nodes.values():
+		node.face_up = 1.0
+	_settle_view(0.0)
+	if _ending_due:
+		_throw_paper(false, hear_result)
+
+
+## The static board is ready before a reduced-motion update is acknowledged.
+func _settle_view(hold: float) -> void:
+	if not _reduced:
+		_settle_after(hold, _seq)
+		return
+	_rest_at = Time.get_ticks_msec()
+	_match_ended = false
+	_settle.call_deferred(_settle_round, _seq)
+
+
+## Preserve the cues in event order without holding back the next hand or its controls.
+func _reduced_cues(events: Array[Dictionary], after: Dictionary) -> void:
+	var ended := events.any(func(event: Dictionary) -> bool: return event["type"] == "end")
+	var forced := false
+	var wait := 0.0
+	for event in events:
+		if ended and event["type"] != "play":
+			continue
+		match event["type"]:
+			"deal", "shuffle":
+				_sounds.play("deal", wait)
+			"play":
+				_sounds.play("card", wait)
+			"draw":
+				if event["forced"]:
+					_sounds.play("call", wait)
+				for i in event["count"]:
+					_sounds.play("draw", wait + i * DRAW_STEP)
+				wait += event["count"] * DRAW_STEP
+			"skip":
+				if not forced:
+					_sounds.play("call", wait)
+			"reverse":
+				if _active(after) > 2:
+					_sounds.play("call", wait)
+			"last_card":
+				_later(wait, _show_last.bind(event["seat"]))
+			"pass", "eliminated":
+				_sounds.play("knock", wait)
+		forced = event["type"] == "draw" and event["forced"]
+
+
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
+	_arrival.clear()
 	if not _shown.is_empty() and state["top"] != _shown["top"]:
 		# The pile changed by something no event told: show the card, without a flight.
 		_put_on_top(state["top"])
@@ -341,6 +421,15 @@ func _design_size() -> Vector2:
 
 func _sheet_box() -> Rect2:
 	return _metrics["sheet"]
+
+
+func _resize() -> void:
+	var words := _call_text.duplicate()
+	var size_ratio: float = words.get("size", 0.0) / _metrics["call_size"]
+	super()
+	if not words.is_empty():
+		_show_call(words["title"], words["sub"], words["color"], _metrics["call"],
+				size_ratio * _metrics["call_size"], false)
 
 
 func _heart() -> Vector2:
@@ -630,11 +719,8 @@ func _draw_over(canvas: Node2D) -> void:
 				break
 	_draw_reveal(canvas)
 	var said := _status()
-	var pill: Vector2 = _metrics["status"]
-	if not _shown["reveal"].is_empty():
-		pill.y = _reveal_top()
 	if _picking.is_empty():
-		_status_pill(canvas, pill, said[0], said[1], _ended() and _outcome() == "win")
+		_status_pill(canvas, _metrics["status"], said[0], said[1])
 	else:
 		var middle := _picker_middle()
 		Wood.slip(canvas, Rect2(middle - Vector2(172, 126), Vector2(344, 272)), -0.012)
@@ -672,49 +758,43 @@ func _picker_middle() -> Vector2:
 	return Vector2(_design_size().x / 2.0, _metrics["hand"].position.y - 150.0)
 
 
-## Under the card that ended the match: the line that says how, and every hand below it.
-func _reveal_top() -> float:
-	return _metrics["top"].y + CardView.size_of(_metrics["top_card"]).y / 2.0 + 22.0
+func _top_edge() -> float:
+	return _metrics["top"].y + CardView.size_of(_metrics["top_card"]).y / 2.0
 
 
-## Where the hands start: under the line that says how it ended, and clear of the end effect's words, which stand in
-## the middle of the table (effects.gd).
+## The paper has its own space between the played card and the revealed hands.
+func _end_at() -> Vector2:
+	return Vector2(_metrics["heart"].x, (_top_edge() + _hands_top()) / 2.0)
+
+
 func _hands_top() -> float:
-	return maxf(_reveal_top() + 22.0, _design_size().y / 2.0 + 40.0)
+	return maxf(_top_edge() + 92.0, _design_size().y / 2.0 + 40.0)
 
 
-## When the match ends, what each one held, the winner first and marked; in a tie, those who tied.
+## The revealed hands stay in seat order. Only the end paper names the outcome.
 func _draw_reveal(canvas: Node2D) -> void:
 	var rows: Array = _shown["reveal"].duplicate()
 	if rows.is_empty():
 		return
-	var winners := _winners()
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return winners.has(a["seat"]) and not winners.has(b["seat"]))
-	var tied: Array = _result.get("seats", []).filter(func(entry: Dictionary) -> bool: return entry["outcome"] == "draw") \
-			.map(func(entry: Dictionary) -> int: return int(entry["seat"]))
 	var design := _design_size()
 	var top := _hands_top()
 	var high := minf(72.0, (design.y - top - 16.0) / rows.size())
 	var mini := (high - 6.0) / 1.4
 	var width := minf(design.x - 16.0, 520.0)
 	var box := Rect2(Vector2((design.x - width) / 2.0, top), Vector2(width, high * rows.size() + 10.0))
-	_panel(canvas, box, Color(INK, 0.95))
+	Wood.slip(canvas, box)
 	var size := CardView.size_of(mini)
 	var most: int = maxi(1, rows.map(func(hand: Dictionary) -> int: return hand["cards"].size()).max())
 	var names := _reveal_names(width, mini, most)
 	for row in rows.size():
 		var seat: int = rows[row]["seat"]
 		var y := box.position.y + 8.0 + high * row
-		var won := winners.has(seat)
-		if won or tied.has(seat):
-			_panel(canvas, Rect2(box.position.x + 3, y - 3.0, box.size.x - 6, high), Color(GOLD, 0.22 if won else 0.0),
-					GOLD if won else Palette.LAST, 2)
-		_text(canvas, Vector2(box.position.x + 10, y + size.y / 2.0), _name_of(seat, 17.0, names), 17.0, TEXT, -1)
+		_text(canvas, Vector2(box.position.x + 10, y + size.y / 2.0),
+				_name_of(seat, 17.0, names), 17.0, INK_WOOD, -1)
 		var cards: Array = rows[row]["cards"]
 		if cards.is_empty():
-			_text(canvas, Vector2(box.position.x + names + 16.0, y + size.y / 2.0), "venceu" if won else "sem cartas",
-					17.0, GOLD_SOFT, -1)
+			_text(canvas, Vector2(box.position.x + names + 16.0, y + size.y / 2.0), "sem cartas",
+					17.0, SOFT_INK, -1)
 		var room := box.size.x - names - 30.0 - mini
 		var step := minf(mini + 3.0, room / maxi(cards.size() - 1, 1))
 		for i in cards.size():
@@ -773,12 +853,32 @@ func _end_piece() -> Node2D:
 	return _nodes.get("t%d" % _plays) if _result.get("reason") == "normal" else null
 
 
-## A blocked match, where nobody emptied a hand: the hands alone are read before the end is told, as in domino.
-func _end_pause() -> float:
-	var blocked: bool = _end.get("seq") == _seq \
+## A blocked match gives the revealed hands a brief look before the paper lands.
+func _blocked_end() -> bool:
+	return _end.get("seq") == _seq \
 			and _end["reveal"].all(func(hand: Dictionary) -> bool: return not hand["cards"].is_empty())
-	return FINAL_STAY if blocked else 0.0
 
+
+func _end_pause() -> float:
+	return super() + (FINAL_STAY if _blocked_end() else 0.0)
+
+
+func _play_end() -> void:
+	if _replayed or _reduced or not _match_ended or not _blocked_end():
+		super()
+		return
+	_ending_due = true
+	_over.queue_redraw()
+	var until_rest := maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
+	_later(until_rest + FINAL_STAY, _throw_paper.bind(true))
+
+
+func _throw_paper(motion: bool, heard := true) -> void:
+	super(motion, heard)
+	if _result.get("reason") == "blocked":
+		_paper_words["why"] = "Mesa fechada"
+		_ending._options["small"] = _paper_words["why"]
+		_ending.place(_end_at())
 
 ## What can be matched: the colour in force, or the value on top.
 func _wanted() -> String:

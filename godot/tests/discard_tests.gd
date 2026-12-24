@@ -37,6 +37,16 @@ static func run(runner: SceneTree) -> void:
 			"rotation ends the flip and leaves the card readable")
 	turned.queue_free()
 
+	# Reduced motion goes directly to the authoritative hand and offers on an animated update.
+	var reduced: Node2D = runner._discard_scene()[0]
+	reduced.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	reduced.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["1-5"])))
+	reduced.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["1-5", "1-8"], ["1-8"]),
+			[{"type": "draw", "seat": 0, "count": 1, "forced": false}], true))
+	runner._check(reduced._shown["hand"] == ["1-5", "1-8"] and reduced._offer()["play"] == ["1-8"],
+			"reduced motion exposes the updated cards and legal move immediately")
+	reduced.queue_free()
+
 	# The queue takes the loser's chair with the last update: the card still leaves the hand that played it.
 	var queued: Node2D = runner._discard_scene()[0]
 	queued.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5", "1-7"], ["1-7"])))
@@ -50,13 +60,13 @@ static func run(runner: SceneTree) -> void:
 	ended.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"]),
 			[{"type": "play", "seat": 1, "card": "1-7", "colour": 1},
 			{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": []}]}]))
-	runner._check(ended._end_pause() == 0.0, "a match someone finished is told at once")
+	runner._check(not ended._blocked_end(), "a match someone finished is told at once")
 	ended.apply_result({"result": {"reason": "normal", "seats": [{"seat": 0, "outcome": "loss"},
 			{"seat": 1, "outcome": "win"}]}})
 	runner._check(ended._ending._moment == "loss" and ended._ending_due,
 			"the wooden loss ending speaks while the status sheet stays quiet")
 	ended.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["0-5"]),
 			[{"type": "end", "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": ["1-1"]}]}]))
-	runner._check(ended._end_pause() == ended.FINAL_STAY, "a blocked one holds on the hands")
+	runner._check(ended._blocked_end(), "a blocked one holds on the hands")
 	ended.queue_free()
 	await runner.process_frame
