@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- The end banner shrinks before it cuts the winner's name, so a name of a dozen letters is whole on a phone.
+
+### Fixed
+
 - Checkers, chess and ludo say how the match ended while the end effect runs, not after it; the end plays one sound, also
   with motion off; a long sentence beside the ludo board takes up to three lines; a ludo target that would capture is
   crossed; the draw reasons read as in the hub.
