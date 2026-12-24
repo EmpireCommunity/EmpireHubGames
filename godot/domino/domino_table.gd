@@ -446,7 +446,7 @@ func _pairs() -> bool:
 
 
 func _seating() -> Array:
-	return Seats.order(_view.get("players", []), _your_seat)
+	return Seats.order(_view.get("players", []), _match_seat)
 
 
 ## seat -> {center, upright, player}: where each other seat's chip sits.

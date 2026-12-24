@@ -500,7 +500,7 @@ func _fill_hud() -> void:
 			width = maxf(width, _label_width([last["note"]]) + 16.0) # the mark stands before the words
 		_hud.show_rows(rows, view["mode"], _numbers.get_texture(), width, _metrics.get("font", 0.0))
 		return
-	var trays := Modes.trays(view, on_table, _your_seat)
+	var trays := Modes.trays(view, on_table, _match_seat)
 	var places: Array = _metrics["trays"] if trays.size() > 1 else [_metrics["tray"]]
 	# Room for the longest words the strip says, so that a ball still in play never lies over them.
 	var label_width := maxf(150.0, _label_width(["Listradas: faltam 7", "Lisas: falta a 8"])) if trays.size() > 1 \
@@ -538,7 +538,7 @@ func _panel_size(own: float) -> float:
 
 
 func _versus_rows(view: Dictionary, on_table: Array) -> Array:
-	var strip := Modes.versus(view, on_table, _your_seat)
+	var strip := Modes.versus(view, on_table, _match_seat)
 	var risky := _risky()
 	var rows: Array = []
 	for i in mini(strip["players"].size(), _metrics["versus"].size()):
@@ -1094,10 +1094,10 @@ func _news() -> String:
 		var why: String = ENDED.get(_result.get("reason", ""), "")
 		return why if why != "" else Modes.ending(_view)
 	if _tie >= 0:
-		var who := "você sai" if _tie == _your_seat else "%s sai" % _player_name(_tie, 110.0, 14.0)
+		var who := "você sai" if _is_you(_tie) else "%s sai" % _player_name(_tie, 110.0, 14.0)
 		return "Empate: a bola 7 decide. Sorteio: %s" % who
 	if not _foul.is_empty():
-		return Modes.foul_line(_foul["code"], "" if _foul["seat"] == _your_seat else _player_name(_foul["seat"], 110.0, 14.0))
+		return Modes.foul_line(_foul["code"], "" if _is_you(_foul["seat"]) else _player_name(_foul["seat"], 110.0, 14.0))
 	return Modes.potted(_potted) if _reduced else ""
 
 
