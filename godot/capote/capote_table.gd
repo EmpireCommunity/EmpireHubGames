@@ -650,11 +650,11 @@ func _draw_mine(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 ## The word before the marks: what else the plate has to say of the seat.
 func _errors_label(player: Dictionary) -> Array:
 	if not _connected(player["seat"]):
-		return ["caiu", Palette.WARNING]
-	if _shown["phase"] == "bid" and _shown["opener"] == player["seat"]:
-		return ["abre", GOLD_SOFT]
+		return ["sem conexão", Palette.WARNING]
 	if not player["out"] and player["errors"] == _view["limit"] - 1:
 		return ["última", Palette.WARNING]
+	if _shown["phase"] == "bid" and _shown["opener"] == player["seat"]:
+		return ["abre", GOLD_SOFT]
 	return ["erros", MUTED]
 
 
@@ -664,6 +664,9 @@ func _draw_errors(canvas: Node2D, at: Vector2, player: Dictionary, alpha: float)
 	var errors: int = player["errors"]
 	var said := _errors_label(player)
 	var label := _text_width(said[0], 14.0)
+	if not _connected(player["seat"]): # the words do not fit beside the marks: they take the row until the return
+		_text(canvas, at, said[0], 14.0, Color(said[1], alpha))
+		return
 	var left := at.x - (label + 6.0 + limit * 14.0) / 2.0
 	_text(canvas, Vector2(left, at.y), said[0], 14.0, Color(said[1], alpha), -1)
 	for i in limit:

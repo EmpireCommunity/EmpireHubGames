@@ -140,7 +140,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 		"eleven":
 			var title := ("Vão jogar!" if _duplas() else "Vai jogar!") if event["play"] \
 					else ("Correram!" if _duplas() else "Correu!")
-			_later(at, _say.bind(title, "Mão de onze", GOLD_SOFT if event["play"] else MUTED, {}, "call"))
+			var whose := "%s na mão de onze" % _side_name(event["side"], 20.0, 180.0)
+			_later(at, _say.bind(title, whose, GOLD_SOFT if event["play"] else MUTED, {}, "call"))
 			return at + (SAY_HOLD if not event["play"] else 0.0)
 		"hand_end":
 			_later(at, _show_points.bind(event["winner"], event["points"], after["phase"] == "over"))
@@ -240,7 +241,7 @@ func _show_points(winner: int, points: int, last: bool) -> void:
 		if winner >= 0: # it rises to the score it has just changed
 			var box: Rect2 = _metrics["score"]
 			_effects.play("points", Vector2(box.end.x - 24.0, box.end.y + 30.0),
-					{"text": "+%d" % points, "colour": GOLD_SOFT if winner == _first_side() else MUTED})
+					{"colour": GOLD_SOFT if winner == _first_side() else MUTED})
 		else:
 			_sounds.play("round")
 	_refresh(false)
@@ -264,7 +265,8 @@ func _show_deal(after: Dictionary) -> void:
 	_sounds.play("deal")
 	_refresh(not _reduced, from)
 	if _shown["iron"] or after["phase"] == "eleven":
-		_show_call("Mão de ferro" if _shown["iron"] else "Mão de onze", "", GOLD_SOFT, _metrics["call"], 40.0,
+		var whose := "" if _shown["iron"] else _side_name(_eleven_side(), 20.0, 220.0)
+		_show_call("Mão de ferro" if _shown["iron"] else "Mão de onze", whose, GOLD_SOFT, _metrics["call"], 40.0,
 				not _reduced)
 		_later(SAY_HOLD, _hide_call)
 
@@ -679,7 +681,7 @@ func _status() -> Array:
 	if phase == "eleven":
 		if not offer.is_empty() and offer["decide"]:
 			return ["Mão de onze: jogar ou correr?", true]
-		return ["Mão de onze: esperando a decisão", false]
+		return ["Mão de onze: esperando %s" % _side_name(_eleven_side(), 19.0, 120.0), false]
 	if not offer.is_empty() and not offer["play"].is_empty():
 		if _covering:
 			return ["Toque na carta para jogar coberta", true]
@@ -692,6 +694,16 @@ func _status() -> Array:
 	if turn == _your_seat:
 		return ["Sua vez", true]
 	return ["Vez de " + _name_of(turn, 19.0, 180.0), false]
+
+
+## The side that decides the hand of eleven: the one that has them.
+func _eleven_side() -> int:
+	return maxi(0, _shown["points"].find(MATCH_POINTS - 1))
+
+
+## The light opens on your own seat when your pair won.
+func _winner_spot(seat: int) -> Vector2:
+	return super(_match_seat if _outcome() == "win" else seat)
 
 
 ## The match is over and its last moment is on the table.
