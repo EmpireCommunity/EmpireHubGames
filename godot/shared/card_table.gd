@@ -40,6 +40,7 @@ var _call_tween: Tween
 var _visible := Rect2()
 var _my_turn := false # this person had something to do when the table last rested
 var _light := _felt_light()
+var _quiet_until := 0 # ticks: the end effect says it, so the pill does not
 
 
 func _ready() -> void:
@@ -235,6 +236,22 @@ func _winner_spot(seat: int) -> Vector2:
 	return _heart() if seat < 0 else _seat_spot(seat)
 
 
+func before_update(message: Dictionary) -> void:
+	super(message)
+	_quiet_until = 0
+
+
+## The end is said once: the pill stays silent while the effect runs, and keeps the line after it.
+func _play_end() -> void:
+	super()
+	if _replayed:
+		return
+	var wait: float = maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0) + Effects.LIFE["win"]
+	_quiet_until = Time.get_ticks_msec() + int(wait * 1000.0)
+	_over.queue_redraw()
+	get_tree().create_timer(wait).timeout.connect(_over.queue_redraw)
+
+
 ## This person's outcome in the match that ended, "" while only watching.
 func _outcome() -> String:
 	for entry: Dictionary in _result.get("seats", []):
@@ -263,7 +280,7 @@ func _end_line() -> String:
 ## The sentence that says whose turn it is and what is asked; yellow when it is this person's to act, gold
 ## when it says they won.
 func _status_pill(canvas: CanvasItem, at: Vector2, text: String, mine: bool, won := false) -> void:
-	if text.is_empty():
+	if text.is_empty() or Time.get_ticks_msec() < _quiet_until:
 		return
 	var room: float = _design_size().x - 20.0
 	var size := _fit_size(text, 19.0, room - 24.0, 16.0)

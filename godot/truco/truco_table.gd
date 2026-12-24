@@ -347,6 +347,8 @@ func _trick_id(seat: int, card: String) -> String:
 
 ## Where a seat's cards come from and go back to.
 func _seat_spot(seat: int) -> Vector2:
+	if _shown.is_empty():
+		return _heart()
 	var side := _side_of(seat, _seat_list())
 	if side == "bottom" and _your_seat != null:
 		return _metrics["hand"]

@@ -5,6 +5,7 @@ extends RefCounted
 static func run(runner: SceneTree) -> void:
 	await _a_new_match_drops_the_old_winner(runner)
 	await _truco_end(runner)
+	await _end_said_once(runner)
 	await _truco_iron_card(runner)
 
 
@@ -67,4 +68,17 @@ static func _truco_iron_card(runner: SceneTree) -> void:
 	truco._show_play(0, "7d")
 	runner._check(truco._nodes["7d"].position.is_equal_approx(first), "the tapped card is the one that leaves")
 	truco.queue_free()
+	await runner.process_frame
+
+
+## The pill is silent while the end effect says the same words; a snapshot has no effect, so it speaks at once.
+static func _end_said_once(runner: SceneTree) -> void:
+	for live: bool in [true, false]:
+		var truco: Node2D = runner._truco_scene()[0]
+		truco.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+		truco.before_update({"animate": live})
+		truco.apply_result(_won())
+		var quiet: bool = Time.get_ticks_msec() < truco._quiet_until
+		runner._check(quiet == live, "the pill is quiet %s while the effect runs, not %s" % [live, quiet])
+		truco.queue_free()
 	await runner.process_frame
