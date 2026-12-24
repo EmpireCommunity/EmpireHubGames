@@ -29,7 +29,6 @@ const ENDS := {
 	"material": ["Empate", "material", "insuficiente"], "repetition": ["Empate", "posição", "repetida 3×"],
 	"fifty": ["Empate", "regra dos", "50 lances"],
 }
-const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 const CHECK := Color("d93a2b")
 const CHOICE := Color("e3c79f")
 const DRAG_START := 8.0

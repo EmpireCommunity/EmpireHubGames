@@ -14,12 +14,16 @@ const WIDE := {
 	"top": Vector2(61, 58), "top_step": Vector2(0, 14), "bottom": Vector2(739, 470), "bottom_step": Vector2(0, -14),
 	# The mode's name and rule, and what each end of the board is told: opposite corners, clear of the trays.
 	"title": Vector2(718, 30), "top_note": Vector2(718, 132), "bottom_note": Vector2(82, 462),
+	# Each player's name goes at their end, over the clock where the mode has one.
+	"name_up": Vector2(0, -28), "name_down": Vector2(0, -28), "name_width": 130.0, "winner_width": 90.0,
 }
 const TALL := {
 	"size": Vector2(380, 500), "origin": Vector2(16.4, 76), "cell": 43.4, "radius": 12.0,
 	"top": Vector2(27, 29), "top_step": Vector2(18, 0), "bottom": Vector2(27, 474), "bottom_step": Vector2(18, 0),
-	"title": Vector2(190, 445), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 474),
+	"title": Vector2(140, 445), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 474),
+	"name_up": Vector2(0, 27), "name_down": Vector2(0, -27), "name_width": 92.0, "winner_width": 70.0,
 }
+const TITLE_ROOM := 262.0 # the tall title's line ends before the bottom name
 const PIECES_PER_SIDE := 12
 # What sets a mode apart, said on the table: the name, then the rule. Brasileira is the plain game.
 const TITLES := {
@@ -45,6 +49,7 @@ var _leaving: Array[Node2D] = [] # captured pieces on their way out
 var _in_flight := {"w": 0, "b": 0}
 var _motion: Tween
 var _second := -1
+var _shown_for := 0.0 # how long the last update takes to be shown
 var _prefix: Array = [] # empty: no piece chosen
 var _press := {}
 var _sent: Array = [] # path waiting for the server
@@ -81,26 +86,39 @@ func _side_at(note: String) -> String:
 	return "w" if bottom == "b" else "b"
 
 
-## Name and rule of the mode, and each end's clock (Relâmpago) or pieces still to lose (Perde-ganha).
+## Name and rule of the mode or how the match ended, and at each end its player's name over the clock (Relâmpago) or
+## the pieces still to lose (Perde-ganha).
 func _draw_mode() -> void:
 	var mode: String = _view["mode"]
-	if not TITLES.has(mode):
-		return
-	var lines: Array = TITLES[mode]
-	var title: Vector2 = _metrics["title"]
-	if _wide:
-		for i in lines.size():
-			_text(_underlay, title + Vector2(0, 0 if i == 0 else 6.0 + 17.0 * i), lines[i], 18 if i == 0 else 14, Palette.TEXT)
-	else:
-		_text(_underlay, title, "%s: %s %s" % [lines[0], lines[1], lines[2]], 15, Palette.TEXT)
+	var lines: Array = TITLES.get(mode, [])
+	var winner := _winner(14.0 if _wide else 15.0, _metrics["winner_width"])
+	if winner != "":
+		lines = [ENDED.get(_result["reason"], "Fim de jogo"), winner, ""]
+	if not lines.is_empty():
+		var title: Vector2 = _metrics["title"]
+		if _wide:
+			for i in lines.size():
+				_text(_underlay, title + Vector2(0, 0 if i == 0 else 6.0 + 17.0 * i), lines[i], 18 if i == 0 else 14, Palette.TEXT)
+		else:
+			var line := "%s: %s" % [lines[0], " ".join(PackedStringArray(lines.slice(1))).strip_edges()]
+			var size := 15.0
+			while size > 12.0 and _text_width(line, size) > TITLE_ROOM:
+				size -= 0.5
+			_text(_underlay, title, line, size, Palette.TEXT)
 	for note: String in ["top_note", "bottom_note"]:
 		var side := _side_at(note)
+		var seat: int = _view["white" if side == "w" else "black"]
+		var name_at: Vector2 = _metrics[note]
+		if TITLES.has(mode):
+			name_at += _metrics["name_down" if note == "bottom_note" else "name_up"]
+		_text(_underlay, name_at, _seat_label(seat, 15.0, _metrics["name_width"]), 15,
+				Palette.TURN if _turn_seats.has(seat) else Palette.TEXT)
 		if mode == "perde-ganha":
 			var left: int = PIECES_PER_SIDE - _taken()[side]
 			var at: Vector2 = _metrics[note] + Vector2(28.0 - CLOCK.x / 2.0, 0)
 			_text(_underlay, at, "%s %d" % ["falta" if left == 1 else "faltam", left], 15, Palette.TEXT, -1)
-			continue
-		_draw_clock(_underlay, _metrics[note], _view["white" if side == "w" else "black"])
+		elif mode == "relampago":
+			_draw_clock(_underlay, _metrics[note], seat)
 
 
 func _design_size() -> Vector2:
@@ -122,6 +140,14 @@ func _accepts_input() -> bool:
 	return not _view.is_empty()
 
 
+func apply_result(message: Dictionary) -> void:
+	super(message)
+	if _winner_seat() >= 0:
+		# After the move that ended it has been heard.
+		_sounds.play("points", _shown_for + 0.2)
+	_underlay.queue_redraw()
+
+
 func apply_update(message: Dictionary) -> void:
 	var view := Model.view(message["view"])
 	var secret := {}
@@ -135,6 +161,7 @@ func apply_update(message: Dictionary) -> void:
 
 	var crowned := _crowns(move, view["board"])
 	_seq = message["seq"]
+	_forget_result(_seq)
 	_view = view
 	_legal = secret.get("legal", [])
 	_pending = false
@@ -147,6 +174,7 @@ func apply_update(message: Dictionary) -> void:
 	_board.place(_metrics["origin"], _metrics["cell"], _trays())
 	_flipped = _your_seat != null and _view["black"] == _your_seat
 	var duration := _sync_pieces(move if moving else {}, arrived)
+	_shown_for = duration
 	_auto_select()
 	_redraw()
 	if message["animate"] and not move.is_empty():
