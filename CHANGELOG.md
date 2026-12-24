@@ -4,6 +4,9 @@
 
 ### Added
 
+- Pool, Bola 9 and Regra brasileira: each player's fouls or points by name, every ball in order with the next one marked,
+  a ring round that ball on the table, and the D lit while the cue ball is placed.
+- Pool, every mode: who fouled and why, until the next shot.
 - Table sounds (Kenney, CC0, from EmpireAssets; `godot/sounds/CREDITS.md`) at the hub's `sfxVolume`, and the pool's
   calls: the shot is heard from the server's track, with balls meeting, rails and pockets.
 - Table sounds on checkers and dominoes: a piece or tile is heard as it lands, then captures as they reach the tray,
@@ -41,3 +44,7 @@
 - `@empirehub/rules-checkers` 0.1.0 in `rules/checkers/`: Brazilian draughts after the IDF rules, with the `brasileira`, `relampago` and `perde-ganha` modes, the official draw counters and repetition.
 - `@empirehub/rules-domino` 0.1.0 in `rules/domino/`: dominoes rules with the Compra (`draw`) and Bloqueio (`block`) modes for 2 to 4 seats, including blocked rounds, leavers and timeouts.
 - Godot 4.8 project in `godot/` with an empty scene and a CI job that exports it for the web, and a secret scan job.
+
+### Fixed
+
+- Pool: a tap anywhere inside the ring drawn round a pocket calls it, instead of turning the cue.

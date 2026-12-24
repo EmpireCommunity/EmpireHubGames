@@ -1,5 +1,5 @@
 extends RefCounted
-## What changes from one mode to another, as data: how each ball looks, the status line and the ball-in-hand lines.
+## What changes from one mode to another, as data: how each ball looks, what the strip says and why a foul was one.
 ## Nothing here decides a rule. Pure.
 
 const YELLOW := Color("ffcc00")
@@ -32,11 +32,17 @@ static func look(mode: String, n: int) -> Dictionary:
 	return {"colour": POOL_COLOURS[(n - 9 if striped else n - 1) % POOL_COLOURS.size()], "striped": striped, "number": n}
 
 
-## What is off the table, always on show (the strip under the controls). In Bola 8 with groups, one row per player:
-## {seat, group, left, balls: [{n, down}]}, this person's first. Otherwise a single row with seat -1: the pocketed
-## balls only, group "open" while the table of Bola 8 is open.
+const FOULS := {
+	"scratch": "a branca caiu", "no_contact": "a branca não tocou em nada", "wrong_ball_first": "tocou na bola errada",
+	"no_rail": "nenhuma bola foi à tabela", "illegal_break": "saída inválida", "timeout": "o tempo acabou",
+	"wrong_ball_potted": "caiu a bola errada", "colour_missed": "a colorida não caiu",
+}
+
+
+## Bola 8, the strip under the controls. With groups, one row per player: {seat, group, left, balls: [{n, down}]},
+## this person's first. While the table is open, a single row with seat -1 and the balls already down.
 static func trays(view: Dictionary, on_table: Array, your_seat: Variant) -> Array:
-	if view["mode"] == "bola-8" and not view["groups"].is_empty():
+	if not view["groups"].is_empty():
 		return _mine_first(view["groups"], your_seat).map(func(entry: Dictionary) -> Dictionary:
 			var span: Array = GROUPS[entry["group"]]["balls"]
 			var balls: Array = range(span[0], span[1] + 1).map(func(n: int) -> Dictionary:
@@ -45,37 +51,33 @@ static func trays(view: Dictionary, on_table: Array, your_seat: Variant) -> Arra
 				"seat": entry["seat"], "group": entry["group"], "balls": balls,
 				"left": balls.filter(func(ball: Dictionary) -> bool: return not ball["down"]).size(),
 			})
-	var numbers: Array = range(1, 16)
-	if view["mode"] == BRASILEIRA:
-		numbers = range(1, 8)
-	elif view["mode"] == "bola-9":
-		numbers = range(1, 10)
-	var down: Array = numbers.filter(func(n: int) -> bool: return not n in on_table).map(
+	var down: Array = range(1, 16).filter(func(n: int) -> bool: return not n in on_table).map(
 			func(n: int) -> Dictionary: return {"n": n, "down": true})
-	var group := "open" if view["mode"] == "bola-8" else ""
-	return [{"seat": -1, "group": group, "balls": down, "left": -1}]
+	return [{"seat": -1, "group": "open", "balls": down, "left": -1}]
 
 
-## The line that says what is left, or what comes next. This person's numbers come first.
-static func status(view: Dictionary, your_seat: Variant) -> String:
-	var parts: Array[String] = []
-	if view["mode"] == "bola-8":
-		if view["groups"].is_empty():
-			return "Mesa aberta"
-		for entry: Dictionary in _mine_first(view["groups"], your_seat):
-			var group: Dictionary = GROUPS[entry["group"]]
-			var span: Array = group["balls"]
-			var left: int = view["balls"].keys().filter(func(n: int) -> bool: return n >= span[0] and n <= span[1]).size()
-			parts.append("%s: %d" % [group["name"], left])
-	else:
-		if view["ball_on"] >= 0:
-			parts.append("Bola da vez: %d" % view["ball_on"])
-		var counts: Array = view["fouls"] if not view["fouls"].is_empty() else view["scores"]
-		if not counts.is_empty():
-			var title := "Faltas" if not view["fouls"].is_empty() else "Pontos"
-			var values := _mine_first(counts, your_seat).map(func(entry: Dictionary) -> String: return str(entry["value"]))
-			parts.append("%s: %s" % [title, " x ".join(values)])
-	return " · ".join(parts)
+## Bola 9 and Regra brasileira, the strip: {players: [{seat, note}], balls: [{n, down, on}]}. Each player with
+## their points or consecutive fouls, this person first, and every ball of the mode in order, the next one marked.
+static func versus(view: Dictionary, on_table: Array, your_seat: Variant) -> Dictionary:
+	var brasileira: bool = view["mode"] == BRASILEIRA
+	var counts: Array = view["scores"] if brasileira else view["fouls"]
+	var players: Array = _mine_first(counts, your_seat).map(func(entry: Dictionary) -> Dictionary:
+		var value: int = entry["value"]
+		var note := "%d %s" % [value, "ponto" if value == 1 else "pontos"]
+		if not brasileira:
+			note = ["sem faltas", "1 falta", "2 faltas: a 3ª perde"][value] if value < 3 else "%d faltas" % value
+		return {"seat": entry["seat"], "note": note})
+	var balls: Array = range(1, 8 if brasileira else 10).map(func(n: int) -> Dictionary:
+		return {"n": n, "down": not n in on_table, "on": n == view["ball_on"]})
+	return {"players": players, "balls": balls}
+
+
+## Why the turn passed. `who` is empty for this person's own foul.
+static func foul_line(code: String, who: String) -> String:
+	if code == "rebreak":
+		return "Saída repetida"
+	var whose := "Sua falta" if who.is_empty() else "Falta de " + who
+	return "%s: %s" % [whose, FOULS[code]] if FOULS.has(code) else whose
 
 
 static func _mine_first(entries: Array, your_seat: Variant) -> Array:

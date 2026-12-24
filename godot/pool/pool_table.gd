@@ -23,6 +23,7 @@ const SPIN_DOT := Color("b3202e")
 
 const STRIKE_MS := 250.0 # the cue's blow before the balls move
 const DROP_MS := 200.0 # a ball sinking into its pocket
+const POCKET_RING := 40.0 # table units: the ring round a pocket to be called
 const PLACE_SECONDS := 0.22
 const TOP_SPEED := 5000.0 # cue ball speed at power 1, only to draw how far the cue was pulled
 const SPIN_BIG := 80.0
@@ -44,7 +45,8 @@ var _held := Vector2.ZERO # where the cue ball is being put, in sim units
 var _spin_open := false
 var _sent := "" # type of the intent waiting for the server
 var _play := {} # the shot being shown: {tracks, start, end, angle, power, mine}
-var _status := ""
+var _foul := {} # {seat, code} of the last shot, until the next one
+var _finished := false # the hub has shown the result: nothing is next
 var _area := Rect2()
 var _to_design := Transform2D.IDENTITY # from sim units
 var _metrics := Table.WIDE
@@ -151,7 +153,6 @@ func _refresh(_animate: bool) -> void:
 func _on_table_changed() -> void:
 	_fill_hud() # names and whose turn
 	if not _view.is_empty() and _play.is_empty():
-		_status = Modes.status(_view, _your_seat)
 		_redraw()
 
 
@@ -183,6 +184,12 @@ func apply_update(message: Dictionary) -> void:
 	var cue_on_screen: Vector2 = _balls[0].position if _balls.has(0) else Vector2.INF
 	_before = _view
 	_live.reset() # the other seat's aim goes with the next update
+	# A rematch does not reload the scene. The same step can come again, with a late secret: that is not one.
+	if _finished and message["seq"] != _seq:
+		_finished = false
+		_foul = {}
+	if not message["events"].is_empty():
+		_foul = Model.foul(message["events"])
 
 	_seq = message["seq"]
 	_view = view
@@ -212,7 +219,6 @@ func apply_update(message: Dictionary) -> void:
 		return
 	if not shot.is_empty() and message["animate"]:
 		_sounds.play("strike") # reduced motion: the shot is heard once
-	_status = Modes.status(_view, _your_seat)
 	_rest_balls()
 	for n: int in _balls:
 		_balls[n].face_up(0.0) # an update may cut a shot short
@@ -245,6 +251,8 @@ func apply_preview(message: Dictionary) -> void:
 func apply_result(message: Dictionary) -> void:
 	_live.reset()
 	super(message)
+	_finished = true
+	_fill_hud()
 	_redraw()
 
 
@@ -360,7 +368,6 @@ func _move_balls(at: float) -> void:
 
 func _finish_play() -> void:
 	_play = {}
-	_status = Modes.status(_view, _your_seat)
 	_rest_balls()
 	for n: int in _balls:
 		_balls[n].face_up(FACE_UP_SECONDS)
@@ -383,26 +390,46 @@ func _fill_hud() -> void:
 		on_table = _before["balls"].keys().filter(func(n: int) -> bool:
 			var track: Variant = _play["tracks"].get(n)
 			return track == null or track["pocket"] < 0 or at < track["keys"][track["keys"].size() - 1].x + DROP_MS)
+	if view["mode"] != "bola-8":
+		_hud.show_rows(_versus_rows(view, on_table), view["mode"], _numbers.get_texture(), 130.0)
+		return
 	var trays := Modes.trays(view, on_table, _your_seat)
 	var places: Array = _metrics["trays"] if trays.size() > 1 else [_metrics["tray"]]
 	var label_width := 150.0 if trays.size() > 1 else 118.0
 	var rows: Array = []
 	for i in mini(trays.size(), places.size()):
 		var tray: Dictionary = trays[i]
-		var label := "Encaçapadas"
-		var note := ""
-		var border := Color.TRANSPARENT
-		if tray["group"] == "open":
-			label = "Mesa aberta"
-			note = "Lisas ou listradas"
-		elif tray["seat"] >= 0:
+		var label := "Mesa aberta"
+		var note := "Lisas ou listradas"
+		if tray["seat"] >= 0:
 			var group: String = Modes.GROUPS[tray["group"]]["name"]
 			label = _player_name(tray["seat"], label_width - 16.0)
 			note = "%s: falta a 8" % group if tray["left"] == 0 else "%s: faltam %d" % [group, tray["left"]]
-			if _turn_seats.has(tray["seat"]):
-				border = Palette.TURN
-		rows.append({"rect": places[i], "border": border, "label": label, "note": note, "balls": tray["balls"]})
+		rows.append({"rect": places[i], "border": _turn_border(tray["seat"]), "label": label, "note": note,
+				"balls": tray["balls"]})
 	_hud.show_rows(rows, view["mode"], _numbers.get_texture(), label_width)
+
+
+func _versus_rows(view: Dictionary, on_table: Array) -> Array:
+	var strip := Modes.versus(view, on_table, _your_seat)
+	var rows: Array = []
+	for i in mini(strip["players"].size(), _metrics["versus"].size()):
+		var player: Dictionary = strip["players"][i]
+		var rect: Rect2 = _metrics["versus"][i]
+		rows.append({"rect": rect, "border": _turn_border(player["seat"]),
+				"label": _player_name(player["seat"], rect.size.x - 16.0), "note": player["note"], "balls": []})
+	var next := "Bolas"
+	if not _finished and view["ball_on"] >= 0:
+		next = "Bola da vez: %d" % view["ball_on"]
+	var balls: Array = strip["balls"]
+	if _finished:
+		balls = balls.map(func(ball: Dictionary) -> Dictionary: return ball.merged({"on": false}, true))
+	rows.append({"rect": _metrics["sequence"], "border": Color.TRANSPARENT, "label": next, "note": "", "balls": balls})
+	return rows
+
+
+func _turn_border(seat: int) -> Color:
+	return Palette.TURN if not _finished and _turn_seats.has(seat) else Color.TRANSPARENT
 
 
 ## Names are user input: plain text, on one line, shortened to the width.
@@ -571,8 +598,9 @@ func _power_at(at: Vector2) -> float:
 	return Aim.power(at[axis], bar.position[axis] + half, bar.end[axis] - half)
 
 
+## The whole of the ring drawn round a pocket calls it, and never less than a finger.
 func _pocket_under(at: Vector2) -> int:
-	var reach := maxf(34.0 * _cloth.scale.x, 22.0 * DisplayServer.screen_get_scale() / scale.x)
+	var reach := maxf((POCKET_RING + 3.0) * _cloth.scale.x, 22.0 * DisplayServer.screen_get_scale() / scale.x)
 	for i in Table.POCKET_SPOTS.size():
 		if at.distance_to(_cloth.transform * Table.POCKET_SPOTS[i]) <= reach:
 			return i
@@ -608,19 +636,24 @@ func _redraw() -> void:
 
 ## Called pocket and the guide, under the balls.
 func _draw_under() -> void:
-	if _view.is_empty() or not _my_turn():
+	if _view.is_empty():
 		return
+	_draw_ball_on()
+	if not _my_turn():
+		return
+	if _can_place() and _view["ball_in_hand"] == "d":
+		_draw_d()
 	var table_unit: float = _cloth.scale.x
 	if _must_call():
 		for i in Table.POCKET_SPOTS.size():
 			var spot: Vector2 = _cloth.transform * Table.POCKET_SPOTS[i]
 			if i == _pocket:
-				_under.draw_circle(spot, 40.0 * table_unit, Color(Palette.TURN, 0.3), true, -1.0, true)
-				_under.draw_arc(spot, 40.0 * table_unit, 0.0, TAU, 40, Palette.TURN, 3.0, true)
+				_under.draw_circle(spot, POCKET_RING * table_unit, Color(Palette.TURN, 0.3), true, -1.0, true)
+				_under.draw_arc(spot, POCKET_RING * table_unit, 0.0, TAU, 40, Palette.TURN, 3.0, true)
 			else:
 				for dash in 10:
 					var from := TAU * dash / 10.0
-					_under.draw_arc(spot, 38.0 * table_unit, from, from + TAU / 18.0, 6, Palette.TURN, 2.0, true)
+					_under.draw_arc(spot, (POCKET_RING - 2.0) * table_unit, from, from + TAU / 18.0, 6, Palette.TURN, 2.0, true)
 	if _drag == "place":
 		return # no guide while the cue ball is in the fingers
 	var guide := _guide()
@@ -636,6 +669,28 @@ func _draw_under() -> void:
 		var to: Vector2 = _to_design * guide["path_end"]
 		if from.distance_to(to) > radius:
 			_under.draw_dashed_line(from + from.direction_to(to) * radius, to, Palette.TURN, 2.0, 5.0, true, true)
+
+
+## Bola 9 and Regra brasileira: a ring round the next ball, yellow only for whoever plays now (ux.md).
+func _draw_ball_on() -> void:
+	if _finished or not _play.is_empty() or not _view["balls"].has(_view["ball_on"]):
+		return
+	var at: Vector2 = _to_design * _view["balls"][_view["ball_on"]]
+	var radius := Table.ball_radius(_wide) * 1.55
+	var colour := Palette.TURN if _my_turn() else Color(Palette.TEXT, 0.85)
+	_under.draw_circle(at, radius, Color(colour, 0.18), true, -1.0, true)
+	_under.draw_arc(at, radius, 0.0, TAU, 32, colour, 2.5, true)
+
+
+## Where the cue ball in hand may go in Regra brasileira.
+func _draw_d() -> void:
+	var edge := PackedVector2Array()
+	for i in 25:
+		var turn := PI / 2.0 + PI * i / 24.0
+		edge.append(_to_design * (Table.D_CENTRE + Vector2.from_angle(turn) * Table.D_RADIUS))
+	edge.append(edge[0])
+	_under.draw_colored_polygon(edge.slice(0, -1), Color(Palette.TURN, 0.1))
+	_under.draw_polyline(edge, Palette.TURN, 2.0, true)
 
 
 func _draw_over() -> void:
@@ -778,29 +833,31 @@ func _draw_controls() -> void:
 		var label := "Força: %d%%. Puxe e solte para tacar" % percent
 		if _must_call() and _pocket < 0:
 			label = "Toque na caçapa antes de tacar"
-		elif _view["mode"] != "bola-8" and _text_width(label, 15) + _text_width(_status, 15) + 24.0 > bar.size.x:
-			label = "Força: %d%%" % percent # the status line needs the room
+		elif not _foul.is_empty():
+			label = "Força: %d%%" % percent # the foul needs the room
 		_text(_over, Vector2(bar.position.x, 490), label, 15, Palette.TEXT, -1)
 	else:
 		_text(_over, Vector2(bar.get_center().x, 466), "Força", 15, Palette.TEXT)
 		_text(_over, Vector2(bar.get_center().x, 485), "%d%%" % percent, 15, Palette.TEXT)
 
 
-## The line about the balls, always visible; on a narrow table it also asks for the pocket.
+## The line between the table and the strip: why the turn passed and, on a narrow table, the pocket to call.
 func _draw_status() -> void:
-	# In Bola 8 the strip below already says it.
-	if _wide and _view["mode"] != "bola-8":
-		if _my_turn():
-			_text(_over, Vector2(_metrics["bar"].end.x, 490), _status, 15, Palette.TEXT, 1)
-		else:
-			_text(_over, Vector2(400, 446), _status, 18, Palette.TEXT)
-		return
-	if _wide:
-		return
-	var line := "" if _view["mode"] == "bola-8" else _status
-	if _must_call() and _pocket < 0:
-		line = "Toque na caçapa antes de tacar"
-	_text(_over, Vector2(190, 514), line, 16, Palette.TEXT)
+	var line := ""
+	var colour := Palette.TEXT
+	if not _foul.is_empty() and _play.is_empty():
+		var who := "" if _foul["seat"] == _your_seat else _player_name(_foul["seat"], 110.0)
+		line = Modes.foul_line(_foul["code"], who)
+		colour = INVALID
+	if not _wide:
+		if _my_turn() and _must_call() and _pocket < 0:
+			line = "Toque na caçapa antes de tacar"
+			colour = Palette.TEXT
+		_text(_over, Vector2(190, 514), line, 14, colour)
+	elif _my_turn():
+		_text(_over, Vector2(796, 490), line, 14, colour, 1)
+	else:
+		_text(_over, Vector2(400, 446), line, 18, colour)
 
 
 func _draw_spin_ball(canvas: CanvasItem, centre: Vector2, radius: float) -> void:
