@@ -15,7 +15,7 @@ const CLOCK := Vector2(92, 34)
 const LOW_MS := 20_000 # a clock below this warns
 # What ended a match the board itself does not show ending, by the reason of the hub's result.
 const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
-const LEAST_PIXELS := 13 # of any text
+const LEAST_PIXELS := 13 # of any text, as the page counts them
 const NOTICE := 2.0 # seconds a sentence stays on the table
 const END_SIZE := 34.0 # the words of the end effect (effects.gd)
 const END_LEAST := 24.0 # the banner shrinks this far to keep a name whole
@@ -29,6 +29,7 @@ var _result := {} # how the match on screen ended, as the hub said it; {} while 
 var _result_seq := -1
 var _turn_seats: Array = []
 var _reduced := false
+var _density := 1.0 # canvas pixels to one of the page's, 3 on most phones
 var _wide := true
 var _legal: Array = [] # what the server offers this seat, in the shape of each game
 var _pending := false # an intent waits for the server
@@ -413,6 +414,7 @@ func _resize() -> void:
 	var canvas := get_viewport_rect().size
 	if canvas.x <= 0.0 or canvas.y <= 0.0:
 		return
+	_density = DisplayServer.screen_get_scale()
 	# Tall composition when the canvas is narrower than high (ux.md).
 	_wide = canvas.x >= canvas.y
 	var design := _design_size()
@@ -452,7 +454,7 @@ func _text(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Co
 
 ## A text's size on screen: never under 13 px, however small the table is drawn.
 func _pixels(size: float) -> int:
-	return maxi(LEAST_PIXELS, roundi(size * scale.x))
+	return maxi(ceili(LEAST_PIXELS * _density), roundi(size * scale.x))
 
 
 ## The width of a text in design units.
