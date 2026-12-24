@@ -2,6 +2,47 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Checkers, chess and ludo say how the match ended while the end effect runs, not after it; the end plays one sound, also
+  with motion off; a long sentence beside the ludo board takes up to three lines; a ludo target that would capture is
+  crossed; the draw reasons read as in the hub.
+
+### Added
+
+- Ludo: the last move stays marked (where it left and the pawn that made it), the table says who rolls again and why,
+  who captured whom, the only move played for you and who left, and a pawn that cannot move answers a tap.
+
+### Fixed
+
+- Ludo: the die no longer shows a number the person about to play did not roll; the turn and winner outline shows on the
+  yellow yard; pawns are larger on a phone; yellow pawns are nearer orange, apart from the turn's yellow; a refused move
+  shakes the pawn, not the die; the board no longer turns when your chair is freed at the end.
+
+### Changed
+
+- Chess: whoever plays has their name on the yellow plate, the colour of your pieces is said when a board opens, a move
+  waiting for the server keeps its squares marked, the square under a dragged piece lights up, lost pieces are drawn
+  larger, offers and the ending wait for the move to land, and "Seu rei está em xeque" answers a piece that cannot move.
+- Chess: a stalemate rings the king that has no move; a check sounds as a call and a mate only as the end.
+
+### Added
+
+- Checkers says on the board why a match was drawn, that a capture is mandatory when a blocked piece is tapped, and which
+  pieces are yours when a new board opens. Whoever plays has their name on the yellow plate; the last five seconds of
+  your turn on a clock are heard and beat.
+
+### Changed
+
+- Checkers: the ending says why ("Fim das peças", "Sem jogada", "Empate" and its rule), an empty tray says what it
+  counts, offers wait for the opponent's move to land, and a move waiting for the server keeps its squares marked.
+
+### Fixed
+
+- A chair freed as the match ends no longer shows the next person's clock under the name that played, nor turns the
+  checkers board round.
+- "Cadeira" instead of "Lugar" for a seat with no name, on the shared text.
+
 ### Changed
 
 - Domino: the table says whose turn it is ("Sua vez", "Vez de …", what to do when nothing fits), who won and why a tap
