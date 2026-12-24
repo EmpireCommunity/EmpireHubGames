@@ -1,12 +1,12 @@
 extends Node2D
-## The die, SIDE units wide before scaling: thrown, it rolls in from the lower left and rests on the server's face
+## The die, SIDE units wide before scaling: thrown, it rolls in from the left and rests on the server's face
 ## (die_film.gd). Before a roll it shows nothing: the table puts a block or the player's disc in its place.
 
 const Film := preload("res://ludo/die_film.gd")
 
 const SIDE := 60.0
 const TUMBLE := Film.LIFE
-const REST_AT := 0.86 # of the throw: from here the die lies on its face
+const REST_AT := 0.8 # of the throw: from here the die lies on its face
 
 var value := 0: # 0 before anything was rolled
 	set(next):
