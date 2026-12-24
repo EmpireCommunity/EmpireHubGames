@@ -13,6 +13,8 @@
 
 ### Changed
 
+- Duno: with nothing left to draw or shuffle, a card that fits must be played, and a whole round of passes ends the
+  match (`blocked`): fewest cards, then fewest points in hand, else a tie (our choice).
 - The discard game has its name, "Duno - Last Card", in place of the working title.
 - Chess and checkers on a narrow canvas: a thin frame and squares of 44 px on a 360 px phone.
 - Truco and the discard game: a long name in a side plate takes two lines.

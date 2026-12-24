@@ -1,6 +1,6 @@
 import type { GameRules, ModeSpec, RulesContext, Seat, Transition } from "@empirehub/shared-types";
 
-import { colourOf, DECK, isNumber, isWild, shuffled, valueOf } from "./cards.ts";
+import { COLOURS, colourOf, DECK, isNumber, isWild, pointsOf, shuffled, valueOf } from "./cards.ts";
 import { parseIntent } from "./intent.ts";
 import type {
   Card,
@@ -27,7 +27,10 @@ const END_MS = 1_500; // every hand, after the winning card
 
 function shownMs(events: DiscardEvent[]): number {
   // At the end only the winning card and the hands are shown: the hub's window comes right after.
-  if (events.some((event) => event.type === "end")) return PLAY_MS + END_MS + MOVE_MS;
+  if (events.some((event) => event.type === "end")) {
+    // A blocked match ends on a pass, with no card to show first.
+    return (events.some((event) => event.type === "play") ? PLAY_MS : 0) + END_MS + MOVE_MS;
+  }
   let ms = MOVE_MS;
   let forced = false;
   for (const event of events) {
@@ -62,13 +65,19 @@ function after(state: DiscardState, seat: Seat): Seat {
 const fits = (state: DiscardState, card: Card): boolean =>
   isWild(card) || colourOf(card) === state.colour || valueOf(card) === valueOf(top(state));
 
+/** Nothing to draw and nothing to shuffle back, before the seat in turn has drawn. */
+const isDry = (state: DiscardState): boolean =>
+  state.drawn === null && state.pile.length === 0 && state.discards.length === 1;
+
 function legalIntents(state: DiscardState, seat: Seat): DiscardLegal | null {
   const player = playerAt(state, seat);
   if (state.result || state.turn !== seat || !player) return null;
   const drawn = state.drawn !== null;
   // After drawing, only that card may still be played.
   const candidates = drawn ? [state.drawn!] : player.hand;
-  return { play: [...new Set(candidates.filter((card) => fits(state, card)))], draw: !drawn, pass: drawn };
+  const play = [...new Set(candidates.filter((card) => fits(state, card)))];
+  if (isDry(state)) return { play, draw: false, pass: play.length === 0 };
+  return { play, draw: !drawn, pass: drawn };
 }
 
 /** Takes up to `count` cards into the hand, shuffling the discards back when the pile ends. Mutates the working copy. */
@@ -94,19 +103,31 @@ function pass(state: DiscardState, to: Seat, events: DiscardEvent[]): Step {
   return { state, events, newTurn: { delayMs: shownMs(events) } };
 }
 
-function finish(state: DiscardState, winner: Seat, events: DiscardEvent[]): Step {
+/** Several `winners` are a tie among them. */
+function finish(state: DiscardState, winners: Seat[], reason: "normal" | "blocked", events: DiscardEvent[]): Step {
   state.drawn = null;
+  const [winner] = winners;
+  const tied = winners.length > 1;
   state.result = {
-    reason: "normal",
+    reason,
     seats: state.players.map((player) => ({
       seat: player.seat,
-      outcome: player.seat === winner ? "win" : "loss",
+      outcome: !winners.includes(player.seat) ? "loss" : tied ? "draw" : "win",
       score: player.left ?? player.hand.length,
     })),
   };
-  events.push({ type: "end", winner, hands: active(state).map(({ seat, hand }) => ({ seat, cards: [...hand] })) });
+  events.push({ type: "end", ...(!tied && { winner }), hands: active(state).map(({ seat, hand }) => ({ seat, cards: [...hand] })) });
   // Also with no next turn: the room counts the next game of a series from it.
   return { state, events, newTurn: { delayMs: shownMs(events) } };
+}
+
+/** Everyone passed with nothing to draw: fewest cards wins, then fewest points in hand. */
+function block(state: DiscardState, events: DiscardEvent[]): Step {
+  const weight = ({ hand }: Player): number => hand.reduce((sum, card) => sum + pointsOf(card), 0);
+  const ranked = active(state).sort((a, b) => a.hand.length - b.hand.length || weight(a) - weight(b));
+  const best = ranked[0]!;
+  const winners = ranked.filter((player) => player.hand.length === best.hand.length && weight(player) === weight(best));
+  return finish(state, winners.map((player) => player.seat), "blocked", events);
 }
 
 function play(state: DiscardState, player: Player, card: Card, colour: number | undefined, ctx: RulesContext): Step {
@@ -138,27 +159,28 @@ function play(state: DiscardState, player: Player, card: Card, colour: number | 
     next = after(state, next);
   }
   // The effect of the last card still counts: it is in the hands that are scored.
-  return player.hand.length === 0 ? finish(state, seat, events) : pass(state, next, events);
+  return player.hand.length === 0 ? finish(state, [seat], "normal", events) : pass(state, next, events);
 }
 
 /** Applies an intent already known to be legal. */
 function perform(previous: DiscardState, seat: Seat, intent: DiscardIntent, ctx: RulesContext): Step {
   const state = copy(previous);
   const player = playerAt(state, seat)!;
-  if (intent.type === "play") return play(state, player, intent.card, intent.colour, ctx);
-
   const events: DiscardEvent[] = [];
-  if (intent.type === "draw") {
-    const [card] = take(state, player, 1, ctx, events);
-    if (card !== undefined) {
-      state.drawn = card;
-      events.push({ type: "draw", seat, count: 1 });
-      return { state, events };
+  if (intent.type === "pass") {
+    events.push({ type: "pass", seat });
+    if (isDry(state)) {
+      state.dryPasses = (state.dryPasses ?? 0) + 1;
+      if (state.dryPasses >= active(state).length) return block(state, events);
     }
+    return pass(state, after(state, seat), events);
   }
-  // Also a draw with nothing left anywhere.
-  events.push({ type: "pass", seat });
-  return pass(state, after(state, seat), events);
+  delete state.dryPasses;
+  if (intent.type === "play") return play(state, player, intent.card, intent.colour, ctx);
+  // Draw is only legal with a card to take.
+  state.drawn = take(state, player, 1, ctx, events)[0]!;
+  events.push({ type: "draw", seat, count: 1 });
+  return { state, events };
 }
 
 export const rules: GameRules<DiscardState, DiscardPublicView, DiscardSeatView, DiscardEvent, DiscardLegal> = {
@@ -238,9 +260,16 @@ export const rules: GameRules<DiscardState, DiscardPublicView, DiscardSeatView, 
     const legal = legalIntents(state, seat);
     if (!legal) return { state, events: [] };
     if (legal.pass) return perform(state, seat, { type: "pass" }, ctx);
+    if (!legal.draw) {
+      // Dry with a card that fits: it has to be played. A wild names the colour held most.
+      const card = legal.play.find((option) => !isWild(option)) ?? legal.play[0]!;
+      const { hand } = playerAt(state, seat)!;
+      const held = (colour: number): number => hand.filter((other) => colourOf(other) === colour).length;
+      const colour = COLOURS.reduce((best, next) => (held(next) > held(best) ? next : best));
+      return perform(state, seat, { type: "play", card, ...(isWild(card) && { colour }) }, ctx);
+    }
     // Draws and passes, in one transition.
     const drawn = perform(state, seat, { type: "draw" }, ctx);
-    if (drawn.state.drawn === null) return drawn;
     const passed = perform(drawn.state, seat, { type: "pass" }, ctx);
     const events = [...drawn.events, ...passed.events];
     return { ...passed, events, newTurn: { delayMs: shownMs(events) } };
@@ -254,6 +283,7 @@ export const rules: GameRules<DiscardState, DiscardPublicView, DiscardSeatView, 
     const player = playerAt(state, seat)!;
     const events: DiscardEvent[] = [{ type: "eliminated", seat }];
     player.out = true;
+    delete state.dryPasses; // their cards go back to the pile
     player.left = player.hand.length;
     const remaining = active(state);
     if (remaining.length === 1) {

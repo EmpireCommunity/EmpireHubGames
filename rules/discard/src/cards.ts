@@ -20,6 +20,9 @@ export const colourOf = (card: Card): Colour | null => (isWild(card) ? null : (N
 export const valueOf = (card: Card): string => (isWild(card) ? card : card.slice(2));
 export const isNumber = (card: Card): boolean => /^\d$/.test(valueOf(card));
 
+/** What a card left in hand weighs when the match is blocked. */
+export const pointsOf = (card: Card): number => (isWild(card) ? 50 : isNumber(card) ? Number(valueOf(card)) : 20);
+
 export function shuffled(cards: readonly Card[], ctx: RulesContext): Card[] {
   const deck = [...cards];
   for (let index = deck.length - 1; index > 0; index--) {
