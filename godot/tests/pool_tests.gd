@@ -52,6 +52,9 @@ static func run(root: Node, check: Callable) -> void:
 			"view": view.merged({"ended": "eight_wrong_pocket"}, true), "events": [], "animate": false, "secret": null})))
 	table.apply_result({"result": {"reason": "score", "seats": [{"seat": 0, "outcome": "win"}]}})
 	check.call(table._news() == "A 8 caiu na caçapa errada", "why the match ended")
+	table.scale = Vector2.ONE * 2.0 # a dense screen: three canvas pixels to one of the page's
+	table._density = 3.0
+	check.call(table._finger(Rect2(0, 0, 44, 44)).size.x * table.scale.x >= 44.0 * 3.0, "a finger's size is in page pixels")
 	table.queue_free()
 
 	check.call(Modes.ending({"mode": "regra-brasileira", "ended": "points",

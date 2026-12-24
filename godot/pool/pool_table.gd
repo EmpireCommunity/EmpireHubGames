@@ -691,9 +691,9 @@ func _stop_placing(down: bool) -> void:
 	_place_cue_node()
 
 
-## A control's touch area: what is drawn, grown to 44 px on screen.
+## A control's touch area: what is drawn, grown to 44 px of the page.
 func _finger(control: Rect2) -> Rect2:
-	return control.grow(maxf(0.0, (44.0 / scale.x - control.size.x) / 2.0))
+	return control.grow(maxf(0.0, (44.0 * _density / scale.x - control.size.x) / 2.0))
 
 
 func _press_at(at: Vector2) -> void:
