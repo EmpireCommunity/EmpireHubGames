@@ -49,7 +49,6 @@ var _leaving: Array[Node2D] = [] # captured pieces on their way out
 var _in_flight := {"w": 0, "b": 0}
 var _motion: Tween
 var _second := -1
-var _shown_for := 0.0 # how long the last update takes to be shown
 var _prefix: Array = [] # empty: no piece chosen
 var _press := {}
 var _sent: Array = [] # path waiting for the server
@@ -145,9 +144,6 @@ func _accepts_input() -> bool:
 
 func apply_result(message: Dictionary) -> void:
 	super(message)
-	if _winner_seat() >= 0:
-		# After the move that ended it has been heard.
-		_sounds.play("points", _shown_for + 0.2)
 	_underlay.queue_redraw()
 
 
@@ -177,7 +173,6 @@ func apply_update(message: Dictionary) -> void:
 	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
 	_flipped = _your_seat != null and _view["black"] == _your_seat
 	var duration := _sync_pieces(move if moving else {}, arrived)
-	_shown_for = duration
 	_auto_select()
 	_redraw()
 	if message["animate"] and not move.is_empty():

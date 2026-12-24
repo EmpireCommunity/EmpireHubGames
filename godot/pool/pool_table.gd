@@ -256,6 +256,12 @@ func apply_result(message: Dictionary) -> void:
 	_redraw()
 
 
+## The end waits for the balls to rest: the winner is not told before the ball drops.
+func _play_end() -> void:
+	if _play.is_empty():
+		super()
+
+
 ## Ball in hand of the other seat: the cue ball follows where they hold it.
 func _place_remote_cue() -> void:
 	if _live.shown.is_empty() or _view["ball_in_hand"].is_empty() or not _balls.has(0):
@@ -373,7 +379,9 @@ func _finish_play() -> void:
 		_balls[n].face_up(FACE_UP_SECONDS)
 	_fill_hud()
 	_redraw()
-	_settle(_settle_round, _seq)
+	_settle_after(0.0, _seq) # the shared table holds "animated" for the end effect of a match
+	if not _result.is_empty():
+		_play_end()
 
 
 # --- pocketed balls -----------------------------------------------------------

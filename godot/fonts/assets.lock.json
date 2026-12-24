@@ -1,0 +1,39 @@
+{
+ "source": "EmpireAssets",
+ "repo": {
+  "commit": "d7eac0e29611df76aa8973da6a22b72ac976623d",
+  "dirty": false
+ },
+ "created": "2026-12-24T17:20:40+00:00",
+ "options": {
+  "profile": null,
+  "with_": "",
+  "without": "",
+  "include": [
+   "fonts/thirdparty/inter"
+  ],
+  "exclude": [],
+  "allow_attribution": false,
+  "allow_restricted": false,
+  "allow_early_access": false,
+  "no_unlicensed": false,
+  "formats": "",
+  "keep_audio": false,
+  "max_mb": 300.0
+ },
+ "modules": [],
+ "kits": [
+  {
+   "id": "fonts/thirdparty/inter",
+   "name": "Inter",
+   "status": "ok",
+   "author": "The Inter Project Authors (Rasmus Andersson)",
+   "license": "OFL-1.1",
+   "license_url": "https://openfontlicense.org/",
+   "attribution": null,
+   "digest": "b249cc534d810e1cfcd2b87968073c79016cb71e",
+   "files": 3,
+   "omitted_files": 0
+  }
+ ]
+}

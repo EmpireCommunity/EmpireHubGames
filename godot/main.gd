@@ -38,6 +38,7 @@ func _on_message(message: Dictionary) -> void:
 				_game.apply_settings(message)
 		"update":
 			if _game:
+				_game.before_update(message)
 				_game.apply_update(message)
 		"rejected":
 			if _game:

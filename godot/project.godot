@@ -9,6 +9,10 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.42, 0.29, 0.196, 1)
 boot_splash/show_image=false
 
+[autoload]
+
+Fonts="*res://shared/fonts.gd"
+
 [rendering]
 
 environment/defaults/default_clear_color=Color(0.42, 0.29, 0.196, 1)
