@@ -10,7 +10,6 @@ const Seats := preload("res://domino/seats.gd")
 const Duplas := preload("res://domino/duplas.gd")
 const TileArt := preload("res://domino/tile_art.gd")
 const Baked := preload("res://baked.gd")
-const Effects := preload("res://shared/effects.gd")
 
 # Safe areas (ux.md): wide when the canvas is at least as wide as it is tall.
 const WIDE := {
@@ -32,6 +31,7 @@ const MOVE := 0.22
 const PASS_HOLD := 0.6
 const PASS_SHOW := 0.8 # DESIGN.md, "Passar"
 const REVEAL_HOLD := 1.1
+const FINAL_STAY := 0.6 # the last result on its own, before the hub's window
 const CLOSE_HOLD := 0.5 # the finished chain stays this long before the next hand takes the table
 const REVEAL_STAY := 6.0 # a Duplas hand's result, over the next hand, unless tapped before
 const TALL_MOST := 640.0 # a tall canvas is used up to here: more room for the chain
@@ -75,7 +75,6 @@ var _rack := Rect2() # the ledge the hand stands on
 var _motion: Tween
 var _note := "" # why the last tap did nothing
 var _pill := Node2D.new()
-var _fx := Effects.new(self) # the moments of effects.gd that are this table's to call
 var _said: Array = ["", false]
 var _art := TileArt.new()
 var _table_art: Node2D # the wooden table, drawn once
@@ -90,7 +89,6 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	_pill.draw.connect(_draw_pill)
 	add_child(_pill) # over the tiles of a result too
-	add_child(_fx)
 	super()
 
 
@@ -108,10 +106,6 @@ static func tall(canvas: Vector2) -> Dictionary:
 	metrics["chain"] = TALL["chain"].grow_side(SIDE_BOTTOM, more)
 	metrics["baseline"] = TALL["baseline"] + more
 	return metrics
-
-
-func _pixels(size: float) -> int:
-	return maxi(Effects.LEAST_PIXELS, super(size))
 
 
 func _set_visible_area(area: Rect2) -> void:
@@ -169,7 +163,6 @@ func apply_update(message: Dictionary) -> void:
 
 	_seq = message["seq"]
 	_forget_result(_seq)
-	_fx.stop()
 	_settle_round += 1
 	if not ending.is_empty():
 		_reveal = ending
@@ -185,8 +178,10 @@ func apply_update(message: Dictionary) -> void:
 	var deals: bool = message["animate"] and not _reduced and (dealt or opening)
 	# The finished chain is seen before the result, in every mode; reduced motion takes the movement, not the wait.
 	var wait := 0.0
+	var over: bool = not ending.is_empty() and not _reveal_closes
 	if message["animate"] and not ending.is_empty():
-		wait = MOVE + CLOSE_HOLD
+		# A match that ends plays its effect over the chain first, then opens the result (DESIGN.md).
+		wait = MOVE + (Effects.LIFE["win"] if over else CLOSE_HOLD)
 	if wait > 0.0 and dealt:
 		_show_closing(closing)
 		get_tree().create_timer(wait).timeout.connect(
@@ -211,9 +206,10 @@ func apply_update(message: Dictionary) -> void:
 		if moving:
 			hold = maxf(hold, MOVE * _draws(events))
 		if not ending.is_empty():
-			# A match that ends is held by the shared end effect; a hand that the match goes past, by its result.
-			hold = wait + (REVEAL_HOLD if _reveal_closes else 0.0)
+			hold = MOVE + FINAL_STAY if over else wait + REVEAL_HOLD
 	_settle_after(hold, _seq)
+	if over and message["animate"]:
+		_rest_at = Time.get_ticks_msec() + int(MOVE * 1000.0) # the end effect starts here, not after the hold
 
 
 ## A tile is heard when it lands, a hand that the match goes past when its result opens. The end of a match is
@@ -397,7 +393,7 @@ func _score_points() -> void:
 	var teams := _ordered_teams()
 	for i in teams.size():
 		if teams[i]["seats"].has(_reveal["winners"][0]):
-			_fx.play("points", _score_box(i).get_center() + Vector2(0, 44), {"text": "+%d" % points})
+			_effects.play("points", _score_box(i).get_center() + Vector2(0, 44), {"text": "+%d" % points})
 
 
 func _close_reveal(id: int) -> void:
@@ -676,7 +672,7 @@ func _name_column(panel: Rect2) -> float:
 
 ## Width of the column with the pips left in a hand ("pts" would read as points won).
 func _pips_width() -> float:
-	return 82.0
+	return _text_width("88 na mão", 17.5) + 16.0
 
 
 func _build_reveal() -> void:
@@ -722,29 +718,24 @@ func _end_line(size: float, width: float) -> String:
 
 
 ## For the end effect of game_table.gd: pairs have their own words.
-func _end_words(_outcome: String) -> String:
-	return _end_line(34.0, get_viewport_rect().size.x / scale.x - 60.0)
-
-
-## Where the end effect opens: the winner's chip, or the hand.
-func _winner_spot(seat: int) -> Vector2:
-	var chips := _chips()
-	return chips[seat]["center"] if chips.has(seat) else Vector2(_metrics["hand_x"], _hand_top)
+func _end_words(outcome: String) -> String:
+	if not _pairs():
+		return super(outcome)
+	return _end_line(END_SIZE, get_viewport_rect().size.x / scale.x - 60.0)
 
 
 ## [sentence, whether it is this person's turn].
 func _status() -> Array:
 	if _view.is_empty():
 		return ["", false]
-	var shown := _reveal_shown and not _reveal.is_empty()
+	if _reveal_shown and not _reveal.is_empty():
+		return ["", false] # the panel stands there
 	if not _result.is_empty():
-		if shown: # the result's title says it
+		if not _reveal.is_empty(): # the effect says it now, the panel's title next
 			return ["", false]
 		var why: String = ENDED.get(_result.get("reason", ""), "")
 		var line := _end_line(19.0, _metrics["size"].x - (180.0 if why != "" else 20.0))
 		return ["%s: %s" % [why, line] if why != "" else line, line.ends_with("!")]
-	if shown and not _reveal_closes:
-		return ["", false]
 	if _turn_seats.is_empty():
 		return ["", false]
 	if _your_seat == null or not _turn_seats.has(int(_your_seat)):
@@ -771,7 +762,7 @@ func _say() -> void:
 	var was: bool = str(_said[0]).begins_with("Sua vez") or _said[0] == "Enviando…" or _said[0] == REFUSAL
 	_said = said
 	if turned and not was:
-		_fx.play("turn", _pill.position + Vector2(0, PILL / 2.0 + 4.0))
+		_effects.play("turn", _pill.position + Vector2(0, PILL / 2.0 + 4.0))
 
 
 func _draw_pill() -> void:
@@ -913,8 +904,8 @@ func _draw_chip(seat: int, chip: Dictionary) -> void:
 	var color := Color(Tiles.TEXT, alpha)
 	var name_y := -size.y / 2.0 + (16.0 if upright else 14.0)
 	_text(_overlay, center + Vector2(0, name_y), _name_fit(seat, 15.0, size.x - 10.0), 15.0, color)
-	if not connected and not player["out"]:
-		_text(_overlay, center + Vector2(0, 8.0 if upright else 11.0), "sem sinal", 14.0, Tiles.TEXT)
+	if won or (not connected and not player["out"]):
+		_text(_overlay, center + Vector2(0, 8.0 if upright else 11.0), label if won else "sem sinal", 15.0, Tiles.TEXT)
 	elif upright:
 		_back(_overlay, center, 20.0, alpha)
 		_text(_overlay, center + Vector2(0, 37), label, 18.0, color)
