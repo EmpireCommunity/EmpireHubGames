@@ -622,16 +622,6 @@ func _starred() -> Array:
 		return id != "vira" and not card.is_empty() and card.left(card.length() - 1) == _shown["manilha"])
 
 
-func _star(canvas: Node2D, at: Vector2, radius: float) -> void:
-	var points := PackedVector2Array()
-	for i in 10:
-		var reach := radius if i % 2 == 0 else radius * 0.48
-		points.append(at + Vector2(0, -reach).rotated(TAU * i / 10.0))
-	canvas.draw_colored_polygon(points, GOLD)
-	points.append(points[0])
-	canvas.draw_polyline(points, INK, 2.0, true)
-
-
 ## The sentence that says whose turn it is and what is asked; gold when it is this person's.
 func _status() -> Array:
 	var offer := _offer()

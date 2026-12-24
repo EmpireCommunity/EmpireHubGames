@@ -15,7 +15,8 @@ Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo e Duno - Last
 | Truco Paulista | 2 ou 4 | 1 x 1 (`paulista`), duplas (`paulista-duplas`) | `rules/truco/` | `godot/truco/` |
 | Xadrez | 2 | Xadrez (`xadrez`), Relâmpago (`xadrez-relampago`) | `rules/chess/` | `godot/chess/` |
 | Ludo | 2 a 4 | Ludo (`ludo`), Ludo rápido (`ludo-rapido`) | `rules/ludo/` | `godot/ludo/` |
-| Duno - Last Card | 2 a 4 | Descarte (`descarte`) | `rules/discard/` | `godot/discard/` |
+| Duno - Last Card | 2 a 4 | Descarte (`descarte`) | `rules/discard/` | `godot/capote/` | Cena do capote, de 2 a 6 lugares: apostas de 0 a 3 vazas, a vaza no meio, o que cada lugar fez contra o que apostou e os erros. |
+| `godot/discard/` |
 
 ## Projeto Godot
 
