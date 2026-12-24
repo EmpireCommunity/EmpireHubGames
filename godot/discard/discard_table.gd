@@ -111,6 +111,8 @@ func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
 	var offers: bool = not legal.is_empty() and (not legal["play"].is_empty() or legal["draw"] or legal["pass"])
 	_legal = [legal] if offers else []
 	_refresh(motion)
+	if not _shown["reveal"].is_empty() and _call_text.is_empty():
+		_title_winner(motion) # an end that arrived without its animation still says who won
 
 
 func _put_on_top(card: String) -> void:
@@ -364,7 +366,9 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 				"ring": TURN if can else Color.TRANSPARENT, "dim": not offer.is_empty() and not can, "z": 3,
 				"lift": 1.0 if index == _selected else 0.0}
 		var size := CardView.size_of(width)
-		_hits.append({"rect": Rect2(at - size / 2.0, size).grow_individual(2, 4, 2, 6), "index": index})
+		# the chosen card is lifted: the spot it left is still its own, or the second tap falls on its neighbour
+		var below := 22.0 if index == _selected else 6.0
+		_hits.append({"rect": Rect2(at - size / 2.0, size).grow_individual(2, 4, 2, below), "index": index})
 
 	_build_buttons(offer)
 	_place(goals, animate and not _reduced, from)

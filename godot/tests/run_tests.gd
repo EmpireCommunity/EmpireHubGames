@@ -60,6 +60,7 @@ func _run() -> void:
 	await _test_discard_table()
 	await _test_discard_moments()
 	await _test_discard_review()
+	await _test_discard_crowded()
 	await _test_duplas_table()
 	_test_trays()
 	_test_ball_at_rest()
@@ -809,6 +810,38 @@ func _test_discard_review() -> void:
 	_check(table._status()[0] == "Você venceu", "a forfeit is said, not the turn: %s" % table._status()[0])
 	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(hand, hand)))
 	_check(table._status()[0].begins_with("Sua vez"), "the next board starts over: %s" % table._status()[0])
+	table.apply_update(_truco_update(3, _discard_view(), _discard_secret(hand),
+			[{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": hand}]}]))
+	_check(table._call_text.get("title") == "p1 venceu!", "an end without animation names who won: %s" % str(table._call_text))
+	table.queue_free()
+	await create_timer(0.2).timeout
+
+
+## With a hundred cards, two taps on any card's visible edge, high or low, choose it and then play it.
+func _test_discard_crowded() -> void:
+	var made := _discard_scene()
+	var table: Node2D = made[0]
+	var sent: Array = made[1]
+	var hand: Array = []
+	for i in 100:
+		hand.append("1-%d" % (i % 10))
+	var wrong: Array = []
+	for height: float in [0.3, 0.97]:
+		for slot in hand.size():
+			table.apply_update(_truco_update(slot + 1, _discard_view(), _discard_secret(hand, hand)))
+			var hit: Dictionary = table._hits[slot]
+			var rect: Rect2 = hit["rect"]
+			# low down only the front row shows: the rows behind are under it
+			if height > 0.5 and slot < 68: # where the front row of three starts
+				continue
+			var at := rect.position + Vector2(table._strip / 2.0, rect.size.y * height)
+			sent.clear()
+			_tap_at(table, at)
+			var chosen: int = table._selected
+			_tap_at(table, at)
+			if chosen != hit["index"] or sent.size() != 1:
+				wrong.append([height, slot])
+	_check(wrong.is_empty(), "two taps play the card tapped: %d wrong, first %s" % [wrong.size(), str(wrong.slice(0, 4))])
 	table.queue_free()
 	await create_timer(0.2).timeout
 
