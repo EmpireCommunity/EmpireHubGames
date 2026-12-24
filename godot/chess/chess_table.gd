@@ -18,7 +18,7 @@ const WIDE := {
 const TALL := {
 	"size": Vector2(380, 540), "origin": Vector2(4, 84), "cell": 46.5, "rim": 0.085, # 46.5 is 44 px at 360 wide
 	"top": Vector2(26, 27), "top_step": Vector2(15, 0), "bottom": Vector2(26, 513), "bottom_step": Vector2(15, 0),
-	"icon": 30.0, "title": Vector2(140, 487), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
+	"icon": 30.0, "title": Vector2(140, 480), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
 	# Between each tray and the board: under the top clock and over the bottom one.
 	"name_up": Vector2(0, 28), "name_down": Vector2(0, -28), "name_width": 92.0, "winner_width": 70.0,
 }

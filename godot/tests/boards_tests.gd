@@ -10,6 +10,7 @@ static func run(root: Node, check: Callable) -> void:
 	_draw_reason(root, check)
 	_stalemate(root, check)
 	_ludo_die(root, check)
+	_ludo_centre(root, check)
 	_at_rest_before_reported(root, check)
 	_ludo_end(root, check)
 
@@ -134,4 +135,18 @@ static func _ludo_end(root: Node, check: Callable) -> void:
 	var lines: PackedStringArray = said["lines"]
 	check.call(lines.size() <= 3 and Array(lines).all(func(line: String) -> bool:
 		return table._text_width(line, said["size"]) <= 152.0), "the sentence keeps to its column: %s" % str(said))
+	table.queue_free()
+
+
+## A pawn that arrived stays inside the triangle of its own colour, whole.
+static func _ludo_centre(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	for colour in 4:
+		for pawn in 4:
+			var at: Vector2 = (table._centre_spot(colour, pawn) - table._metrics["origin"]) / table._metrics["cell"]
+			for i in posmod(-colour, 4):
+				at = Vector2(15.0 - at.y, at.x) # back to the left triangle: corners (6, 6), (6, 9), (7.5, 7.5)
+			var clear := minf(at.x - 6.0, (7.5 - at.x - absf(at.y - 7.5)) / sqrt(2.0))
+			check.call(clear >= table.ARRIVED - 0.001, "colour %d, pawn %d keeps to its triangle: %f" % [colour, pawn, clear])
 	table.queue_free()

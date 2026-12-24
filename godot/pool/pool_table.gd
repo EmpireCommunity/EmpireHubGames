@@ -36,6 +36,8 @@ const RESPOT_SECONDS := 0.35 # a ball put back fades in where it goes
 const KEY_STEP := 10.0 # sim units a press of an arrow moves the cue ball in hand
 const KEY_SPIN := 0.1
 const PULSE_MS := 2000
+const CENTRE := 53.0 # half the column of the controls: the narrow table moves there when they are gone
+const CENTRE_SECONDS := 0.35
 const GOLD_SOFT := Color("f0d77a") # who won: the turn's yellow is for who plays now
 
 var _view := {}
@@ -68,7 +70,14 @@ var _placing := false # the arrows move the cue ball in hand
 var _nag := false # a shot was tried with no pocket called
 var _refused := false # the server refused the last shot
 var _had_turn := false
-var _gain := {} # {at, text}: Regra brasileira points of the shot being shown
+var _gain := {} # {pocket, text}: Regra brasileira points of the shot being shown
+var _table_at := Transform2D.IDENTITY # the table where the composition puts it, before any centring
+var _shift := 0.0: # how far the narrow table stands to the right of that
+	set(value):
+		_shift = value
+		_apply_shift()
+var _shift_to := 0.0
+var _centring: Tween
 var _hand_since := 0 # ticks at which the ball in hand was offered: its ring pulses for a while
 
 @onready var _cloth: Node2D = $Cloth
@@ -153,7 +162,9 @@ func _refresh(_animate: bool) -> void:
 	if not is_node_ready():
 		return
 	_to_design = Table.sim_to_design(_wide)
-	_cloth.transform = Table.table_to_design(_wide)
+	_table_at = Table.table_to_design(_wide)
+	_cloth.transform = _table_at
+	_apply_shift()
 	_cloth.mode = _view.get("mode", "")
 	_cloth.queue_redraw()
 	for n: int in _balls:
@@ -300,13 +311,13 @@ func _points_gained(shot: Dictionary) -> Dictionary:
 			continue
 		for track: Dictionary in shot["tracks"]:
 			if track["pocket"] >= 0 and track["n"] != 0:
-				return {"at": _cloth.transform * Table.POCKET_SPOTS[track["pocket"]], "text": "+%d" % more}
+				return {"pocket": track["pocket"], "text": "+%d" % more}
 	return {}
 
 
 func _show_gain() -> void:
 	if not _gain.is_empty() and not _turn_seats.is_empty(): # the last shot ends the match, which has its own
-		_effects.play("points", _gain["at"], {"text": _gain["text"]})
+		_effects.play("points", _pocket_at(_gain["pocket"]), {"text": _gain["text"]})
 		_gain = {}
 
 
@@ -440,7 +451,7 @@ func _move_balls(at: float) -> void:
 			sunk = clampf((at - keys[keys.size() - 1].x) / DROP_MS, 0.0, 1.0)
 		var spot := _to_design * Tracks.sample(keys, maxf(at, 0.0))
 		if sunk > 0.0:
-			spot = spot.lerp(_cloth.transform * Table.POCKET_SPOTS[track["pocket"]], sunk)
+			spot = spot.lerp(_table_at * Table.POCKET_SPOTS[track["pocket"]], sunk)
 		if sunk > 0.0 and n != 0 and not _play["dropped"].has(n):
 			_play["dropped"][n] = true
 			_ring(n, track["pocket"])
@@ -457,9 +468,14 @@ func _move_balls(at: float) -> void:
 		_fill_hud()
 
 
+## Where a pocket shows now, for what is drawn outside the moved layers.
+func _pocket_at(pocket: int) -> Vector2:
+	return _table_at * Table.POCKET_SPOTS[pocket] + Vector2(_shift_to, 0)
+
+
 ## A dropped ball rings its pocket in its own colour.
 func _ring(n: int, pocket: int) -> void:
-	_effects.play("capture", _cloth.transform * Table.POCKET_SPOTS[pocket],
+	_effects.play("capture", _pocket_at(pocket),
 			{"colour": Modes.look(_view["mode"], n)["colour"], "radius": POCKET_RING * _cloth.scale.x})
 
 
@@ -723,6 +739,9 @@ func _press_at(at: Vector2) -> void:
 		return
 	if not _my_turn() or not _can_act():
 		return
+	if _shift != _shift_to: # still moving back: the finger aims at where it is going
+		_centring.kill()
+		_shift = _shift_to
 	if _placing:
 		_stop_placing(false)
 	_refused = false
@@ -849,7 +868,36 @@ func _magnify(finger: Vector2, point: Vector2) -> void:
 
 # --- drawing ------------------------------------------------------------------
 
+## With nothing for this person to do, the narrow table takes the middle; it moves only while the balls rest.
+func _centre() -> void:
+	if not _play.is_empty():
+		return
+	var to := CENTRE if not _wide and not _view.is_empty() and (_finished or _legal.is_empty()) else 0.0
+	if to == _shift_to:
+		return
+	_shift_to = to
+	if _centring:
+		_centring.kill()
+	if _reduced or _wide:
+		_shift = to
+		return
+	_centring = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_centring.tween_property(self, "_shift", to, CENTRE_SECONDS)
+
+
+## The table, its balls and what is drawn under them move together; the strip and the words stay.
+func _apply_shift() -> void:
+	if not is_node_ready():
+		return
+	var by := Vector2(_shift, 0)
+	_cloth.position = _table_at.origin + by
+	_under.position = by
+	_ball_layer.position = by
+	_over.queue_redraw()
+
+
 func _redraw() -> void:
+	_centre()
 	_say_turn()
 	_under.queue_redraw()
 	_over.queue_redraw()
@@ -900,7 +948,7 @@ func _draw_under() -> void:
 
 
 func _draw_called(pocket: int) -> void:
-	var spot: Vector2 = _cloth.transform * Table.POCKET_SPOTS[pocket]
+	var spot: Vector2 = _table_at * Table.POCKET_SPOTS[pocket]
 	var radius: float = POCKET_RING * _cloth.scale.x
 	var colour := Palette.TURN if _my_turn() else Palette.TEXT # yellow is for who plays now
 	_under.draw_circle(spot, radius, Color(colour, 0.3), true, -1.0, true)
@@ -941,6 +989,7 @@ func _draw_over() -> void:
 		return
 	var radius := Table.ball_radius(_wide)
 	var mine := _play.is_empty() and _my_turn()
+	_over.draw_set_transform(Vector2(_shift, 0))
 	if not _play.is_empty():
 		_draw_strike()
 	elif mine:
@@ -964,6 +1013,7 @@ func _draw_over() -> void:
 	for n: int in _risky():
 		if _view["balls"].has(n):
 			Hud.risk_mark(_over, _to_design * _view["balls"][n] + Vector2(radius, -radius), 7.0)
+	_over.draw_set_transform(Vector2.ZERO)
 	_draw_backdrop()
 	if mine:
 		_draw_controls()
@@ -993,8 +1043,8 @@ func _draw_other_aim(angle: float, power: float) -> void:
 func _draw_other_spin(spin: Vector2) -> void:
 	if spin.is_zero_approx():
 		return
-	var centre: Vector2 = _metrics["spin"]
-	var radius: float = _metrics["spin_radius"] * 0.8
+	var centre: Vector2 = _metrics["spin"] + Vector2(_shift * 0.5, 0)
+	var radius: float = _metrics["spin_radius"] * (0.8 if _shift <= 0.0 else 0.7)
 	_over.draw_circle(centre, radius, Color("fbf8f2", 0.5), true, -1.0, true)
 	_over.draw_circle(centre + Vector2(spin.x, -spin.y) * (radius - 7.0), 4.5, SPIN_DOT, true, -1.0, true)
 	var at := Vector2(centre.x, _metrics.get("note_y", centre.y + radius + 15.0))
@@ -1007,7 +1057,8 @@ func _draw_backdrop() -> void:
 	if _wide:
 		_over.draw_rect(Rect2(_area.position.x, 415, _area.size.x, end.y - 415), BACKGROUND)
 		return
-	_over.draw_rect(Rect2(278, _area.position.y, end.x - 278, _area.size.y), BACKGROUND)
+	var column := 278.0 + _shift
+	_over.draw_rect(Rect2(column, _area.position.y, end.x - column, _area.size.y), BACKGROUND)
 	_over.draw_rect(Rect2(_area.position.x, 501, _area.size.x, end.y - 501), BACKGROUND)
 
 
