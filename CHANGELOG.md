@@ -48,6 +48,8 @@
 
 ### Changed
 
+- Domino on the wooden table: cream tiles lit from the upper left, every word on paper, the way out on a painted
+  block, and at the end the last tile is slapped down and the paper thrown over the chain.
 - The wooden table lives in `godot/shared/wood/` (code and pictures), so that any game can ask for it.
 - Truco is laid on a wooden table (direction A): paper, painted blocks, its own card faces and busts, and the end on
   a paper thrown over the last trick.
