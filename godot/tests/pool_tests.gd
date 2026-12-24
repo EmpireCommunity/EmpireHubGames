@@ -30,8 +30,7 @@ static func _last_points(root: Node, check: Callable) -> void:
 					{"n": 0, "keys": [[0, 450, 500], [100, 700, 500]], "pocket": null},
 					{"n": 3, "keys": [[0, 900, 500], [100, 2000, 0]], "pocket": 2}]}]}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	check.call(table._effects._shown.map(func(entry: Dictionary) -> String: return entry["moment"]) == ["capture"],
-			"a still ring for what dropped, and no points at the end")
+	check.call(table._effects._shown.is_empty(), "no light on the wood, and no points at the end")
 	table.queue_free()
 
 

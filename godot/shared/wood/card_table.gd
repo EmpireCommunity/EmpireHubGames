@@ -84,6 +84,8 @@ func _put_paper_away() -> void:
 func _resize() -> void:
 	_drop_leaving()
 	super()
+	for node: Node2D in _nodes.values():
+		node.face_up = 1.0
 	if not _paper_words.is_empty(): # the end goes on from where it was, cut for the new width
 		_ending._words = _end_words(_outcome())
 		_ending._options["room"] = _design_size().x - 40.0
@@ -193,13 +195,53 @@ func _lay_back(canvas: CanvasItem, at: Vector2, width: float, angle: float, alph
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
+## A tap on a card of your hand that no move takes (the table still showing what happened, not your turn, a card that
+## does not fit now) is answered, never swallowed: the card flashes and shakes.
+func _release_at(at: Vector2, canceled: bool) -> void:
+	var taken := not _pressed.is_empty()
+	super(at, canceled)
+	if not taken and not canceled:
+		var node := _held_at(at)
+		if node:
+			_not_yet(node)
+
+
+## The ids of the cards in this person's hand; each game says.
+func _hand_ids() -> Array:
+	return []
+
+
+## The card of the hand on top at `at`, null where there is none.
+func _held_at(at: Vector2) -> Node2D:
+	var held: Array = _hand_ids().map(func(id: String) -> Variant: return _nodes.get(id))
+	for i in range(_cards_root.get_child_count() - 1, -1, -1):
+		var node: Node2D = _cards_root.get_child(i)
+		var size := CardView.size_of(node.width)
+		if held.has(node) and Rect2(node.position - size / 2.0, size).has_point(at):
+			return node
+	return null
+
+
+func _not_yet(node: Node2D) -> void:
+	_sounds.play("refused")
+	var ring: Color = node.ring
+	node.ring = BRICK # also what is seen with reduced motion, and with the sound off
+	var back := node.create_tween() # the card's own: it goes with the card
+	back.tween_interval(0.3)
+	back.tween_callback(func() -> void:
+		if node.ring == BRICK:
+			node.ring = ring)
+	if not _reduced:
+		_shake(node, node.position, 0.0)
+
+
 ## The card lies on its back until `after` seconds from now, then turns.
 func _turn_over(id: String, after: float) -> void:
 	var node: Node2D = _nodes.get(id)
 	if node == null:
 		return
 	node.face_up = -1.0
-	var turn := node.create_tween()
+	var turn := _feedback_tween(node)
 	turn.tween_property(node, "face_up", 1.0, Wood.TURN_TIME).set_delay(after).set_trans(Tween.TRANS_CUBIC) \
 			.set_ease(Tween.EASE_IN_OUT)
 	turn.finished.connect(_over.queue_redraw) # the manilha's star waits for the face

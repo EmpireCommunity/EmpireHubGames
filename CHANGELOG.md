@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Truco on the wood: moves wait for the new hand to be face up, the TRUCO! paper keeps off the score slips, and the
+  wide sheet and score have room for the three answers and the names.
+- Card tables: a tap on a card that no move takes (too early, out of turn, a card that does not fit) shakes it
+  instead of doing nothing.
 - Card games: the end's words no longer cover Duno's winner row, capote's call stays off the last trick, and truco
   leaves out the plate that lies under a call.
 - Pool on a phone: with the controls gone the table takes the middle. Domino: the turn line and the sentence stay
@@ -51,7 +55,9 @@
 - Capote is laid on the wooden table, with paper plates, painted bid blocks and the trick gathered into the deck.
 - A table's scripts and pictures load when it opens, not with the first screen: `ready` comes about 2 s sooner on a
   slowed processor, and the first opening of a table shows "Preparando a mesa" while it loads.
-- Domino on the wooden table: cream tiles lit from the upper left, every word on paper, the way out on a painted
+- Pool on the wooden table: walnut rail, linen cloth, maple cue, every word on paper, the arrows on painted blocks,
+  and the end on the paper thrown once the balls stop.
+- Domino on the wooden table: round ivory tiles with sunk pips, lit from the upper left, every word on paper, the way out on a painted
   block, and at the end the last tile is slapped down and the paper thrown over the chain.
 - The wooden table lives in `godot/shared/wood/` (code and pictures), so that any game can ask for it.
 - Truco is laid on a wooden table (direction A): paper, painted blocks, its own card faces and busts, and the end on

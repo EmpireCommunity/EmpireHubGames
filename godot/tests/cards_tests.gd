@@ -11,6 +11,8 @@ static func run(runner: SceneTree) -> void:
 	await _nothing_covers(runner)
 	await _paper_says_it(runner)
 	await _paper_follows_the_canvas(runner)
+	await _truco_hand_up_first(runner)
+	await _tap_before_the_table_is_ready(runner)
 
 
 static func _won() -> Dictionary:
@@ -75,15 +77,16 @@ static func _truco_iron_card(runner: SceneTree) -> void:
 	await runner.process_frame
 
 
-## The pill is silent while the end effect says the same words; a snapshot has no effect, so it speaks at once.
+## The paper tells the result once, with a static paper for a snapshot.
 static func _end_said_once(runner: SceneTree) -> void:
 	for live: bool in [true, false]:
 		var duno: Node2D = runner._discard_scene()[0]
 		duno.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
 		duno.before_update({"animate": live})
 		duno.apply_result(_won())
-		var quiet: bool = duno._quiet
-		runner._check(quiet == live, "the pill is quiet %s while the effect runs, not %s" % [live, quiet])
+		runner._check(duno._ending_due, "the status sheet stays quiet for the wooden ending")
+		if not live:
+			runner._check(not duno._paper_words.is_empty(), "the snapshot lays the result paper at once")
 		duno.queue_free()
 	await runner.process_frame
 
@@ -122,7 +125,7 @@ static func _nothing_covers(runner: SceneTree) -> void:
 	truco._show_raise(1, 3, true)
 	var call: Rect2 = truco._call_box()["rect"]
 	call.position += truco._call.position
-	runner._check(not call.intersects(plate) and not call.intersects(truco._metrics["score"]),
+	runner._check(not call.intersects(plate) and not call.intersects(truco._metrics["score"]) and not call.intersects(truco._metrics["value"]),
 			"the TRUCO! paper leaves the names and the score in sight: %s" % str(call))
 	truco.queue_free()
 
@@ -172,4 +175,44 @@ static func _paper_follows_the_canvas(runner: SceneTree) -> void:
 			"the paper is laid again, no wider than the canvas: %s %f" % [str(truco._ending._at), wide])
 	truco.queue_free()
 	runner.root.size = size_before
+	await runner.process_frame
+
+
+## A new hand in truco: nothing is offered until the hand is face up.
+static func _truco_hand_up_first(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	truco.apply_update(runner._truco_update(1, runner._truco_view(), runner._truco_secret(null)))
+	var dealt: Dictionary = runner._truco_view({"hand": 2, "vira": "5c", "manilha": "6"})
+	truco.apply_update(runner._truco_update(2, dealt,
+			runner._truco_secret(runner._truco_legal({"play": [0, 1, 2]}), ["Kh", "6h", "Jh"]),
+			[{"type": "deal", "hand": 2, "vira": "5c", "first": 0}], true))
+	var waited := 0.0
+	while truco._legal.is_empty() and waited < 6.0:
+		await runner.create_timer(0.05).timeout
+		waited += 0.05
+	var down: Array = ["Kh", "6h", "Jh"].filter(func(card: String) -> bool: return truco._nodes[card].face_up < 1.0)
+	runner._check(not truco._legal.is_empty() and down.is_empty(), "no move before the hand is up: %s" % str(down))
+	truco.queue_free()
+	await runner.process_frame
+
+
+## You won the trick and lead: a tap while it is still on the table is answered, never swallowed in silence.
+static func _tap_before_the_table_is_ready(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	var sent: Array = []
+	truco.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move))
+	truco.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	truco.apply_update(runner._truco_update(1, runner._truco_view({"trick": [{"seat": 1, "card": "4h"}]}),
+			runner._truco_secret(null)))
+	var led: Dictionary = runner._truco_view({"tricks": [0]})
+	truco.apply_update(runner._truco_update(2, led, runner._truco_secret(runner._truco_legal({"play": [0, 1]}), ["6h", "2d"]),
+			[{"type": "play", "seat": 0, "card": "Ah"}, {"type": "trick", "winner": 0, "seat": 0}], true))
+	await runner.create_timer(0.5).timeout
+	var card: Node2D = truco._nodes[truco._hand_id(0, "6h")] if truco._nodes.has(truco._hand_id(0, "6h")) else null
+	var before: int = truco._feedback.size()
+	truco._press_at(card.position)
+	truco._release_at(card.position, false)
+	runner._check(sent.is_empty() and truco._feedback.size() > before, "a tap too early shakes the card: %s" % str(sent))
+	truco.queue_free()
 	await runner.process_frame

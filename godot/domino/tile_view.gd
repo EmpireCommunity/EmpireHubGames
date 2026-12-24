@@ -6,6 +6,10 @@ const Palette := preload("res://domino/palette.gd")
 const Wood := preload("res://shared/wood/wood.gd")
 const STANDING := preload("res://domino/tile-standing.png")
 const LYING := preload("res://domino/tile-lying.png")
+const PIP := preload("res://domino/pip.png") # a hollow, lit like the tile: never turned either
+const LINE_STANDING := preload("res://domino/line-standing.png")
+const LINE_LYING := preload("res://domino/line-lying.png")
+const UNIT := BASE / 52.0 # the pictures are three pixels to a unit, the face 52 wide
 const BASE := 80.0 # drawn at this short side, then scaled
 const CORNER := 12.0
 const THICK := 9.7 # the front edge in the picture, 6.3 of 52 units of the face
@@ -114,19 +118,21 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
 	# The picture is the face with its front edge hanging under it (README.md): placed by the face.
 	canvas.draw_texture_rect(picture, Rect2(-screen / 2.0, screen + Vector2(0, THICK)), false,
 			Palette.BACK_TINT if back else Color.WHITE)
-	canvas.draw_set_transform(Vector2.ZERO)
-	var line := Vector2(size.x * 0.34, 0)
 	if back:
 		# The middle line in the paper's colour: a domino seen from behind, not a playing card.
+		canvas.draw_set_transform(Vector2.ZERO)
+		var line := Vector2(size.x * 0.34, 0)
 		canvas.draw_line(-line, line, Palette.BACK_LINE, 4.0, true)
 		canvas.draw_circle(Vector2.ZERO, 5.0, Palette.BACK_LINE, true, -1.0, true)
 		return
-	canvas.draw_line(-line, line, Palette.TILE_INK, 3.5, true)
+	var groove: Texture2D = LINE_LYING if lies else LINE_STANDING
+	var long := groove.get_size() * UNIT / 3.0
+	canvas.draw_texture_rect(groove, Rect2(-long / 2.0, long), false)
+	var hole := PIP.get_size() * UNIT / 3.0
 	for half in 2:
 		var center := Vector2(0, -size.y / 4.0 if half == 0 else size.y / 4.0)
 		for pip: Vector2 in PIPS[shown[half]]:
-			# 27, 50 and 73 % across; 14, 25 and 36 % down each half.
-			# Sunk into the tile: the far wall of the hole catches the light.
-			var at := center + pip * Vector2(size.x * 0.23, size.y * 0.11)
-			canvas.draw_circle(at + Vector2(0.9, 0.9).rotated(-turn), size.x * 0.096, Color(1, 1, 1, 0.7), true, -1.0, true)
-			canvas.draw_circle(at, size.x * 0.096, Palette.TILE_INK, true, -1.0, true)
+			# A quarter of the width apart, turned to where the tile lies.
+			var at := (center + pip * size.x * 0.25).rotated(turn)
+			canvas.draw_texture_rect(PIP, Rect2(at - hole / 2.0, hole), false)
+	canvas.draw_set_transform(Vector2.ZERO)
