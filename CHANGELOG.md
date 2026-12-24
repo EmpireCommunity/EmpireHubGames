@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- Chess and checkers: the clock of a seat nobody holds, as after a resignation, shows a dash instead of "! 0:00".
 - Pool: on a phone lying down, in the hub's frame, the panel's text is at least 12 px: the foul and each player's
   strip take the height the table leaves free. The table and the controls stay where they were.
 - Pool: balls come to rest with their number upright; turned around, a 6 read as a 9.

@@ -589,6 +589,11 @@ func _test_mode_looks() -> void:
 	table.apply_result({"result": {}})
 	var stopped: int = table._time_left(1, said + 60000)
 	_check(stopped > 0 and stopped <= 9000, "the clock stops at the result")
+	# Seat 1 resigns, so the hub takes it off the table; seat 0 is still there, with nothing left.
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [],
+		"seats": [{"seat": 0, "name": "a", "connected": true, "bankMs": 0}]})))
+	_check(table._time_left(1, said) < 0, "a seat nobody holds has no time to show")
+	_check(table._time_left(0, said) == 0, "a held seat that ran out reads zero")
 	table.queue_free()
 
 	table = load("res://domino/domino.tscn").instantiate()
