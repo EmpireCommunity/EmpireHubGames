@@ -9,6 +9,7 @@ static func run(root: Node, check: Callable) -> void:
 		var heard := _end(root, case[0], case[1], case[2], true)
 		check.call(heard == [case[3]], "seat %s with %s hears %s, not %s" % [case[0], case[1], case[3], heard])
 	_name_on_phone(root, check)
+	_floor_by_density(root, check)
 	var heard := _end(root, 0, "win", "loss", false)
 	check.call(heard.is_empty(), "a snapshot of a match already over is silent: %s" % str(heard))
 
@@ -42,3 +43,13 @@ static func _name_on_phone(root: Node, check: Callable) -> void:
 	check.call(shown == "ana-checkers", "the winner's name is whole on a phone: %s" % shown)
 	table.queue_free()
 	window.size = before
+
+
+## The least text is 13 of the page's pixels, not of the canvas's.
+static func _floor_by_density(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.scale = Vector2.ONE * 0.5
+	table._density = 3.0
+	check.call(table._pixels(13.0) == 39, "13 px of the page on a dense screen: %d" % table._pixels(13.0))
+	table.queue_free()
