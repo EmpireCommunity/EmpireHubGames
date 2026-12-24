@@ -17,8 +17,9 @@ const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 
 var _seq := 0
 var _your_seat: Variant = null
+var _match_seat: Variant = null # this person's seat in the match on screen
 var _seats := {} # seat -> {name, connected}
-var _names := {} # seat -> the last name seen there, kept when a player leaves
+var _names := {} # seat -> who played there in the match on screen, kept when they leave
 var _result := {} # how the match on screen ended, as the hub said it; {} while it goes
 var _result_seq := -1
 var _turn_seats: Array = []
@@ -108,9 +109,15 @@ func apply_table(message: Dictionary) -> void:
 	_your_seat = message["yourSeat"]
 	_turn_seats = message["turnSeats"]
 	_seats = {}
+	# Nobody to act on a board already shown: the match is over, or between its games. The server gives freed chairs
+	# to the queue in that very step, so the names and "Você" stay with those who played.
+	var played := _seq > 0 and _turn_seats.is_empty()
+	if not played:
+		_match_seat = _your_seat
 	for entry: Dictionary in message["seats"]:
 		_seats[entry["seat"]] = entry
-		_names[entry["seat"]] = entry["name"]
+		if not played:
+			_names[entry["seat"]] = entry["name"]
 	if moved_seat:
 		_refresh(false)
 	elif is_node_ready():
@@ -157,9 +164,14 @@ func _winner_seat() -> int:
 	return -1
 
 
-## "Você" or the name seated there, cut to `width` as drawn at `size`; "" before the table is known.
+## Whether this person played `seat` in the match on screen.
+func _is_you(seat: int) -> bool:
+	return _match_seat != null and seat == _match_seat
+
+
+## "Você" or the name of who played there, cut to `width` as drawn at `size`; "" before the table is known.
 func _seat_label(seat: int, size: float, width: float) -> String:
-	if _your_seat != null and seat == _your_seat:
+	if _is_you(seat):
 		return "Você"
 	var shown: String = _names.get(seat, "")
 	while shown.length() > 2 and _text_width(shown, size) > width:

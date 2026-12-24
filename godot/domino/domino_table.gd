@@ -758,9 +758,9 @@ func _draw_reveal() -> void:
 
 ## Names are user input: drawn as plain text, on one line, shortened to the width.
 func _name_fit(seat: int, size: float, width: float) -> String:
-	if seat == _your_seat:
+	if _is_you(seat):
 		return "Você"
-	var shown: String = _seats.get(seat, {}).get("name", "Lugar %d" % (seat + 1))
+	var shown: String = _names.get(seat, "Lugar %d" % (seat + 1))
 	shown = shown.replace("\n", " ")
 	var whole := shown.length() <= 32
 	shown = shown.left(32)

@@ -77,6 +77,7 @@ func _run() -> void:
 	await _test_told_end()
 	_test_ludo_board()
 	await _test_ludo_table()
+	await _test_newcomer_after_the_match()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -357,6 +358,30 @@ func _test_chess_model() -> void:
 
 
 ## Taps become the intent, the board turns to whoever plays black, and a promotion asks for the piece first.
+func _test_newcomer_after_the_match() -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	var message := func(you: Variant, first: String, turns: Array) -> Dictionary:
+		return Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": you, "turnSeats": turns, "turnMsLeft": 9000,
+				"seats": [{"seat": 0, "name": first, "connected": true, "bankMs": 0},
+					{"seat": 1, "name": "Bia", "connected": true, "bankMs": 0}]}))
+	var update := func(seq: int) -> Dictionary:
+		return Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": seq, "view": _chess_view(CHESS_START),
+				"events": [], "animate": false, "secret": null}))
+	table.apply_table(message.call(null, "Ana", [0]))
+	table.apply_update(update.call(1))
+	# The match ends and the server gives Ana's chair to who was waiting, in the same step: the table comes first.
+	table.apply_table(message.call(0, "Caio", []))
+	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "forfeit",
+			"seats": [{"seat": 0, "outcome": "win"}, {"seat": 1, "outcome": "loss"}]}})))
+	_check(table._winner(15.0, 200.0) == "Ana venceu", "who played won, not who sat down after: " + table._winner(15.0, 200.0))
+	table.apply_table(message.call(0, "Caio", [1]))
+	table.apply_update(update.call(2))
+	_check(table._seat_label(0, 15.0, 200.0) == "Você", "and the next match is the newcomer's")
+	table.queue_free()
+	await process_frame
+
+
 func _test_chess_table() -> void:
 	var table: Node2D = load("res://chess/chess.tscn").instantiate()
 	root.add_child(table)
@@ -1212,7 +1237,7 @@ func _test_hand_ending(view: Dictionary) -> void:
 	table._close_reveal(table._reveal_id)
 	_check(table._reveal.is_empty(), "its time does")
 	_check(table._name_fit(0, 15.0, 4000.0) == "P0", "a short name is whole")
-	table._seats[0] = {"name": "x".repeat(40)}
+	table._names[0] = "x".repeat(40)
 	_check(table._name_fit(0, 15.0, 4000.0) == "x".repeat(32) + "…", "a cut name says so")
 	table.queue_free()
 

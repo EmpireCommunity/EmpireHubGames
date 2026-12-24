@@ -144,7 +144,7 @@ func _side_of(seat: int, seats: Array) -> String:
 
 ## Names are user input: drawn as plain text, on one line, shortened to the width.
 func _name_of(seat: int, size: float, width: float, you := "Você") -> String:
-	if seat == _your_seat:
+	if _is_you(seat):
 		return you
 	var shown: String = _names.get(seat, "Lugar %d" % (seat + 1))
 	shown = shown.replace("\n", " ")

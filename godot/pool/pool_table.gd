@@ -469,9 +469,9 @@ func _turn_border(seat: int) -> Color:
 ## Names are user input: plain text, on one line, shortened to the width.
 ## The name cut to `width` as drawn at `size`; by default the size of a strip's title.
 func _player_name(seat: int, width: float, size := _panel_size(14.0)) -> String:
-	if seat == _your_seat:
+	if _is_you(seat):
 		return "Você"
-	var shown: String = _seats.get(seat, {}).get("name", "Lugar %d" % (seat + 1))
+	var shown: String = _names.get(seat, "Lugar %d" % (seat + 1))
 	shown = shown.replace("\n", " ").left(32)
 	if _text_width(shown, size) <= width:
 		return shown

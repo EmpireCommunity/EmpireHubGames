@@ -169,7 +169,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, after_forced: bool)
 
 
 func _who(seat: int, what: String) -> String:
-	return "%s %s" % ["Você" if seat == _your_seat else _name_of(seat, 20.0, 150.0), what]
+	return "%s %s" % ["Você" if _is_you(seat) else _name_of(seat, 20.0, 150.0), what]
 
 
 func _show_deal(after: Dictionary) -> void:
@@ -228,7 +228,7 @@ func _show_draw(seat: int, count: int, forced: bool, after: Dictionary) -> void:
 		for i in count:
 			_fly("", _metrics["pile"], _seat_spot(seat), _metrics["pile_card"], i * DRAW_STEP)
 	if forced:
-		_show_call("+%d" % count, ("Você compra %d" % count) if seat == _your_seat
+		_show_call("+%d" % count, ("Você compra %d" % count) if _is_you(seat)
 				else "%s compra %d" % [_name_of(seat, 20.0, 150.0), count], GOLD_SOFT, _metrics["call"],
 				_metrics["call_size"], not _reduced)
 		_later(SAY_HOLD + DRAW_STEP * count - 0.05, _hide_call)
@@ -251,7 +251,7 @@ func _show_reverse(direction: int) -> void:
 
 
 func _show_last(seat: int) -> void:
-	_show_call("Última carta!", "Você só tem uma" if seat == _your_seat
+	_show_call("Última carta!", "Você só tem uma" if _is_you(seat)
 			else "%s só tem uma" % _name_of(seat, 20.0, 150.0), GOLD_SOFT, _metrics["call"],
 			_metrics["call_size"] * 0.75, not _reduced)
 	_later(SAY_HOLD - 0.05, _hide_call)
@@ -271,7 +271,7 @@ func _show_end(after: Dictionary) -> void:
 
 func _title_winner(motion: bool) -> void:
 	var winner: int = _shown["winner"]
-	var title := "Você venceu!" if winner == _your_seat else "%s venceu!" % _name_of(winner, 46.0, 220.0)
+	var title := "Você venceu!" if _is_you(winner) else "%s venceu!" % _name_of(winner, 46.0, 220.0)
 	_show_call(title, "", GOLD_SOFT, _metrics["call"], _metrics["call_size"] * 0.7, motion)
 
 

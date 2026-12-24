@@ -390,16 +390,21 @@ func _draw_notes() -> void:
 	elif _view["check"] >= 0:
 		lines = ["Xeque", "", ""]
 	var winner := _winner(14.0 if _wide else 15.0, _metrics["winner_width"])
+	var bare := false # time ran out against who could not mate: a draw, and the board says why
 	# A draw by rule has said so already.
 	if winner != "" and (_view["end"] == "mate" or not ENDS.has(_view["end"])):
 		var head: String = "Xeque-mate" if _view["end"] == "mate" else ENDED.get(_result["reason"], "Fim de jogo")
-		lines = [head, winner, ""]
+		bare = _result["reason"] == "timeout" and _winner_seat() < 0
+		lines = [head, "Empate, sem peças", "para dar mate"] if bare else [head, winner, ""]
 	if not lines.is_empty():
 		var title: Vector2 = _metrics["title"]
 		if _wide:
 			for i in lines.size():
 				_text(_underlay, title + Vector2(0, 0 if i == 0 else 6.0 + 17.0 * i), lines[i], 18 if i == 0 else 14,
 						Palette.TEXT)
+		elif bare: # one line would not fit between the board and the trays
+			_text(_underlay, title - Vector2(0, 6), "%s: empate" % lines[0], 13, Palette.TEXT)
+			_text(_underlay, title + Vector2(0, 8), "sem peças para dar mate", 13, Palette.TEXT)
 		else:
 			var rest := " ".join(PackedStringArray(lines.slice(1))).strip_edges()
 			_text(_underlay, title, lines[0] if rest.is_empty() else "%s: %s" % [lines[0], rest], 15, Palette.TEXT)

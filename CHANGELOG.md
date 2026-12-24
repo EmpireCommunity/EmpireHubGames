@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Every table keeps the names and "Você" of who played when a match is over, also when the freed chair already went to
+  whoever was waiting; the winner is no longer named after a newcomer.
+- Chess: a draw on time says why, that there were no pieces left to mate with.
+
 ### Added
 
 - Checkers: each player's name at their end of the board; at the end the table says how it ended and who won, with a
