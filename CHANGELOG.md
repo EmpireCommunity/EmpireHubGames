@@ -13,6 +13,9 @@
   the eleven and iron hands and covered cards, in three compositions (upright, square and wide frames).
 - Cards drawn in code for truco and the discard game (`godot/shared/cards.gd`, `card_view.gd`): French faces with a large
   index and suits told apart by shape, the back, and the discard faces with leaf, drop, sun and flame. No image file.
+- Discard table (`godot/discard`, working title Última Carta), 2 to 4 seats: the hand in rows however long it grows, the
+  colour in play and the direction, the colour choice for a wild, drawing and passing, the last card call and every hand
+  shown at the end. Drawn in code.
 - Chess table (`godot/chess`), for Xadrez and Relâmpago: pieces drawn in code, the board turned to whoever plays black,
   legal squares, the last move, the king in check, the pieces each side lost, a choice of piece on promotion, castling and
   en passant animated, and both bank clocks at their ends of the board.
