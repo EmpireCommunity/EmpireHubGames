@@ -75,15 +75,16 @@ static func _truco_iron_card(runner: SceneTree) -> void:
 	await runner.process_frame
 
 
-## The pill is silent while the end effect says the same words; a snapshot has no effect, so it speaks at once.
+## The paper tells the result once, with a static paper for a snapshot.
 static func _end_said_once(runner: SceneTree) -> void:
 	for live: bool in [true, false]:
 		var duno: Node2D = runner._discard_scene()[0]
 		duno.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
 		duno.before_update({"animate": live})
 		duno.apply_result(_won())
-		var quiet: bool = duno._quiet
-		runner._check(quiet == live, "the pill is quiet %s while the effect runs, not %s" % [live, quiet])
+		runner._check(duno._ending_due, "the status sheet stays quiet for the wooden ending")
+		if not live:
+			runner._check(not duno._paper_words.is_empty(), "the snapshot lays the result paper at once")
 		duno.queue_free()
 	await runner.process_frame
 

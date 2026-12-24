@@ -25,6 +25,28 @@ static func run(runner: SceneTree) -> void:
 	runner._check(table._status()[0] == "Mesa fechada. Empate", "a blocked tie says so: " + table._status()[0])
 	table.queue_free()
 
+	# Turning the phone interrupts a card flip. The shared wooden table must leave it face up.
+	var turned: Node2D = runner._discard_scene()[0]
+	turned.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"])))
+	var id: String = turned._hand_id(0)
+	var card: Node2D = turned._nodes[id]
+	turned._turn_over(id, 0.5)
+	runner._check(card.face_up == -1.0, "a newly dealt card begins face down")
+	turned._resize()
+	runner._check(card.face_up == 1.0 and turned._feedback.is_empty(),
+			"rotation ends the flip and leaves the card readable")
+	turned.queue_free()
+
+	# Reduced motion goes directly to the authoritative hand and offers on an animated update.
+	var reduced: Node2D = runner._discard_scene()[0]
+	reduced.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	reduced.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["1-5"])))
+	reduced.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["1-5", "1-8"], ["1-8"]),
+			[{"type": "draw", "seat": 0, "count": 1, "forced": false}], true))
+	runner._check(reduced._shown["hand"] == ["1-5", "1-8"] and reduced._offer()["play"] == ["1-8"],
+			"reduced motion exposes the updated cards and legal move immediately")
+	reduced.queue_free()
+
 	# The queue takes the loser's chair with the last update: the card still leaves the hand that played it.
 	var queued: Node2D = runner._discard_scene()[0]
 	queued.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5", "1-7"], ["1-7"])))
@@ -38,13 +60,16 @@ static func run(runner: SceneTree) -> void:
 	ended.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"]),
 			[{"type": "play", "seat": 1, "card": "1-7", "colour": 1},
 			{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": []}]}]))
-	runner._check(ended._end_pause() == 0.0, "a match someone finished is told at once")
+	runner._check(not ended._blocked_end(), "a match someone finished is told at once")
+	ended._names[1] = "W".repeat(70)
 	ended.apply_result({"result": {"reason": "normal", "seats": [{"seat": 0, "outcome": "loss"},
 			{"seat": 1, "outcome": "win"}]}})
-	var wins: Array = ended._effects._shown.filter(func(entry: Dictionary) -> bool: return entry["moment"] == "loss")
-	runner._check(wins.size() == 1 and ended._quiet, "one end effect and a silent pill: %d" % wins.size())
+	runner._check(ended._ending._moment == "loss" and ended._ending_due,
+			"the wooden loss ending speaks while the status sheet stays quiet")
+	runner._check(ended._paper_words["title"].contains("…") and ended._ending._paper_size().x <= ended._design_size().x,
+			"a long winner name is cut to fit the paper")
 	ended.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["0-5"]),
 			[{"type": "end", "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": ["1-1"]}]}]))
-	runner._check(ended._end_pause() == ended.FINAL_STAY, "a blocked one holds on the hands")
+	runner._check(ended._blocked_end(), "a blocked one holds on the hands")
 	ended.queue_free()
 	await runner.process_frame
