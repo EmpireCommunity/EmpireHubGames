@@ -11,6 +11,7 @@ static func run(root: Node, check: Callable) -> void:
 	_name_on_phone(root, check)
 	_floor_by_density(root, check)
 	_paper_after_turning(root, check, "chess")
+	_paper_after_turning(root, check, "checkers")
 	var heard := _end(root, 0, "win", "loss", false)
 	check.call(heard.is_empty(), "a snapshot of a match already over is silent: %s" % str(heard))
 
