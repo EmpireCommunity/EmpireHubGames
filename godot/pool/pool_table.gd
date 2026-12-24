@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 # --- the shared table ---------------------------------------------------------
 
 func _design_size() -> Vector2:
-	_metrics = Table.metrics(_wide)
+	_metrics = Table.fitted(get_viewport_rect().size)
 	return _metrics["size"]
 
 
@@ -391,11 +391,23 @@ func _fill_hud() -> void:
 			var track: Variant = _play["tracks"].get(n)
 			return track == null or track["pocket"] < 0 or at < track["keys"][track["keys"].size() - 1].x + DROP_MS)
 	if view["mode"] != "bola-8":
-		_hud.show_rows(_versus_rows(view, on_table), view["mode"], _numbers.get_texture(), 130.0)
+		var rows := _versus_rows(view, on_table)
+		var last: Dictionary = rows.back() # the balls in order, after their title
+		var width := maxf(130.0, _label_width([last["label"]]))
+		if last["keyed"]:
+			width = maxf(width, _label_width([last["note"]]) + 16.0) # the mark stands before the words
+		_hud.show_rows(rows, view["mode"], _numbers.get_texture(), width, _metrics.get("font", 0.0))
 		return
 	var trays := Modes.trays(view, on_table, _your_seat)
 	var places: Array = _metrics["trays"] if trays.size() > 1 else [_metrics["tray"]]
-	var label_width := 150.0 if trays.size() > 1 else 118.0
+	# Room for the longest words the strip says, so that a ball still in play never lies over them.
+	var label_width := maxf(150.0, _label_width(["Listradas: faltam 7", "Lisas: falta a 8"])) if trays.size() > 1 \
+			else maxf(118.0, _label_width(["Lisas ou listradas"]))
+	if _metrics.has("foul_y"): # a strip to a row: the names take what the balls leave
+		var names := trays.map(func(tray: Dictionary) -> String:
+			return _player_name(tray["seat"], INF) if tray["seat"] >= 0 else "")
+		var balls_width := 7.0 * (Hud.RADIUS * 2.0 + 3.0) + 8.0
+		label_width = minf(maxf(label_width, _label_width(names)), places[0].size.x - balls_width)
 	var rows: Array = []
 	for i in mini(trays.size(), places.size()):
 		var tray: Dictionary = trays[i]
@@ -407,7 +419,20 @@ func _fill_hud() -> void:
 			note = "%s: falta a 8" % group if tray["left"] == 0 else "%s: faltam %d" % [group, tray["left"]]
 		rows.append({"rect": places[i], "border": _turn_border(tray["seat"]), "label": label, "note": note,
 				"balls": tray["balls"]})
-	_hud.show_rows(rows, view["mode"], _numbers.get_texture(), label_width)
+	_hud.show_rows(rows, view["mode"], _numbers.get_texture(), label_width, _metrics.get("font", 0.0))
+
+
+## The width a strip's title needs at the panel's text size; 0 while the composition's own widths hold.
+func _label_width(lines: Array) -> float:
+	var font: float = _metrics.get("font", 0.0)
+	if font <= 0.0:
+		return 0.0
+	return lines.reduce(func(widest: float, line: String) -> float: return maxf(widest, _text_width(line, font)), 0.0) + 16.0
+
+
+## The panel's text: the composition's own size, or the larger one of a small canvas.
+func _panel_size(own: float) -> float:
+	return maxf(own, _metrics.get("font", 0.0))
 
 
 func _versus_rows(view: Dictionary, on_table: Array) -> Array:
@@ -442,14 +467,15 @@ func _turn_border(seat: int) -> Color:
 
 
 ## Names are user input: plain text, on one line, shortened to the width.
-func _player_name(seat: int, width: float) -> String:
+## The name cut to `width` as drawn at `size`; by default the size of a strip's title.
+func _player_name(seat: int, width: float, size := _panel_size(14.0)) -> String:
 	if seat == _your_seat:
 		return "Você"
 	var shown: String = _seats.get(seat, {}).get("name", "Lugar %d" % (seat + 1))
 	shown = shown.replace("\n", " ").left(32)
-	if _text_width(shown, 14.0) <= width:
+	if _text_width(shown, size) <= width:
 		return shown
-	while shown.length() > 1 and _text_width(shown + "…", 14.0) > width:
+	while shown.length() > 1 and _text_width(shown + "…", size) > width:
 		shown = shown.left(shown.length() - 1)
 	return shown + "…"
 
@@ -758,7 +784,8 @@ func _draw_other_spin(spin: Vector2) -> void:
 	var radius: float = _metrics["spin_radius"] * 0.8
 	_over.draw_circle(centre, radius, Color("fbf8f2", 0.5), true, -1.0, true)
 	_over.draw_circle(centre + Vector2(spin.x, -spin.y) * (radius - 7.0), 4.5, SPIN_DOT, true, -1.0, true)
-	_text(_over, centre + Vector2(0, radius + 15.0), "Efeito", 13, Color(Palette.TEXT, 0.7))
+	var at := Vector2(centre.x, _metrics.get("note_y", centre.y + radius + 15.0))
+	_text(_over, at, "Efeito", _panel_size(13), Color(Palette.TEXT, 0.7))
 
 
 ## The cue is long: it passes under the strips that hold the controls and the text.
@@ -820,7 +847,8 @@ func _draw_controls() -> void:
 	var centre: Vector2 = _metrics["spin"]
 	var spin_radius: float = _metrics["spin_radius"]
 	_draw_spin_ball(_over, centre, spin_radius)
-	_text(_over, centre + Vector2(0, spin_radius + 17.0), "Efeito", 15, Palette.TEXT)
+	var note_y: float = _metrics.get("note_y", centre.y + spin_radius + 17.0)
+	_text(_over, Vector2(centre.x, note_y), "Efeito", _panel_size(15), Palette.TEXT)
 	for key: String in ["left", "right"]:
 		var rect: Rect2 = _metrics[key]
 		_panel(_over, rect, BUTTON, BUTTON_EDGE, 2)
@@ -843,11 +871,13 @@ func _draw_controls() -> void:
 	var percent := roundi(_power * 100.0)
 	if _wide:
 		var label := "Força: %d%%. Puxe e solte para tacar" % percent
+		var shared := not _foul.is_empty() and not _metrics.has("foul_y") # the foul is told on this line too
 		if _must_call() and _pocket < 0:
-			label = "Toque na caçapa antes de tacar" if _foul.is_empty() else "Toque na caçapa" # room for the foul
-		elif not _foul.is_empty():
+			label = "Toque na caçapa" if shared else "Toque na caçapa antes de tacar" # room for the foul
+		elif shared:
 			label = "Força: %d%%" % percent # the foul needs the room
-		_text(_over, Vector2(bar.position.x, 490), label, 15, Palette.TEXT, -1)
+		var at := Vector2(_metrics.get("force_x", bar.position.x), _metrics.get("note_y", 490.0))
+		_text(_over, at, label, _panel_size(15), Palette.TEXT, -1)
 	else:
 		_text(_over, Vector2(bar.get_center().x, 466), "Força", 15, Palette.TEXT)
 		_text(_over, Vector2(bar.get_center().x, 485), "%d%%" % percent, 15, Palette.TEXT)
@@ -858,7 +888,7 @@ func _draw_status() -> void:
 	var line := ""
 	var colour := Palette.TEXT
 	if not _foul.is_empty() and _play.is_empty():
-		var who := "" if _foul["seat"] == _your_seat else _player_name(_foul["seat"], 110.0)
+		var who := "" if _foul["seat"] == _your_seat else _player_name(_foul["seat"], 110.0, 14.0)
 		line = Modes.foul_line(_foul["code"], who)
 		colour = INVALID
 	if not _wide:
@@ -869,10 +899,12 @@ func _draw_status() -> void:
 			_text(_over, Vector2(190, 504 if both else 514), line, size, colour)
 		if asks:
 			_text(_over, Vector2(190, 519 if both else 514), "Toque na caçapa antes de tacar", size, Palette.TEXT)
+	elif _metrics.has("foul_y"):
+		_text(_over, Vector2(400, _metrics["foul_y"]), line, _panel_size(14), colour)
 	elif _my_turn():
-		_text(_over, Vector2(796, 490), line, 14, colour, 1)
+		_text(_over, Vector2(796, _metrics.get("note_y", 490.0)), line, _panel_size(14), colour, 1)
 	else:
-		_text(_over, Vector2(400, 446), line, 18, colour)
+		_text(_over, Vector2(400, 446), line, _panel_size(18), colour)
 
 
 func _draw_spin_ball(canvas: CanvasItem, centre: Vector2, radius: float) -> void:

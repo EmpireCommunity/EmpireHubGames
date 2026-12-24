@@ -12,6 +12,7 @@ const RADIUS := 10.0
 
 var _balls: Array[Node2D] = []
 var _rows: Array = [] # {rect, border, label, note, sockets: [Vector2]}
+var _font := 0.0 # the panel's text on a small canvas; 0 for the sizes below
 var _text: Callable # game_table._text
 var _marks := Node2D.new() # over the balls, which are children too
 
@@ -23,8 +24,9 @@ func setup(text: Callable) -> void:
 
 
 ## rows: from the table, each {rect, border, label, note, balls: [{n, down, on, risk (the last two optional)}],
-## keyed (optional): the note explains the risk mark}.
-func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float) -> void:
+## keyed (optional): the note explains the risk mark}. font: as _font.
+func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float, font := 0.0) -> void:
+	_font = font
 	for ball in _balls:
 		ball.queue_free()
 	_balls.clear()
@@ -94,12 +96,16 @@ func _draw() -> void:
 			draw_arc(mark[0], mark[1] + 1.8, 0.0, TAU, 24, Color("ffcc00"), 2.0, true)
 		var middle := rect.get_center().y
 		var left := rect.position.x + 8.0
+		var title := maxf(14.0, _font)
+		var small := maxf(12.5, _font)
+		var up := middle - (_font * 0.58 if _font > 0.0 else 8.0)
+		var down := middle + (_font * 0.58 if _font > 0.0 else 9.0)
 		if row.get("keyed", false):
-			_text.call(self, Vector2(left, middle - 8.0), row["label"], 14.0, Color("f4effa"), -1)
-			risk_mark(self, Vector2(left + 6.0, middle + 9.0), 5.5)
-			_text.call(self, Vector2(left + 16.0, middle + 9.0), row["note"], 12.5, Color("f4effa", 0.8), -1)
+			_text.call(self, Vector2(left, up), row["label"], title, Color("f4effa"), -1)
+			risk_mark(self, Vector2(left + 6.0, down), 5.5)
+			_text.call(self, Vector2(left + 16.0, down), row["note"], small, Color("f4effa", 0.8), -1)
 		elif row["note"].is_empty():
-			_text.call(self, Vector2(left, middle), row["label"], 14.0, Color("f4effa"), -1)
+			_text.call(self, Vector2(left, middle), row["label"], title, Color("f4effa"), -1)
 		else:
-			_text.call(self, Vector2(left, middle - 8.0), row["label"], 14.0, Color("f4effa"), -1)
-			_text.call(self, Vector2(left, middle + 9.0), row["note"], 12.5, Color("f4effa", 0.8), -1)
+			_text.call(self, Vector2(left, up), row["label"], title, Color("f4effa"), -1)
+			_text.call(self, Vector2(left, down), row["note"], small, Color("f4effa", 0.8), -1)
