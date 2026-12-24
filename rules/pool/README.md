@@ -22,6 +22,11 @@ Simplificações em relação à WPA:
 
 Quem sai é o `first` que o servidor passa a `init` (séries); sem ele, o menor `seat`. Vale para os três modos. No tempo esgotado a vez passa com bola na mão (atrás da linha de saída, se ainda for a saída).
 
+Pontos em aberto, como o código faz hoje:
+
+- A 8 que cai na mesma tacada da última bola do grupo perde: antes da tacada ela ainda não era a bola da vez.
+- Com a mesa aberta e um grupo já todo fora da mesa, a 8 passa a ser alvo: toda tacada exige `calledPocket`, e a 8 encaçapada na caçapa indicada, em tacada legal, vence mesmo sem grupo definido.
+
 ## Bola 9
 
 [WPA Rules of Play, em vigor desde 2026-10-21](https://wpapool.com/wp-content/uploads/2026/10/WPA-Rules-2026-10-21-211.pdf), capítulo 5. Consultada em 2026-12-23.
@@ -37,6 +42,8 @@ Implementado: losango com a 1 na ponta e a 9 no meio, sobre a marca do fundo; sa
 | Impasse (5.9) | Não existe |
 
 No tempo esgotado a falta conta para as três.
+
+Deixar o tempo acabar em três vezes seguidas tira o jogador da mesa, em qualquer modo (regra do servidor, `forfeit`). Aqui é essa regra que encerra a partida, antes que os três tempos contem como três faltas.
 
 ## Regra brasileira
 
@@ -57,7 +64,9 @@ Faltas: `scratch` (branca encaçapada), `no_contact`, `wrong_ball_first` (depois
 
 Saída: bola na mão no semicírculo, joga-se a bola 1 e, com falta ou bola encaçapada, ela é repetida sem penalidade (`rebreak`; a mesa não se mexe).
 
-Fim: acabadas as bolas, vence quem tem mais pontos. A partida acaba antes quando a vantagem passa de 46 com a 5 na vez, 27 com a 6 ou 7 com a 7. No empate volta só a 7, com a branca na mão, e um sorteio diz quem sai.
+Fim: acabadas as bolas, vence quem tem mais pontos. A partida acaba antes quando a vantagem passa de 46 com a 5 na vez, 27 com a 6 ou 7 com a 7. No empate volta só a 7, com a branca na mão no semicírculo, e um sorteio diz quem joga (desempate).
+
+No desempate não há saída (`rebreak` não se aplica): a 7 encaçapada em tacada legal ou a primeira falta encerra a partida, pelos 7 pontos; errar sem falta passa a vez; no tempo esgotado a vez passa sem pontos. É escolha nossa: o texto do art. 9 não foi conferido.
 
 Simplificações e escolhas em relação à CBBS:
 
@@ -72,7 +81,7 @@ Simplificações e escolhas em relação à CBBS:
 | Desistir da partida | É sair da sala (`forfeit`) |
 | As marcas estão no Regulamento dos Esportes do Bilhar, fora deste documento; o texto só descreve a da vermelha e o ponto neutro | Posições abaixo, no padrão do snooker |
 
-No tempo esgotado a vez passa com a branca no semicírculo, sem pontos.
+No tempo esgotado a vez passa com a branca no semicírculo, sem pontos. A mesa o anuncia como falta (`timeout`), mas ele não dá os 7 pontos ao adversário.
 
 ## Mesa (copiar no Godot)
 
@@ -122,7 +131,22 @@ O efeito é simplificado: `spin.y` (seguir ou puxar) age uma vez, no primeiro co
 - `{ "type": "shot", "angle", "power", "spin": { "x", "y" }, "calledPocket"? }`: `angle` em radianos a partir de `+x` no sentido de `+y`, de -2π a 2π; `power` maior que 0 e até 1; `spin` dentro do círculo de raio 1.
 - `{ "type": "place", "x", "y" }`: com bola na mão, quantas vezes quiser antes da tacada.
 
+## Dados para a mesa
+
+- Evento `shot`: leva `calledPocket` quando a intenção o trouxe.
+- Evento `{ "type": "tiebreak", "seat" }`: houve empate na regra brasileira; `seat` é quem foi sorteado para jogar.
+- `publicView.ended`: como a partida foi decidida. Ausente enquanto ela corre e quando acaba por desistência ou tempo esgotado, que estão em `result.reason`.
+
+| `ended` | Significado |
+|---|---|
+| `eight_early` | Bola 8: a 8 caiu antes de ser a bola da vez (mesmo que a tacada também tenha falta) |
+| `eight_wrong_pocket` | Bola 8: a 8 caiu em caçapa diferente da indicada |
+| `eight_with_foul` | Bola 8: a 8 da vez caiu em tacada com falta |
+| `third_foul` | Bola 9: terceira falta seguida, cometida em uma tacada |
+| `points` | Regra brasileira: com bolas na mesa, a vantagem ficou grande demais para ser alcançada |
+| `cleared` | A última bola decidiu: a 8 na caçapa indicada, a 9 encaçapada, a última bola da regra brasileira ou o desempate (pela 7 ou por falta) |
+
 ## Prévia e relógio
 
-- `preview(state, seat, raw)`: o que o outro vê enquanto a tacada é preparada, `{ "angle", "power", "spin": { "x", "y" }, "cue"?: { "x", "y" } }`. `power` pode ser 0 (mirando sem puxar o taco). `cue` só vale com bola na mão, em um ponto permitido. Só vale para quem está na vez; qualquer outra coisa vira `null`. Não muda o estado.
+- `preview(state, seat, raw)`: o que o outro vê enquanto a tacada é preparada, `{ "angle", "power", "spin": { "x", "y" }, "calledPocket"?, "cue"?: { "x", "y" } }`. `power` pode ser 0 (mirando sem puxar o taco). `calledPocket` segue a mesma validação da intenção. `cue` só vale com bola na mão, em um ponto permitido. Só vale para quem está na vez; qualquer outra coisa vira `null`. Não muda o estado.
 - `newTurn`: toda tacada é uma vez nova, mesmo para quem continua na mesa, com `delayMs` igual à `durationMs` da tacada (o relógio cheio começa quando as bolas param). No tempo esgotado, `delayMs` 0. Pousar a bola não reinicia o relógio.

@@ -127,6 +127,12 @@ describe("illegal intents", () => {
     expect(JSON.stringify(state)).toBe(before);
   });
 
+  it("opens, with no double out, with the higher face of two equal sums", () => {
+    const state = position({ hands: [[[5, 4]], [[6, 3]]] });
+    expect(rules.legalIntents({ ...state, round: { ...state.round, turn: 1 } }, 1)).toEqual([play([6, 3])]);
+    expect(rules.toAct(rules.forfeit(position({ hands: [[[6, 6]], [[5, 4]], [[6, 3]]] }), 0, ctx).state)).toEqual([2]);
+  });
+
   it("rejects anything but the opening tile before the first play", () => {
     const opening = position({ hands: [[[6, 6], [1, 2]], [[3, 3]]] });
     expect(rules.apply(opening, 0, play([1, 2]), ctx)).toEqual({ ok: false, error: "illegal_move" });
@@ -285,6 +291,35 @@ describe("a seat that leaves", () => {
     const left = rules.forfeit(state, 0, ctx);
     expect(rules.toAct(left.state)).toEqual([2]);
     expect(rules.legalIntents(left.state, 2)).toEqual([play([5, 6])]);
+  });
+
+  it("leaves the turn where it was when the seat that leaves is not in turn", () => {
+    const state = position({ hands: [[[3, 4], [0, 0]], [[4, 5], [1, 1]], [[6, 6]], [[5, 5]]], chain: [[2, 3]] });
+    const left = rules.forfeit(state, 2, ctx);
+    expect(rules.toAct(left.state)).toEqual([0]);
+    const played = rules.apply(left.state, 0, play([3, 4], "right"), ctx);
+    if (!played.ok) throw new Error(played.error);
+    const passed = rules.apply(played.state, 1, play([4, 5], "right"), ctx);
+    if (!passed.ok) throw new Error(passed.error);
+    expect(rules.toAct(passed.state)).toEqual([3]);
+  });
+
+  it("gives the match to the last one standing, with every leaver a loss and no hand revealed", () => {
+    const state = position({ hands: [[[1, 2]], [[3, 4]], [[5, 6]]], chain: [[2, 3]] });
+    const left = rules.forfeit(rules.forfeit(state, 0, ctx).state, 1, ctx);
+    expect(rules.result(left.state)).toMatchObject({
+      reason: "forfeit",
+      seats: [{ outcome: "loss" }, { outcome: "loss" }, { outcome: "win" }],
+    });
+    expect(left.events).toEqual([{ type: "eliminated", seat: 1 }]);
+  });
+
+  it("counts a block without the leaver, however few pips they held", () => {
+    const state = position({ hands: [[[0, 0]], [[1, 1]], [[4, 4]]], chain: [[2, 3]] });
+    const left = rules.forfeit(state, 0, ctx);
+    expect(rules.result(left.state)?.seats.map((entry) => entry.outcome)).toEqual(["loss", "win", "loss"]);
+    const end = left.events.find((event) => event.type === "round_end");
+    expect(end?.hands.map((entry) => entry.seat)).toEqual([1, 2]);
   });
 
   it("blocks the round when only the leaver could still play", () => {
