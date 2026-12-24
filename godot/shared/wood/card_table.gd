@@ -75,10 +75,14 @@ func _put_paper_away() -> void:
 	_ending.stop()
 
 
-## A phone turned: the table puts its nodes where the new layout has them, then the end takes them up again.
+## A phone turned: the end lets go, the table puts its nodes where the new layout has them, and the end is laid again
+## at rest, with the words and the paper cut for the new width.
 func _resize() -> void:
+	var ended := not _paper_words.is_empty()
+	_ending.stop()
 	super()
-	_ending.place(_end_at())
+	if ended:
+		_throw_paper(false, false)
 
 
 ## The big words are a weight heavier.
@@ -107,7 +111,7 @@ func _end_pause() -> float:
 	return Ending.LIFE["win"] - Effects.LIFE["win"]
 
 
-func _throw_paper(motion: bool) -> void:
+func _throw_paper(motion: bool, heard := true) -> void:
 	var outcome := _outcome()
 	var moment := "win" if _winner_seat() >= 0 else "tie"
 	if outcome != "":
@@ -119,10 +123,36 @@ func _throw_paper(motion: bool) -> void:
 	if card:
 		options["piece"] = card
 		options["reach"] = CardView.size_of(card.width) / 2.0
-	if not _replayed:
+	if heard and not _replayed:
 		options["sound"] = _sounds.play
 	_ending.play(moment, _paper_words["title"], _end_at(), options)
 	_over.queue_redraw()
+
+
+## The finished trick turns over on its way back into the deck at `to`, shrinking to the deck's `width`; with reduced
+## motion it is just gone. Returns how long it takes.
+func _gather(ids: Array, to: Vector2, width: float, motion: bool) -> float:
+	var sent := 0
+	for id: String in ids:
+		var node: Node2D = _nodes.get(id)
+		if node == null:
+			continue
+		if _motion.has(id):
+			_motion[id].kill()
+			_motion.erase(id)
+		_nodes.erase(id)
+		if not motion:
+			node.queue_free()
+			continue
+		var wait := sent * Wood.GATHER_GAP
+		var back := node.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		back.tween_property(node, "position", to, Wood.GATHER).set_delay(wait)
+		back.tween_property(node, "rotation", 0.0, Wood.GATHER).set_delay(wait)
+		back.tween_property(node, "scale", Vector2.ONE * width / node.width, Wood.GATHER).set_delay(wait)
+		back.tween_property(node, "face_up", -1.0, Wood.GATHER).set_delay(wait) # edge on at the half
+		back.chain().tween_callback(node.queue_free)
+		sent += 1
+	return Wood.GATHER + (sent - 1) * Wood.GATHER_GAP if sent else 0.0
 
 
 ## The card lies on its back until `after` seconds from now, then turns.

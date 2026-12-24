@@ -240,7 +240,7 @@ func _draw_paper() -> void:
 				Wood.INK)
 	if _moment == "win" and _age >= STAMPED - 0.1:
 		var p := _falls(_part(_age, STAMPED - 0.1, 0.1))
-		_paper.draw_set_transform(Vector2(size.x / 2.0 - SEAL * 0.62, 3.0), 0.21,
+		_paper.draw_set_transform(Vector2(size.x / 2.0 - SEAL * 0.62, 2.0), 0.1,
 				Vector2.ONE * lerpf(1.9, 1.0, p) * SEAL / STAMP.get_width())
 		_paper.draw_texture(STAMP, -STAMP.get_size() / 2.0, Color(Wood.BRICK, 0.92 * p))
 		_paper.draw_set_transform(Vector2.ZERO)
