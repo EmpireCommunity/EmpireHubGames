@@ -111,6 +111,7 @@ describe("Duplas", () => {
     ["simples", [4, 5], "right", [3, 5], 1],
     ["carroca", [5, 5], "right", [3, 5], 2],
     ["la_e_lo", [3, 5], "right", [3, 5], 3],
+    ["la_e_lo", [3, 5], "left", [3, 5], 3],
     ["simples", [5, 6], "right", [5, 5], 1],
     ["cruzada", [5, 5], "left", [5, 5], 4],
   ] as const)("scores %s with %j", (knock, tile, end, chain, points) => {
@@ -119,6 +120,22 @@ describe("Duplas", () => {
     expect(roundEnd(after.events)).toMatchObject({ reason: "out", knock, points, winners: [0, 2] });
     expect(teamScores(after.state)).toEqual([points, 0]);
     expect(rules.result(after.state)).toBeNull();
+  });
+
+  it.each([
+    ["going out", position({ hands: [[[4, 5]], ...others], chain: [[3, 5]] }), play([4, 5], "right")],
+    // Nobody holds a 1 or a 2, so the pass blocks, and the closer's team opens: `toAct` stays the same.
+    ["a block", position({ hands: [[[3, 4]], [[5, 6]], [[3, 3]], [[6, 6]]], chain: [[1, 2]] }), { type: "pass" } as const],
+  ])("gives the opener of the next hand a fresh clock after %s, played or timed out", (_name, state, intent) => {
+    expect(apply(state, intent).newTurn).toEqual({ delayMs: 2000 });
+    expect(rules.timeout(state, 0, ctx).newTurn).toEqual({ delayMs: 2000 });
+  });
+
+  it("starts no new turn on the move that ends the match, nor within a hand", () => {
+    const last = position({ hands: [[[4, 5]], ...others], chain: [[3, 5]], points: [5, 3] });
+    expect(apply(last, play([4, 5], "right"))).not.toHaveProperty("newTurn");
+    const open = position({ hands: [[[4, 5], [0, 0]], ...others], chain: [[3, 5]] });
+    expect(apply(open, play([4, 5], "right"))).not.toHaveProperty("newTurn");
   });
 
   it("lets whoever went out open the next hand with any tile", () => {
@@ -143,6 +160,19 @@ describe("Duplas", () => {
     expect(teamScores(after.state)).toEqual([1, 0]);
     // The last of the winners to have played opens, with any tile.
     expect(after.state.round).toMatchObject({ number: 2, turn: 2, free: true });
+  });
+
+  it("counts a last tile that also closes the table as going out", () => {
+    // Nobody left holds a 1 or a 4, the ends after the play.
+    const state = position({ hands: [[[2, 4]], [[3, 3]], [[5, 5]], [[6, 6]]], chain: [[1, 2]] });
+    const after = apply(state, play([2, 4], "right"));
+    expect(roundEnd(after.events)).toMatchObject({ reason: "out", knock: "simples", winners: [0, 2] });
+  });
+
+  it("opens with the winners' first seat when neither of them had played", () => {
+    const state = position({ ...blocked([[[0, 3]], [[5, 6]], [[3, 3]], [[6, 6]]]), last: [null, 3] });
+    const after = apply(state, { type: "pass" });
+    expect(after.state.round).toMatchObject({ number: 2, turn: 0, free: true });
   });
 
   it("scores nobody on a tied block, and the double six opens the next hand", () => {
