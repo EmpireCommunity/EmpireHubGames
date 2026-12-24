@@ -12,12 +12,13 @@ const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Numbers := preload("res://pool/numbers.gd")
 const Hud := preload("res://pool/hud.gd")
+const Wood := preload("res://shared/wood/wood.gd")
+const Ending := preload("res://shared/wood/ending.gd")
+const Baked := preload("res://baked.gd")
 
-const BACKGROUND := Color("241a3a")
-const BUTTON := Color("5b3e96")
-const BUTTON_EDGE := Color("8b6bcb")
-const WELL := Color("0d0a14")
-const WELL_EDGE := Color("7f6cac")
+const MAPLE := Color("e6c78e")
+const BUTT := Color("6a4536")
+const WELL := Color("3a2618") # the groove the force bar runs in
 const INVALID := Color("ff8080")
 const SPIN_DOT := Color("b3202e")
 
@@ -38,7 +39,6 @@ const KEY_SPIN := 0.1
 const PULSE_MS := 2000
 const CENTRE := 53.0 # half the column of the controls: the narrow table moves there when they are gone
 const CENTRE_SECONDS := 0.35
-const GOLD_SOFT := Color("f0d77a") # who won: the turn's yellow is for who plays now
 
 var _view := {}
 var _balls := {} # number -> Ball node
@@ -60,6 +60,8 @@ var _metrics := Table.WIDE
 var _live := LiveAim.new()
 var _numbers := Numbers.new()
 var _hud := Hud.new()
+var _painter: Node2D # pool/cloth.gd, drawn once into _cloth
+var _ending := Ending.new() # how the match ends on the wood
 var _before := {} # the view before the shot being shown: the strip fills as the balls drop
 var _hud_down := -1 # how many balls of that shot the strip already counts
 var _tie := -1 # the seat drawn to play the decider, until the next shot
@@ -69,7 +71,6 @@ var _keys := false # this person plays by keyboard: the pockets are numbered
 var _placing := false # the arrows move the cue ball in hand
 var _nag := false # a shot was tried with no pocket called
 var _refused := false # the server refused the last shot
-var _had_turn := false
 var _gain := {} # {pocket, text}: Regra brasileira points of the shot being shown
 var _table_at := Transform2D.IDENTITY # the table where the composition puts it, before any centring
 var _shift := 0.0: # how far the narrow table stands to the right of that
@@ -80,7 +81,7 @@ var _shift_to := 0.0
 var _centring: Tween
 var _hand_since := 0 # ticks at which the ball in hand was offered: its ring pulses for a while
 
-@onready var _cloth: Node2D = $Cloth
+var _cloth: Node2D # the baked table, placed as the table lies on screen
 @onready var _under: Node2D = $Under
 @onready var _ball_layer: Node2D = $Balls
 @onready var _over: Node2D = $Over
@@ -89,19 +90,29 @@ var _hand_since := 0 # ticks at which the ball in hand was offered: its ring pul
 
 
 func _ready() -> void:
+	_painter = $Cloth
+	var at := _painter.get_index()
+	_cloth = Baked.new(_painter) # nothing of it redraws while the balls roll
+	_cloth.name = "Cloth"
+	_cloth._view.transparent_bg = true # the wood shows round the table's corners and shadow
+	add_child(_cloth)
+	move_child(_cloth, at)
+	add_child(_ending)
 	_under.draw.connect(_draw_under)
 	_over.draw.connect(_draw_over)
 	_popup.draw.connect(_draw_popup)
-	_numbers.setup(ThemeDB.fallback_font)
+	_numbers.setup(Wood.HEAVY)
 	add_child(_numbers)
 	_hud.setup(_text)
 	add_child(_hud)
 	move_child(_hud, _popup.get_index())
 	super()
+	_bold.base_font = Wood.FACE # the wood's one type, over the base table's
+	_bold.variation_embolden = 0.0
 
 
 func _draw() -> void:
-	draw_rect(_area, BACKGROUND)
+	Wood.table(self, _area)
 
 
 func _process(delta: float) -> void:
@@ -164,9 +175,11 @@ func _refresh(_animate: bool) -> void:
 	_to_design = Table.sim_to_design(_wide)
 	_table_at = Table.table_to_design(_wide)
 	_cloth.transform = _table_at
+	_painter.turn = _table_at.get_rotation()
+	_cloth.fit(Rect2(Vector2(-24, -24), Table.TABLE + Vector2(48, 52)), scale.x * _table_at.get_scale().x)
 	_apply_shift()
-	_cloth.mode = _view.get("mode", "")
-	_cloth.queue_redraw()
+	_painter.mode = _view.get("mode", "")
+	_painter.queue_redraw()
 	for n: int in _balls:
 		_style(n)
 	if _view.is_empty():
@@ -177,6 +190,10 @@ func _refresh(_animate: bool) -> void:
 		_move_balls(Time.get_ticks_msec() - float(_play["start"]))
 	_fill_hud()
 	_redraw()
+	if _ending._moment != "": # a turned phone: the paper follows the table, cut for the new width
+		_ending._words = _end_words(_outcome())
+		_ending._options["room"] = _metrics["size"].x - 40.0
+		_ending.place(_end_at())
 
 
 func _on_table_changed() -> void:
@@ -239,6 +256,7 @@ func apply_update(message: Dictionary) -> void:
 
 	_seq = message["seq"]
 	_forget_result(_seq) # a rematch does not reload the scene
+	_ending.stop()
 	_view = view
 	_pending = false
 	_sent = ""
@@ -266,8 +284,8 @@ func apply_update(message: Dictionary) -> void:
 	if not message["events"].is_empty():
 		_again = mine and not _legal.is_empty() and _legal[0]["shot"] and _foul.is_empty() and not _potted.is_empty()
 	_gain = _points_gained(shot)
-	_cloth.mode = _view["mode"]
-	_cloth.queue_redraw()
+	_painter.mode = _view["mode"]
+	_painter.queue_redraw()
 
 	if not shot.is_empty() and message["animate"] and not _reduced:
 		_start_play(shot, mine)
@@ -317,7 +335,7 @@ func _points_gained(shot: Dictionary) -> Dictionary:
 
 func _show_gain() -> void:
 	if not _gain.is_empty() and not _turn_seats.is_empty(): # the last shot ends the match, which has its own
-		_effects.play("points", _pocket_at(_gain["pocket"]), {"text": _gain["text"]})
+		_sounds.play("points") # the strip shows the new score
 		_gain = {}
 
 
@@ -344,10 +362,53 @@ func apply_result(message: Dictionary) -> void:
 	_redraw()
 
 
-## The end waits for the balls to rest: the winner is not told before the ball drops.
+## The end waits for the balls to rest (the winner is not told before the ball drops), then the shared paper lands.
 func _play_end() -> void:
-	if _play.is_empty():
-		super()
+	if not _play.is_empty():
+		return
+	var delay := 0.0 if _replayed else maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
+	if delay > 0.0:
+		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round))
+	else:
+		_throw_end(_settle_round)
+
+
+func _throw_end(round_id: int) -> void:
+	if round_id != _settle_round or _result.is_empty():
+		return
+	var outcome := _outcome()
+	var moment := "win" if _winner_seat() >= 0 else "tie"
+	if outcome != "":
+		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
+	var options := {"small": Modes.ending(_view) if not _view.is_empty() else "", "room": _metrics["size"].x - 40.0,
+			"motion": not _reduced and not _replayed}
+	if _result.has("reason") and ENDED.has(_result["reason"]):
+		options["small"] = ENDED[_result["reason"]]
+	if not _replayed:
+		options["sound"] = _sounds.play
+	_ending.play(moment, _end_words(outcome), _end_at(), options)
+
+
+## This person's side of the result; "" for who only watches.
+func _outcome() -> String:
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			return entry["outcome"]
+	return ""
+
+
+## Over the middle of the table.
+func _end_at() -> Vector2:
+	return _table_at * (Table.TABLE / 2.0) + Vector2(_shift_to, 0)
+
+
+func _end_pause() -> float:
+	return Ending.LIFE["win"] - 1.1
+
+
+func before_update(message: Dictionary) -> void:
+	super(message)
+	_ending.stop()
 
 
 ## Ball in hand of the other seat: the cue ball follows where they hold it.
@@ -473,10 +534,9 @@ func _pocket_at(pocket: int) -> Vector2:
 	return _table_at * Table.POCKET_SPOTS[pocket] + Vector2(_shift_to, 0)
 
 
-## A dropped ball rings its pocket in its own colour.
-func _ring(n: int, pocket: int) -> void:
-	_effects.play("capture", _pocket_at(pocket),
-			{"colour": Modes.look(_view["mode"], n)["colour"], "radius": POCKET_RING * _cloth.scale.x})
+## A dropped ball is heard falling into its pocket.
+func _ring(_n: int, _pocket: int) -> void:
+	_sounds.play("pocket")
 
 
 func _finish_play() -> void:
@@ -553,6 +613,8 @@ func _fill_hud() -> void:
 			var group: String = Modes.GROUPS[tray["group"]]["name"]
 			label = _player_name(tray["seat"], label_width - 16.0)
 			note = "%s: falta a 8" % group if tray["left"] == 0 else "%s: faltam %d" % [group, tray["left"]]
+			if _finished and tray["left"] == 0: # nothing is left to ask of them
+				note = ""
 		rows.append({"rect": places[i], "border": _turn_border(tray["seat"]), "label": label, "note": note,
 				"balls": tray["balls"]})
 	_hud.show_rows(rows, view["mode"], _numbers.get_texture(), label_width, _metrics.get("font", 0.0))
@@ -599,7 +661,7 @@ func _risky() -> Array:
 
 
 func _turn_border(seat: int) -> Color:
-	return Palette.TURN if not _finished and _turn_seats.has(seat) else Color.TRANSPARENT
+	return Wood.CHOICE if not _finished and _turn_seats.has(seat) else Color.TRANSPARENT
 
 
 ## Names are user input: plain text, on one line, shortened to the width.
@@ -638,15 +700,6 @@ func _shoot() -> void:
 		return
 	_sent = "shot"
 	_emit_intent(Aim.shot(_angle, _power, _spin, _pocket if _must_call() else -1))
-
-
-## The shared line opens once when the table becomes this person's to shoot.
-func _say_turn() -> void:
-	var has := _my_turn() and not _finished
-	if has and not _had_turn:
-		var at := Vector2(400, 400) if _wide else Vector2(136, 482) # the lower rail
-		_effects.play("turn", at, {"radius": 90.0})
-	_had_turn = has
 
 
 # --- input --------------------------------------------------------------------
@@ -898,7 +951,6 @@ func _apply_shift() -> void:
 
 func _redraw() -> void:
 	_centre()
-	_say_turn()
 	_under.queue_redraw()
 	_over.queue_redraw()
 	_popup.queue_redraw()
@@ -929,7 +981,7 @@ func _draw_under() -> void:
 				for dash in 10:
 					var from := TAU * dash / 10.0
 					_under.draw_arc(spot, (POCKET_RING - 2.0) * table_unit, from, from + TAU / 18.0, 6,
-							INVALID if _nag else Palette.TURN, 4.0 if _nag else 2.0, true)
+							INVALID if _nag else Wood.PAPER, 4.0 if _nag else 2.0, true)
 	if _drag == "place" or _placing:
 		return # no guide while the cue ball is in the fingers
 	var guide := _guide()
@@ -944,22 +996,22 @@ func _draw_under() -> void:
 		var from: Vector2 = _to_design * _view["balls"][guide["target"]]
 		var to: Vector2 = _to_design * guide["path_end"]
 		if from.distance_to(to) > radius:
-			_under.draw_dashed_line(from + from.direction_to(to) * radius, to, Palette.TURN, 2.0, 5.0, true, true)
+			_under.draw_dashed_line(from + from.direction_to(to) * radius, to, MAPLE, 2.0, 5.0, true, true)
 
 
 func _draw_called(pocket: int) -> void:
 	var spot: Vector2 = _table_at * Table.POCKET_SPOTS[pocket]
 	var radius: float = POCKET_RING * _cloth.scale.x
-	var colour := Palette.TURN if _my_turn() else Palette.TEXT # yellow is for who plays now
-	_under.draw_circle(spot, radius, Color(colour, 0.3), true, -1.0, true)
-	_under.draw_arc(spot, radius, 0.0, TAU, 40, colour, 3.0, true)
+	var colour := Wood.CHOICE if _my_turn() else Palette.TEXT # yellow is for who plays now
+	_under.draw_circle(spot, radius, Color(colour, 0.55), true, -1.0, true)
+	_under.draw_arc(spot, radius, 0.0, TAU, 40, Wood.PAPER, 3.0, true)
 
 
 ## Ball in hand behind the head string: the area is shaded, as the D is.
 func _draw_kitchen() -> void:
 	var area := _to_design * Rect2(0, 0, Table.HEAD_STRING, Table.SIZE.y)
-	_under.draw_rect(area, Color(Palette.TURN, 0.1))
-	_under.draw_rect(area, Palette.TURN, false, 2.0)
+	_under.draw_rect(area, Color(Wood.CHOICE, 0.1))
+	_under.draw_rect(area, Wood.CHOICE, false, 2.0)
 
 
 ## Bola 9 and Regra brasileira: a ring round the next ball, yellow only for whoever plays now (ux.md).
@@ -968,9 +1020,9 @@ func _draw_ball_on() -> void:
 		return
 	var at: Vector2 = _to_design * _view["balls"][_view["ball_on"]]
 	var radius := Table.ball_radius(_wide) * 1.55
-	var colour := Palette.TURN if _my_turn() else Color(Palette.TEXT, 0.85)
+	var colour := Wood.CHOICE if _my_turn() else Color(Palette.TEXT, 0.85)
 	_under.draw_circle(at, radius, Color(colour, 0.18), true, -1.0, true)
-	_under.draw_arc(at, radius, 0.0, TAU, 32, colour, 2.5, true)
+	_under.draw_arc(at, radius, 0.0, TAU, 32, Wood.PAPER, 2.5, true)
 
 
 ## Where the cue ball in hand may go in Regra brasileira.
@@ -980,8 +1032,8 @@ func _draw_d() -> void:
 		var turn := PI / 2.0 + PI * i / 24.0
 		edge.append(_to_design * (Table.D_CENTRE + Vector2.from_angle(turn) * Table.D_RADIUS))
 	edge.append(edge[0])
-	_under.draw_colored_polygon(edge.slice(0, -1), Color(Palette.TURN, 0.1))
-	_under.draw_polyline(edge, Palette.TURN, 2.0, true)
+	_under.draw_colored_polygon(edge.slice(0, -1), Color(Wood.CHOICE, 0.1))
+	_under.draw_polyline(edge, Wood.CHOICE, 2.0, true)
 
 
 func _draw_over() -> void:
@@ -1003,7 +1055,7 @@ func _draw_over() -> void:
 			else:
 				var still: bool = _reduced or Time.get_ticks_msec() - _hand_since >= PULSE_MS
 				var beat := 0.0 if still else (sin(Time.get_ticks_msec() / 160.0) + 1.0) * 2.0
-				_over.draw_arc(cue, radius + 4.0 + beat, 0.0, TAU, 32, Palette.TURN, 2.5, true)
+				_over.draw_arc(cue, radius + 4.0 + beat, 0.0, TAU, 32, Wood.CHOICE, 2.5, true)
 		if _refused:
 			_over.draw_arc(cue, radius + 9.0, 0.0, TAU, 32, INVALID, 3.0, true)
 		if _drag != "place" and not _placing:
@@ -1014,7 +1066,6 @@ func _draw_over() -> void:
 		if _view["balls"].has(n):
 			Hud.risk_mark(_over, _to_design * _view["balls"][n] + Vector2(radius, -radius), 7.0)
 	_over.draw_set_transform(Vector2.ZERO)
-	_draw_backdrop()
 	if mine:
 		_draw_controls()
 		if _keys and _must_call():
@@ -1048,18 +1099,7 @@ func _draw_other_spin(spin: Vector2) -> void:
 	_over.draw_circle(centre, radius, Color("fbf8f2", 0.5), true, -1.0, true)
 	_over.draw_circle(centre + Vector2(spin.x, -spin.y) * (radius - 7.0), 4.5, SPIN_DOT, true, -1.0, true)
 	var at := Vector2(centre.x, _metrics.get("note_y", centre.y + radius + 15.0))
-	_text(_over, at, "Efeito", _panel_size(13), Color(Palette.TEXT, 0.7))
-
-
-## The cue is long: it passes under the strips that hold the controls and the text.
-func _draw_backdrop() -> void:
-	var end := _area.end
-	if _wide:
-		_over.draw_rect(Rect2(_area.position.x, 415, _area.size.x, end.y - 415), BACKGROUND)
-		return
-	var column := 278.0 + _shift
-	_over.draw_rect(Rect2(column, _area.position.y, end.x - column, _area.size.y), BACKGROUND)
-	_over.draw_rect(Rect2(_area.position.x, 501, _area.size.x, end.y - 501), BACKGROUND)
+	_paper(at, "Efeito", _panel_size(13), Wood.SOFT_INK)
 
 
 ## The blow of a shot from the server: the cue pulls back and strikes. Whoever shot already pulled.
@@ -1102,9 +1142,9 @@ func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
 					spot.call(to, band[0]), spot.call(from, band[0])]), band[2])
 	part.call(0.0, 7.0, Color("5ec8e5"))
 	part.call(7.0, 20.0, Color("f4effa"))
-	part.call(20.0, 320.0, Color("d9a05b"))
-	part.call(320.0, 332.0, Color("d4af37"))
-	part.call(332.0, 500.0, BUTTON)
+	part.call(20.0, 320.0, MAPLE)
+	part.call(320.0, 332.0, Color("c9a35a"))
+	part.call(332.0, 500.0, BUTT)
 
 
 func _draw_controls() -> void:
@@ -1112,34 +1152,36 @@ func _draw_controls() -> void:
 	var spin_radius: float = _metrics["spin_radius"]
 	_draw_spin_ball(_over, centre, spin_radius)
 	var note_y: float = _metrics.get("note_y", centre.y + spin_radius + 17.0)
-	_text(_over, Vector2(centre.x, note_y), "Efeito", _panel_size(15), Palette.TEXT)
+	_paper(Vector2(centre.x, note_y), "Efeito", _panel_size(15), Wood.INK)
 	for key: String in ["left", "right"]:
 		var rect: Rect2 = _metrics[key]
-		_panel(_over, rect, BUTTON, BUTTON_EDGE, 2)
+		Wood.block(_over, rect, "violet")
 		var way := -1.0 if key == "left" else 1.0
 		var middle := rect.get_center()
 		_over.draw_polyline(PackedVector2Array([
 			middle + Vector2(-5 * way, -10), middle + Vector2(5 * way, 0), middle + Vector2(-5 * way, 10)]),
-				Palette.TEXT, 4.0, true)
+				Wood.ON_BLOCK, 4.0, true)
 	var bar: Rect2 = _metrics["bar"]
 	var half := minf(bar.size.x, bar.size.y) / 2.0
-	_pill(bar, WELL, WELL_EDGE)
+	Wood.shadow(_over, bar, 0.0)
+	_pill(bar, WELL)
 	var axis := 0 if _wide else 1
 	var knob := bar.position + Vector2(half, half)
 	knob[axis] += _power * (bar.size[axis] - half * 2.0)
 	var fill := bar.grow(-5.0)
 	if _power > 0.0:
 		fill.end[axis] = knob[axis] + half - 5.0
-		_pill(fill, Palette.TURN)
-	_over.draw_circle(knob, half - 5.0, Palette.TEXT, true, -1.0, true)
+		_pill(fill, Wood.CHOICE)
+	_over.draw_circle(knob, half - 5.0, Wood.PAPER, true, -1.0, true)
 	var percent := roundi(_power * 100.0)
 	if not _wide:
-		_text(_over, Vector2(bar.get_center().x, 466), "Força", 15, Palette.TEXT)
-		_text(_over, Vector2(bar.get_center().x, 485), "%d%%" % percent, 15, Palette.TEXT)
+		Wood.slip(_over, Rect2(bar.get_center().x - 32, 454, 64, 42))
+		_text(_over, Vector2(bar.get_center().x, 466), "Força", 15, Wood.INK)
+		_text(_over, Vector2(bar.get_center().x, 485), "%d%%" % percent, 15, Wood.INK)
 	if _sent == "shot": # sent: the controls rest until the server answers
 		var controls: Rect2 = bar.merge(_metrics["left"]).merge(
 				Rect2(centre, Vector2.ZERO).grow(spin_radius))
-		_over.draw_rect(controls.grow(3.0), Color(BACKGROUND, 0.6))
+		_over.draw_rect(controls.grow(3.0), Color(Wood.PAPER, 0.5))
 
 
 ## The number that calls each pocket, for who plays by keyboard.
@@ -1148,8 +1190,8 @@ func _draw_pocket_keys() -> void:
 	for i in Table.POCKET_SPOTS.size():
 		var spot: Vector2 = _cloth.transform * Table.POCKET_SPOTS[i]
 		var at: Vector2 = spot + spot.direction_to(middle) * (POCKET_RING + 16.0) * _cloth.scale.x
-		_panel(_over, Rect2(at - Vector2(10, 11), Vector2(20, 22)), Color(WELL, 0.9))
-		_text(_over, at, str(i + 1), _panel_size(15), Palette.TEXT)
+		Wood.slip(_over, Rect2(at - Vector2(10, 11), Vector2(20, 22)))
+		_text(_over, at, str(i + 1), _panel_size(15), Wood.INK)
 
 
 ## Who won, once the last balls are at rest.
@@ -1205,8 +1247,10 @@ func _asks(short := false) -> String:
 
 ## The two lines between the table and the strip.
 func _draw_status() -> void:
+	if _ending._moment != "": # the paper of the end says it, once
+		return
 	var news := _news()
-	var colour := INVALID if not _foul.is_empty() and _tie < 0 and not _finished else Palette.TEXT
+	var colour := Wood.BRICK if not _foul.is_empty() and _tie < 0 and not _finished else Wood.INK
 	var ended := _ended_line()
 	var won := ended != "" and _winner_seat() >= 0 and _is_you(_winner_seat())
 	var mine := _my_turn()
@@ -1215,26 +1259,37 @@ func _draw_status() -> void:
 		var second := news if ended != "" else _asks()
 		var both := first != "" and second != ""
 		if first != "":
-			_line(Vector2(190, 505 if both else 514), first, 15.0 if ended != "" else 14.0,
-					(GOLD_SOFT if won else Palette.TEXT) if ended != "" else colour)
+			_line(Vector2(190, 495 if both else 514), first, 15.0 if ended != "" else 14.0,
+					(Wood.CHOICE if won else Wood.INK) if ended != "" else colour)
 		if second != "":
-			_line(Vector2(190, 520 if both else 514), second, 14.0, Palette.TEXT)
+			_line(Vector2(190, 516 if both else 514), second, 14.0, Wood.INK)
 	elif not mine: # the controls are gone: their row takes the words
 		var first := ended if ended != "" else news
 		var second := news if ended != "" else _asks()
 		if first != "":
-			_line(Vector2(400, 432), first, _panel_size(18), (GOLD_SOFT if won else Palette.TEXT) if ended != "" else colour)
+			_line(Vector2(400, 432), first, _panel_size(18), (Wood.CHOICE if won else Wood.INK) if ended != "" else colour)
 		if second != "":
-			_line(Vector2(400, 458 if first != "" else 440), second, _panel_size(16), Palette.TEXT)
+			_line(Vector2(400, 458 if first != "" else 440), second, _panel_size(16), Wood.INK)
 	else:
 		var y: float = _metrics.get("note_y", 490.0)
 		var from: float = _metrics.get("force_x", _metrics["bar"].position.x)
 		var shared := news != "" and not _metrics.has("foul_y")
-		_text(_over, Vector2(from, y), _asks(shared), _panel_size(15), Palette.TEXT, -1)
+		_paper(Vector2(from, y), _asks(shared), _panel_size(15), Wood.INK, -1)
 		if news != "" and _metrics.has("foul_y"):
-			_text(_over, Vector2(400, _metrics["foul_y"]), news, _panel_size(14), colour)
+			_paper(Vector2(400, _metrics["foul_y"]), news, _panel_size(14), colour)
 		elif news != "":
-			_text(_over, Vector2(796, y), news, _panel_size(14), colour, 1)
+			_paper(Vector2(796, y), news, _panel_size(14), colour, 1)
+
+
+## Words on their slip of paper; align as _text's.
+func _paper(at: Vector2, words: String, size: float, colour: Color, align := 0) -> void:
+	if words.is_empty():
+		return
+	var wide := _text_width(words, size) + 16.0
+	var high := maxf(size * 1.45, _pixels(size) * 1.45 / scale.x)
+	var left := at.x - (wide / 2.0 if align == 0 else (8.0 if align < 0 else wide - 8.0))
+	Wood.slip(_over, Rect2(left, at.y - high / 2.0, wide, high))
+	_text(_over, at, words, size, colour, align)
 
 
 ## A centred line that never leaves the table: smaller when the words are long.
@@ -1242,14 +1297,15 @@ func _line(at: Vector2, words: String, size: float, colour: Color) -> void:
 	var room: float = _metrics["size"].x - 8.0
 	while size > 12.0 and _text_width(words, size) > room:
 		size -= 1.0
-	_text(_over, at, words, size, colour)
+	_paper(at, words, size, colour)
 
 
 func _draw_spin_ball(canvas: CanvasItem, centre: Vector2, radius: float) -> void:
-	canvas.draw_circle(centre, radius, Color("d4af37"), true, -1.0, true)
+	canvas.draw_circle(centre + Vector2(2, 3), radius, Color(0, 0, 0, 0.3), true, -1.0, true)
+	canvas.draw_circle(centre, radius, MAPLE, true, -1.0, true)
 	canvas.draw_circle(centre, radius - 3.0, Color("fbf8f2"), true, -1.0, true)
 	for arm: Vector2 in [Vector2(radius - 8.0, 0), Vector2(0, radius - 8.0)]:
-		canvas.draw_line(centre - arm, centre + arm, BUTTON_EDGE, 1.5, true)
+		canvas.draw_line(centre - arm, centre + arm, Color(Wood.SOFT_INK, 0.5), 1.5, true)
 	var dot := centre + Vector2(_spin.x, -_spin.y) * (radius - 9.0)
 	canvas.draw_circle(dot, maxf(5.0, radius * 0.13), SPIN_DOT, true, -1.0, true)
 
