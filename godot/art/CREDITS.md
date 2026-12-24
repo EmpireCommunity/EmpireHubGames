@@ -1,12 +1,28 @@
 # Créditos das imagens
 
+## A mesa de madeira (`wood/`)
+
+| Arquivos | Fonte | Autor | Licença |
+|---|---|---|---|
+| `figures.png` | Wikimedia Commons, em 2026-12-24: [valete](https://commons.wikimedia.org/wiki/File:English_pattern_jack_of_diamonds.svg), [dama](https://commons.wikimedia.org/wiki/File:English_pattern_queen_of_diamonds.svg) e [rei](https://commons.wikimedia.org/wiki/File:English_pattern_king_of_diamonds.svg) de ouros, do [baralho inglês completo](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg) | Dmitry Fomin | CC0 1.0 |
+| `table.webp` | Poly Haven: [oak_wood_planks](https://polyhaven.com/a/oak_wood_planks) | Poly Haven | CC0 1.0 |
+| `suits.png` | Naipes da fonte DejaVu Sans | DejaVu fonts | licença Bitstream Vera |
+| Os outros | Feitos para o EmpireHub | EmpireHub | a do repositório |
+
+O que mudou: nas figuras, as cores (uma por posto: violeta, vermelho, dourado), o corte num busto só e o naipe apagado; na
+madeira, a cor e a luz, assadas numa imagem só.
+Até sair do jogo, `courts.png` é de [Playing Cards](https://opengameart.org/content/playing-cards-0), de Iron Star Media, CC BY 3.0,
+com cores trocadas e recortada.
+
+## As imagens geradas
+
 Feitas para este projeto com o ChatGPT Images (a ferramenta não disse a versão do modelo), em 2026-12-24. Nenhuma vem do
 EmpireAssets. Depois de geradas: recorte das margens e, no valete e no rei, manchas soltas pintadas com o tom da própria área.
 
 - `jack.png`, `queen.png`, `king.png`: as figuras das cartas, em quatro cinzas, para o jogo tingir por naipe.
 - `victory.png`: o brasão da vitória, atrás das palavras (`shared/effects.gd`).
 
-## Pedidos
+### Pedidos
 
 As três figuras:
 
