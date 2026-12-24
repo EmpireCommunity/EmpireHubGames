@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- Dominoes in Duplas: the next hand starts with a full clock, also when whoever closed the last one opens it.
 - Pool and truco say who won when the match ends.
 - No text on any table is under 12 px, the winner's name is no longer cut beside empty room, and the line that names them
   stays clear of the board.
