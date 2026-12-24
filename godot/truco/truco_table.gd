@@ -19,7 +19,6 @@ const CHOICE := Color("3d2c7a")
 const BRICK := Color("a3231b")
 const SOFT_INK := Color("5a4a3a")
 const WOOD_REPEAT := 760.0 # units one tile of the wood covers
-const BLOCK_LIT := Color(0.81, 0.82, 0.83) # the blocks sit at the foot, where the window's light has fallen off
 const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
@@ -902,7 +901,7 @@ func _draw_buttons(canvas: Node2D) -> void:
 		var high := 3.0 if down else 9.0 # how far the block stands off the table
 		WoodCards.nine(canvas, WoodCards.SHADOW_REST,
 				Rect2(face.position + Vector2(0.65, 0.61) * high, face.size).grow(8.0), 0.5, 48.0)
-		WoodCards.nine(canvas, BLOCKS[style], face, 1.0 / 3.0, 42.0, Transform2D.IDENTITY, BLOCK_LIT)
+		WoodCards.nine(canvas, BLOCKS[style], face, 1.0 / 3.0, 42.0)
 		if button["held"]:
 			canvas.draw_rect(face.grow(1.0), CHOICE, false, 3.0)
 		var sub: String = button["sub"]
