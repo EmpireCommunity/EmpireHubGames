@@ -733,7 +733,7 @@ func _test_truco_call_room() -> void:
 		var vira: Node2D = table._nodes["vira"]
 		var vira_size: Vector2 = Vector2(vira.width, vira.width * 1.4)
 		var needed: Array = [Rect2(table._metrics["deck"] + Vector2(8, 0) - vira_size / 2.0, vira_size),
-				table._manilha_rect()]
+				table._manilha_rect(), table._metrics["score"], table._metrics["value"]]
 		needed.append_array(table._hits.map(func(hit: Dictionary) -> Rect2: return hit["rect"]))
 		for i in 3:
 			var at: Vector2 = table._rests[i]
