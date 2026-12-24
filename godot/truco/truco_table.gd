@@ -194,7 +194,7 @@ func _show_raise(seat: int, to: int, answers: bool) -> void:
 	_shown["phase"] = "raise"
 	_shown["raise"] = {"by": seat, "to": to}
 	_shown["turn"] = -1
-	var who := "Você" if seat == _your_seat else _name_of(seat, 20.0, 160.0)
+	var who := "Você" if _is_you(seat) else _name_of(seat, 20.0, 160.0)
 	var sub := "" if answers else "%s pediu · valendo %d" % [who, to]
 	_show_call(CALLS[to], sub, GOLD_SOFT, _metrics["ask" if answers else "call"],
 			_metrics["ask_size" if answers else "call_size"], not _reduced)
@@ -287,7 +287,7 @@ func _seat_list() -> Array:
 
 ## The side listed first and called "Nós": this person's, or side 0 for a spectator.
 func _first_side() -> int:
-	return 0 if _your_seat == null else int(_your_seat) % 2
+	return 0 if _match_seat == null else int(_match_seat) % 2
 
 
 func _duplas() -> bool:
@@ -296,10 +296,10 @@ func _duplas() -> bool:
 
 func _side_name(side: int, size: float, width: float) -> String:
 	var seats: Array = _shown["teams"][side]
-	if _your_seat != null:
+	if _match_seat != null:
 		if _duplas():
 			return "Nós" if side == _first_side() else "Eles"
-		if seats.has(_your_seat):
+		if seats.has(_match_seat):
 			return "Você"
 	var count := maxi(seats.size(), 1)
 	var each := (width - _text_width(" + ", size) * (count - 1)) / count
@@ -307,7 +307,7 @@ func _side_name(side: int, size: float, width: float) -> String:
 
 
 func _who(seat: int, what: String) -> String:
-	return "%s %s" % ["Você" if seat == _your_seat else _name_of(seat, 20.0, 150.0), what]
+	return "%s %s" % ["Você" if _is_you(seat) else _name_of(seat, 20.0, 150.0), what]
 
 
 func _hand_id(index: int, card: String) -> String:
@@ -553,7 +553,7 @@ func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 	var alpha := 1.0 if _connected(seat) else 0.5
 	_panel(canvas, box, Color(INK, 0.86 * alpha), TURN if turn else Color.TRANSPARENT, 3 if turn else 0)
 	var middle := box.get_center().x
-	var partner := _duplas() and _your_seat != null and side == "top"
+	var partner := _duplas() and _your_seat != null and _is_you(_your_seat) and side == "top"
 	_text(canvas, Vector2(middle, box.position.y + 14), _name_of(seat, 17.0, box.size.x - 10.0), 17.0,
 			Color(TEXT, alpha))
 	# The cards they still hold, as backs.
