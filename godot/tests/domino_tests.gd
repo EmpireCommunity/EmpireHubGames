@@ -84,6 +84,25 @@ static func run(root: Node, check: Callable) -> void:
 			"a new shape lays the end again, at rest")
 	over.queue_free()
 
+	# The result of a hand the match goes past does not stop the next hand flying in.
+	var dealing: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(dealing)
+	dealing.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": seats})
+	var pairs := {"mode": "duplas", "round": 1, "chain": [[6, 6]], "boneyard": 0,
+			"players": [0, 1, 2, 3].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 2, "out": false}),
+			"teams": [{"seats": [0, 2], "score": 0}, {"seats": [1, 3], "score": 0}]}
+	var kept := {"seq": 1, "view": {"hand": [[1, 2], [6, 3]]}, "legal": null}
+	dealing.apply_update({"v": 1, "type": "update", "seq": 1, "events": [], "animate": false, "view": pairs, "secret": kept})
+	dealing.apply_update({"v": 1, "type": "update", "seq": 2, "animate": false, "secret": kept,
+			"view": pairs.merged({"round": 2, "chain": []}, true), "events": [{"type": "round_end", "reason": "out",
+			"winners": [1, 3], "points": 1, "knock": "simples", "hands": [{"seat": 0, "tiles": [[1, 1]], "pips": 2}]}]})
+	dealing._deal_in()
+	var flying: Array = dealing._feedback.duplicate()
+	dealing._show_reveal(dealing._reveal_id)
+	check.call(not flying.is_empty() and flying.all(func(tween: Tween) -> bool: return tween.is_valid()),
+			"the next hand keeps flying in under the result")
+	dealing.queue_free()
+
 	# The queue takes the loser's chair with the last update: the table does not turn round.
 	var turned: Node2D = load("res://domino/domino.tscn").instantiate()
 	root.add_child(turned)

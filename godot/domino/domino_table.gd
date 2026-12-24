@@ -394,8 +394,12 @@ func _show_reveal(id: int, moving := false, live := false) -> void:
 	if id != _reveal_id or _reveal.is_empty():
 		return
 	_reveal_shown = true
-	# Lays the tiles where they rest before the paper takes them: a pose must never become the resting place.
-	_refresh(false)
+	if _ending._moment != "":
+		# Lays the tiles where they rest before the paper takes them: a pose must never become the resting place.
+		_refresh(false)
+	else: # a hand the match goes past: the next one may be flying in, which laying the table would stop
+		_clear_reveal()
+		_build_reveal()
 	_overlay.queue_redraw()
 	if moving and _reveal_closes: # the last one stands whole at once, ahead of the hub's window
 		_pop_reveal()
