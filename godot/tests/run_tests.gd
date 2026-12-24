@@ -42,6 +42,7 @@ func _run() -> void:
 	_test_duplas()
 	await _test_duplas_table()
 	_test_trays()
+	_test_ball_at_rest()
 	_test_live_aim()
 	await _test_pool_table()
 	_test_shot_sounds()
@@ -414,6 +415,18 @@ func _test_trays() -> void:
 	_check(Modes.foul_line("scratch", "") == "Sua falta: a branca caiu", "own foul")
 	_check(Modes.foul_line("no_rail", "Bia") == "Falta de Bia: nenhuma bola foi à tabela", "the other's foul")
 	_check(Modes.foul_line("rebreak", "Bia") == "Saída repetida", "a break taken again is no foul")
+
+
+## Turned any other way a 6 reads as a 9.
+func _test_ball_at_rest() -> void:
+	var ball: Node2D = load("res://pool/ball.gd").new()
+	root.add_child(ball)
+	ball.radius = 10.0
+	ball.roll(Vector2(13, 7))
+	ball.roll(Vector2(-4, 21))
+	ball.face_up(0.0)
+	_check(ball._turn.is_equal_approx(Basis.IDENTITY), "a ball at rest shows its number upright")
+	ball.queue_free()
 
 
 func _test_live_aim() -> void:

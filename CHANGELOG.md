@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Pool: balls come to rest with their number upright; turned around, a 6 read as a 9.
 - The tables are cheap to draw again: boards and table tops are drawn once into a texture, each domino face once per turn
   and size, and no frame is drawn while nothing changes (`low_processor_mode`). The pool magnifier no longer keeps the
   table rendering while closed.

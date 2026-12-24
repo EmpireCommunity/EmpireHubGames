@@ -1,5 +1,5 @@
 extends Node2D
-## One ball. The shader makes it a sphere; rolling turns it, and at rest it turns its number back up.
+## One ball. The shader makes it a sphere; rolling turns it, and at rest it turns its number back upright.
 
 const SHADER := preload("res://pool/ball.gdshader")
 const REACH := 1.6 # as in the shader
@@ -35,10 +35,10 @@ func roll(moved: Vector2) -> void:
 	_apply(Basis(axis, moved.length() / radius) * _turn)
 
 
-## Eases the number back to the top, keeping the way the ball ended up pointing.
+## Eases the number back to the top and upright: resting at an angle, a 6 reads as a 9.
 func face_up(seconds: float) -> void:
 	var from := _turn.get_rotation_quaternion()
-	var to := Quaternion(Vector3.BACK, atan2(_turn.x.y, _turn.x.x))
+	var to := Quaternion.IDENTITY
 	if seconds <= 0.0:
 		_apply(Basis(to))
 		return
