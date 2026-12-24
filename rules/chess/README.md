@@ -8,7 +8,7 @@ Sair é abandonar, e quem abandona, ou fica desconectado além da tolerância, p
 
 Numa série, a primeira partida dá as brancas ao menor lugar e elas se alternam; uma partida empatada é jogada de novo, e o terceiro empate encerra a série. A visão pública traz em `history` só os últimos 12 meios-lances.
 
-Quando o tempo de um lado acaba, o outro vence se ainda puder dar mate por alguma sequência de lances legais; senão é empate. Rei sozinho nunca pode; um cavalo sozinho só se o adversário tiver outra peça além de damas; bispos de uma só cor só se o adversário tiver peão, cavalo ou bispo da outra cor.
+Quando o tempo de um lado acaba, o outro vence se ainda tiver material para dar mate, contado pelas peças no tabuleiro e não pela posição (mesmo numa posição travada, em que o mate não pode mais acontecer); senão é empate. Rei sozinho nunca pode; um cavalo sozinho só se o adversário tiver outra peça além de damas; bispos de uma só cor só se o adversário tiver peão, cavalo ou bispo da outra cor.
 
 ## chess.js
 
