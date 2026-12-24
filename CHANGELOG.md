@@ -7,6 +7,13 @@
 - Chess table (`godot/chess`), for Xadrez and Relâmpago: pieces drawn in code, the board turned to whoever plays black,
   legal squares, the last move, the king in check, the pieces each side lost, a choice of piece on promotion, castling and
   en passant animated, and both bank clocks at their ends of the board.
+- Chess rules (`rules/chess`): `xadrez` and `xadrez-relampago`, with recorded matches for the table on the development
+  page, which now also replays a whole match.
+- Ludo table (`godot/ludo`), for Ludo and Ludo rápido: the board turned so that yours is the bottom left yard, pawns told
+  apart by symbol as well as colour, pawns sharing a cell side by side, safe cells starred, the pawns that can move and
+  where they would land marked, and a die that rolls in under a second. Drawn in code; the die's sound is from EmpireAssets.
+- Truco Paulista rules (`rules/truco`), 1 x 1 and duplas, with a recorded match for the table.
+- Ludo rules (`rules/ludo`), `ludo` and `ludo-rapido`, with a recorded match for the table.
 - The web build carries `index.wasm.br` (Brotli 11): the hub server sends the engine at about 6.8 MB.
 
 ### Fixed

@@ -5,6 +5,7 @@ const SCENES := {
 	"domino": preload("res://domino/domino.tscn"),
 	"checkers": preload("res://checkers/checkers.tscn"),
 	"chess": preload("res://chess/chess.tscn"),
+	"ludo": preload("res://ludo/ludo.tscn"),
 	"pool": preload("res://pool/pool.tscn"),
 }
 
