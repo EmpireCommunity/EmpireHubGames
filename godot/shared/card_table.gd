@@ -339,13 +339,14 @@ func _place(goals: Dictionary, motion: bool, from: Dictionary = {}) -> void:
 		elif motion and _motion.has(id) and _motion[id].is_valid():
 			_motion[id].kill()
 		var wait: float = goal.get("delay", 0.0) if fresh else 0.0
+		var time: float = goal.get("time", MOVE) if fresh else MOVE # a skin may deal at its own pace
 		if motion and (not node.position.is_equal_approx(goal["position"]) or not node.scale.is_equal_approx(Vector2.ONE)
 				or not is_equal_approx(node.rotation, angle) or not is_equal_approx(node.lift, lift)):
 			var tween := node.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tween.tween_property(node, "position", goal["position"], MOVE).set_delay(wait)
-			tween.tween_property(node, "rotation", angle, MOVE).set_delay(wait)
-			tween.tween_property(node, "scale", Vector2.ONE, MOVE).set_delay(wait)
-			tween.tween_property(node, "lift", lift, MOVE).set_delay(wait)
+			tween.tween_property(node, "position", goal["position"], time).set_delay(wait)
+			tween.tween_property(node, "rotation", angle, time).set_delay(wait)
+			tween.tween_property(node, "scale", Vector2.ONE, time).set_delay(wait)
+			tween.tween_property(node, "lift", lift, time).set_delay(wait)
 			# Marks over a card are drawn once it rests (`_at_rest`), so look again when it does.
 			tween.finished.connect(_over.queue_redraw)
 			_motion[id] = tween

@@ -19,6 +19,8 @@ const CHOICE := Color("3d2c7a")
 const BRICK := Color("a3231b")
 const SOFT_INK := Color("5a4a3a")
 const WOOD_REPEAT := 760.0 # units one tile of the wood covers
+const DEAL_TIME := 0.36 # hub42/a, "Motion": each card slides for this long, the next one DEAL_GAP later
+const DEAL_GAP := 0.1
 const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
@@ -146,6 +148,12 @@ func _throw_paper(motion: bool) -> void:
 		card.scale = Vector2.ONE * 1.35
 		card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_CUBIC) \
 				.set_ease(Tween.EASE_IN)
+		for entry: Dictionary in _shown["trick"]: # the neighbours give way to it
+			var other: Node2D = _nodes.get(_trick_id(entry["seat"], entry["card"]))
+			if other and other != card:
+				var aside := signf(other.position.x - card.position.x + 0.5) * 18.0
+				other.create_tween().tween_property(other, "position:x", other.position.x + aside, 0.16) \
+						.set_delay(0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_end_paper.position = at + Vector2(0, 90)
 	_end_paper.scale = Vector2.ONE * 1.25
 	var thrown := _feedback_tween(_end_paper).set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -248,7 +256,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at if after["phase"] == "over" else at + POINTS_HOLD
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + MOVE + DEAL_STEP * 2.0
+			return at + DEAL_TIME + DEAL_GAP * 2.0
 	return at
 
 
@@ -508,7 +516,8 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		_rests[i] = at
 		goals[_hand_id(i, hand[i])] = {"card": hand[i], "position": at, "width": big,
 				"rotation": (i - (hand.size() - 1) / 2.0) * 0.06,
-				"ring": CHOICE if can else Color.TRANSPARENT, "dim": can and _covering, "z": 4, "delay": i * DEAL_STEP}
+				"ring": CHOICE if can else Color.TRANSPARENT, "dim": can and _covering, "z": 4, "delay": i * DEAL_GAP,
+				"time": DEAL_TIME, "lift": 1.0 if i == _pending_index else 0.0}
 		if can:
 			var size := CardView.size_of(big)
 			_hits.append({"rect": Rect2(at - size / 2.0, size).grow_individual(4, 8, 4, 12), "index": i})
