@@ -4,6 +4,10 @@
 
 ### Added
 
+- Truco table (`godot/truco`), 1 x 1 and duplas: hand, vira and manilha, tricks, the value of the hand, the raise calls,
+  the eleven and iron hands and covered cards, in three compositions (upright, square and wide frames).
+- Cards drawn in code for truco and the discard game (`godot/shared/cards.gd`, `card_view.gd`): French faces with a large
+  index and suits told apart by shape, the back, and the discard faces with leaf, drop, sun and flame. No image file.
 - Chess table (`godot/chess`), for Xadrez and Relâmpago: pieces drawn in code, the board turned to whoever plays black,
   legal squares, the last move, the king in check, the pieces each side lost, a choice of piece on promotion, castling and
   en passant animated, and both bank clocks at their ends of the board.

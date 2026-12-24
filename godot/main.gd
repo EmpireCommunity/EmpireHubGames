@@ -7,6 +7,7 @@ const SCENES := {
 	"chess": preload("res://chess/chess.tscn"),
 	"ludo": preload("res://ludo/ludo.tscn"),
 	"pool": preload("res://pool/pool.tscn"),
+	"truco": preload("res://truco/truco.tscn"),
 }
 
 @onready var _bridge: Node = $Bridge

@@ -22,6 +22,8 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/main.gd` | Carregador: troca de cena a cada `load` |
 | `godot/baked.gd` | O que não se mexe (mesa, tabuleiro) desenhado uma vez numa textura e redesenhado só ao mudar de tamanho. O projeto usa `low_processor_mode`: um quadro só é desenhado quando algo muda |
 | `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente, texto e relógios), o tabuleiro 8x8 de damas e xadrez (`board.gd`, `board_geometry.gd`), os sons (`sounds.gd`) e a paleta |
+| `godot/shared/cards.gd`, `card_view.gd` | As cartas de baralho e do jogo de descarte, desenhadas em código e guardadas em textura uma vez por tamanho |
+| `godot/truco/` | Cena do truco, 1 x 1 e duplas: mão, vira e manilha, vazas, valor da mão, pedidos de aumento, mão de onze e de ferro, carta coberta. A base das mesas de cartas (lugares, cartas em movimento, botões, chamada) está em `shared/card_table.gd` |
 | `godot/pool/` | Cena da sinuca: mira, guia, força, efeito, caçapa indicada, bola na mão, lupa, a reprodução dos trajetos do servidor, a faixa das bolas (e, na Bola 9 e na brasileira, faltas ou pontos e a bola da vez), o aviso de falta e a mira do outro jogador (`preview`). As bolas são um shader (`ball.gdshader`). A guia é só desenho: o cliente não simula física |
 | `godot/bridge/` | Cliente da ponte e leitura das mensagens; mensagem malformada é ignorada |
 | `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações; no modo Duplas, o placar de cada dupla e o fim de cada mão (`duplas.gd`; os lugares em `seats.gd`, parceiro à frente). Peças (`tile_view.gd`) e mesa (`board.gd`) são desenhadas em código; cada face é guardada em textura (`tile_art.gd`) |
