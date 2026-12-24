@@ -3,7 +3,7 @@ import type { RulesContext, Seat } from "@empirehub/shared-types";
 
 import type { Simulation } from "../physics.ts";
 import { FOOT_SPOT, freeCueSpot, HEAD_STRING } from "../table.ts";
-import type { Ball, FoulCode, Group, PoolState } from "../types.ts";
+import type { Ball, Ended, FoulCode, Group, PoolState } from "../types.ts";
 import { objectBalls, otherSeat, rackPlace, ROW_STEP, shuffle, spotOnFoot } from "./mode.ts";
 import type { PoolMode } from "./mode.ts";
 
@@ -57,6 +57,7 @@ interface Judgement {
   foul: FoulCode | null;
   /** Set when the shot ends the match. */
   winner: Seat | null;
+  ended?: Ended;
   /** The shooter stays at the table. */
   again: boolean;
   groups: PoolState["groups"];
@@ -86,8 +87,11 @@ function judge(state: PoolState, shot: Simulation, calledPocket: number | undefi
     return judgement;
   }
   if (eight) {
-    const won = !foul && mustCallPocket(state) && eight.pocket === calledPocket;
-    judgement.winner = won ? shooter : opponent;
+    // An 8 potted too early is told as that even when it was also a foul.
+    if (!mustCallPocket(state)) judgement.ended = "eight_early";
+    else if (foul) judgement.ended = "eight_with_foul";
+    else judgement.ended = eight.pocket === calledPocket ? "cleared" : "eight_wrong_pocket";
+    judgement.winner = judgement.ended === "cleared" ? shooter : opponent;
     return judgement;
   }
   if (foul) return judgement;
@@ -125,13 +129,14 @@ export const bola8: PoolMode = {
   mustCallPocket,
 
   settle(state, shot, calledPocket) {
-    const { foul, winner, again, groups, spotEight } = judge(state, shot, calledPocket);
+    const { foul, winner, ended, again, groups, spotEight } = judge(state, shot, calledPocket);
     const next: PoolState = {
       ...state,
       balls: spotEight ? spotOnFoot(EIGHT, shot.balls) : shot.balls,
       groups,
       breaking: false,
       ballInHand: null,
+      ...(ended && { ended }),
     };
     if (winner === null) {
       if (foul) next.ballInHand = state.breaking ? "kitchen" : "anywhere";

@@ -156,6 +156,14 @@ describe("a turn", () => {
     expect([pawnsOf(step.state, 0), step.state.turn, step.state.sixes]).toEqual([[3, 10, -1, -1], 1, 0]);
   });
 
+  it("counts the sixes across the moves the player chose", () => {
+    let state = position([[3, 10, -1, -1], YARD]);
+    for (let six = 0; six < 2; six++) state = act(act(state, 0, roll, dice(6)).state, 0, move(0)).state;
+    const third = act(state, 0, roll, dice(6));
+    expect(third.events.at(-1)).toEqual({ type: "pass", seat: 0, reason: "three_sixes" });
+    expect(third.state.turn).toBe(1);
+  });
+
   it("forgets the sixes at another number", () => {
     const step = act(position([[3, -1, -1, -1], YARD], { sixes: 2 }), 0, roll, dice(2));
     expect(step.state.sixes).toBe(0);
@@ -221,6 +229,29 @@ describe("leaving", () => {
     const state = position([[3, 10, -1, -1], YARD, YARD], { phase: "move", die: 2 });
     const step = rules.forfeit(state, 2, dice());
     expect([step.state.turn, step.state.phase, step.state.die, step.newTurn]).toEqual([0, "move", 2, undefined]);
+  });
+
+  it("ends the match, with no extra roll, when the last pawn arrives with a 6", () => {
+    const step = act(position([[50, 56, 56, 56], YARD]), 0, roll, dice(6));
+    expect(rules.result(step.state)?.reason).toBe("normal");
+    expect([step.state.phase, rules.legalIntents(step.state, 0)]).toEqual(["over", null]);
+  });
+
+  it("hands on a clean turn when who leaves had still to choose a pawn", () => {
+    const state = position([[3, 10, -1, -1], YARD, YARD], { phase: "move", die: 4, sixes: 1 });
+    const step = rules.forfeit(state, 0, dice());
+    expect(step.state).toMatchObject({ turn: 1, phase: "roll", die: null, sixes: 0 });
+    expect(step.newTurn).toEqual({ delayMs: 0 });
+  });
+
+  it("goes on while two remain and gives the match to the last of four", () => {
+    const two = rules.forfeit(rules.forfeit(position([YARD, YARD, YARD, YARD]), 0, dice()).state, 2, dice()).state;
+    expect([rules.result(two), rules.toAct(two)]).toEqual([null, [1]]);
+    const one = rules.forfeit(two, 3, dice()).state;
+    expect(rules.result(one)).toMatchObject({
+      reason: "forfeit",
+      seats: [{ outcome: "loss" }, { outcome: "win" }, { outcome: "loss" }, { outcome: "loss" }],
+    });
   });
 
   it("gives the match to the last one", () => {

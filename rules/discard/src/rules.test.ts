@@ -275,6 +275,20 @@ describe("the end", () => {
     expect(after.newTurn).toEqual({ delayMs: 2_040 });
   });
 
+  it("counts for the next one the four of a last wild4", () => {
+    const after = playCard(position(["wild4", "1-1"]), "wild4", 1);
+    expect(after.state.result?.seats.map((entry) => [entry.outcome, entry.score])).toEqual([["win", 0], ["loss", 5]]);
+  });
+
+  it("keeps who left as a loser with the cards they held, out of the hands shown", () => {
+    const left = rules.forfeit(position(["0-1", "1-1", "1-2 1-3 1-4"]), 2, ctx).state;
+    const after = playCard(left, "0-1");
+    expect(after.state.result?.seats.map((entry) => [entry.outcome, entry.score])).toEqual([["win", 0], ["loss", 1], ["loss", 3]]);
+    expect(after.events.at(-1)).toMatchObject({ type: "end", hands: [{ seat: 0 }, { seat: 1 }] });
+    // Leaving after the end changes nothing.
+    expect(rules.forfeit(after.state, 1, ctx).state).toBe(after.state);
+  });
+
   it("counts what the last card made the next one draw", () => {
     const after = playCard(position(["0-draw2", "1-1"]), "0-draw2");
     expect(rules.result(after.state)?.seats[1]?.score).toBe(3);
@@ -302,6 +316,12 @@ describe("timeout", () => {
     expect(types(after.events)).toEqual(["shuffle", "draw", "pass"]);
     expect(after.state.drawn).toBeNull();
     expect(after.newTurn?.delayMs).toBe(1_800);
+  });
+
+  it("does not play the card it draws, even one that fits", () => {
+    const after = rules.timeout(position(["1-1", "1-2"], { pile: ["0-9"] }), 0, ctx);
+    expect(handOf(after.state, 0)).toEqual(["1-1", "0-9"]);
+    expect(rules.publicView(after.state).top).toBe("0-5");
   });
 
   it("only passes after a draw, and ignores a seat that is not in turn", () => {
@@ -337,6 +357,39 @@ describe("leaving", () => {
 
   it("keeps the turn when another one leaves", () => {
     expect(rules.forfeit(position(["0-1", "1-1", "1-2"]), 2, ctx).state.turn).toBe(0);
+  });
+
+  it("skips the other one with a reverse once only two are left", () => {
+    const two = rules.forfeit(position(["0-reverse 1-1", "1-2", "1-3"]), 2, ctx).state;
+    const after = playCard(two, "0-reverse");
+    expect(after.events).toContainEqual({ type: "skip", seat: 1 });
+    expect(after.state.turn).toBe(0);
+  });
+
+  it("counts past who left, against the direction too", () => {
+    const state = position(["1-1", "1-2", "1-3", "0-draw2 1-4"], { turn: 3, direction: -1 });
+    const after = playCard(rules.forfeit(state, 2, ctx).state, "0-draw2");
+    expect(after.events).toContainEqual({ type: "draw", seat: 1, count: 2, forced: true });
+    expect(after.state.turn).toBe(0);
+  });
+
+  it("keeps the card drawn playable when another one leaves", () => {
+    const drew = act(position(["1-1", "1-2", "1-3"], { pile: ["0-9"] }), { type: "draw" }).state;
+    const after = rules.forfeit(drew, 2, ctx).state;
+    expect(rules.legalIntents(after, 0)).toEqual({ play: ["0-9"], draw: false, pass: true });
+  });
+
+  it("leaves one winner, with every score kept, when two leave one by one", () => {
+    const first = rules.forfeit(position(["0-1 0-2", "1-1", "1-2 1-3 1-4"]), 0, ctx).state;
+    const state = rules.forfeit(first, 1, ctx).state;
+    expect(rules.result(state)).toEqual({
+      reason: "forfeit",
+      seats: [
+        { seat: 0, outcome: "loss", score: 2 },
+        { seat: 1, outcome: "loss", score: 1 },
+        { seat: 2, outcome: "win", score: state.players[2]!.hand.length },
+      ],
+    });
   });
 
   it("leaves the last one as winner, showing no hand", () => {

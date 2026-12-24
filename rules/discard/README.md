@@ -11,3 +11,9 @@ Ganha quem ficar sem cartas. Joga-se uma carta da cor em vigor ou do mesmo valor
 - Depois de `draw2` e `wild4` saem os eventos `draw` (com `forced`) e `skip`.
 - A última carta jogada ainda tem efeito, e o que o próximo compra conta nos pontos dele.
 - Quando a saída de alguém encerra a partida, não há evento `end`: nenhuma mão é mostrada. Os pontos de quem saiu são as cartas que tinha.
+- Quem comprou uma carta continua com o mesmo relógio de 45 s. Sem nada para comprar em lugar nenhum, "comprar" passa a vez mesmo com carta jogável na mão; se todos fizerem isso, não há empate nem limite.
+- `draw2` e `wild4` maiores que o que resta compram o que houver, e o próximo perde a vez do mesmo jeito. Não se empilham nem se contestam, e o `wild4` pode ser jogado sempre.
+- A inversão com dois lugares ainda na partida (também depois de saídas) faz o outro perder a vez.
+- O último que ficar na partida vence, com motivo `forfeit`.
+- Tempo esgotado: compra uma carta e passa, sem jogá-la; se já tinha comprado, só passa. Três vezes seguidas sem jogar liberam o lugar, o que conta como abandono.
+- `score` é o número de cartas na mão no fim, e menos é melhor; quem saiu fica com as que tinha ao sair.
