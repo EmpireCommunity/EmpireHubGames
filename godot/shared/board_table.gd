@@ -1,0 +1,180 @@
+extends "res://shared/game_table.gd"
+## What the boards of chess and checkers share on the wood: the other player's slips and your sheet, the pieces taken
+## lying beside the board, and the end. A game fills _metrics (cell, origin, row, top, bottom, their steps, icon,
+## name, clock, sheet) and keeps only its own rules.
+
+const Wood := preload("res://shared/wood/wood.gd")
+const Ending := preload("res://shared/wood/ending.gd")
+
+var _metrics: Dictionary = {}
+var _view := {}
+var _flipped := false
+var _nodes := {} # square -> the piece standing on it
+var _ending := Ending.new()
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	super()
+	_bold.base_font = Wood.FACE
+	_bold.variation_embolden = 0.0
+	add_child(_ending)
+
+
+func before_update(message: Dictionary) -> void:
+	super(message)
+	_ending.stop()
+
+
+## No yellow line: your sheet says whose turn it is.
+func _turn_spot() -> Vector2:
+	return Vector2.INF
+
+
+## The colour at the bottom of the screen.
+func _bottom_side() -> String:
+	return "b" if _flipped else "w"
+
+
+## Where the index-th piece a colour lost rests: with the player who took it, side by side in rows.
+func _pile_spot(side: String, index: int) -> Vector2:
+	var at_top := side == _bottom_side()
+	var first: Vector2 = _metrics["top"] if at_top else _metrics["bottom"]
+	var step: Vector2 = _metrics["top_step"] if at_top else _metrics["bottom_step"]
+	var row: int = _metrics["row"]
+	return first + step * Vector2(index % row, index / row)
+
+
+## The indexes of a pile, the farther row first, so that each piece keeps its head in sight.
+func _far_first(side: String, count: int) -> Array:
+	var order := range(count)
+	var sorted: Array = Array(order)
+	sorted.sort_custom(func(a: int, b: int) -> bool: return _pile_spot(side, a).y < _pile_spot(side, b).y)
+	return sorted
+
+
+# --- the end ------------------------------------------------------------------
+
+## The end on the wooden table (shared/wood/ending.gd), once the last move is at rest; no shared effect.
+func _play_end() -> void:
+	if _replayed:
+		_throw_end(_settle_round, false)
+		return
+	var delay := (_rest_at - Time.get_ticks_msec()) / 1000.0
+	if delay <= 0.0:
+		_throw_end(_settle_round, not _reduced)
+	else:
+		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round, not _reduced))
+
+
+func _throw_end(round_id: int, motion: bool) -> void:
+	if round_id != _settle_round or _result.is_empty():
+		return
+	var outcome := "" # "" while only watching
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			outcome = entry["outcome"]
+	var moment := "win" if _winner_seat() >= 0 else "tie"
+	if outcome != "":
+		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
+	var piece := _end_piece()
+	if piece != null:
+		piece.z_index = 9
+	# No "others": a neighbour pushed off its square would change the position that decided the match.
+	var options := {"piece": piece, "small": _end_reason(), "motion": motion, "room": _design_size().x - 40.0,
+			"reach": Vector2(0.45, 0.7) * float(_metrics["cell"])}
+	if not _replayed:
+		options["sound"] = _sounds.play
+	_ending.play(moment, _end_words(outcome), _end_at(), options)
+
+
+## On the half of the board away from where it was decided, so that the position is still read.
+func _end_at() -> Vector2:
+	var cell: float = _metrics["cell"]
+	var centre: Vector2 = _metrics["origin"] + Vector2.ONE * cell * 4.0
+	var decided := _decided_at()
+	if not decided.is_finite():
+		return centre
+	return centre + Vector2(0, cell * (1.8 if decided.y < centre.y else -1.8))
+
+
+## Where the deciding move landed; INF when the board does not show one.
+func _decided_at() -> Vector2:
+	return Vector2.INF
+
+
+## How it ended, under the words of who won.
+func _end_reason() -> String:
+	return ENDED.get(_result.get("reason", ""), "")
+
+
+# --- paper --------------------------------------------------------------------
+
+func _fit(text: String, size: float, width: float) -> float:
+	while size > 13.0 and _text_width(text, size) > width:
+		size -= 1.0
+	return size
+
+
+## A clock as written, and whether it warns.
+func _clock_said(seat: int) -> Array:
+	var ms := _time_left(seat, Time.get_ticks_msec())
+	if ms < 0:
+		return ["–", false]
+	var seconds := ceili(ms / 1000.0)
+	var low := ms < LOW_MS
+	return [("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60], low]
+
+
+## The other player's name on a slip, a picture of their colour beside it (`icon`, drawn on the slip), and on a second
+## slip what counts for them (`far_note`: [text, warns], or [] for none).
+func _draw_far(canvas: CanvasItem, seat: int, far_note: Array, icon: Callable) -> void:
+	var box: Rect2 = _metrics["name"]
+	var said := _seat_label(seat, 19.0, box.size.x - 44.0)
+	var slip := Rect2(box.position, Vector2(clampf(_text_width(said, 19.0) + 48.0, 80.0, box.size.x), box.size.y))
+	Wood.slip(canvas, slip, -0.015)
+	if _turn_seats.has(seat):
+		canvas.draw_rect(slip.grow(1.0), Wood.CHOICE, false, 3.0)
+	icon.call(Vector2(slip.position.x + 17.0, slip.get_center().y))
+	_text(canvas, Vector2(slip.position.x + 32.0, slip.get_center().y), said, 19.0, Wood.INK, -1)
+	if far_note.is_empty():
+		return
+	var clock: Rect2 = _metrics["clock"]
+	Wood.slip(canvas, clock, 0.015)
+	_text(canvas, clock.get_center(), far_note[0], _fit(far_note[0], 19.0, clock.size.x - 8.0),
+			Wood.BRICK if far_note[1] else Wood.INK)
+
+
+## Your sheet: `lines` [in large, in small], `note` ([text, warns] or []) large at its end. `framed` marks a watched
+## player who is to move; `beat` is the pulse of the last seconds.
+func _draw_sheet(canvas: CanvasItem, lines: Array, note: Array, framed: bool, beat := 1.0) -> void:
+	var sheet: Rect2 = _metrics["sheet"]
+	Wood.slip(canvas, sheet)
+	if framed:
+		canvas.draw_rect(sheet.grow(1.0), Wood.CHOICE, false, 3.0)
+	var small: String = lines[1]
+	var time: String = "" if note.is_empty() else note[0]
+	var ink: Color = Wood.BRICK if not note.is_empty() and note[1] else Wood.INK
+	if _wide: # a column: one thing under another
+		var middle := sheet.get_center().x
+		_text(canvas, Vector2(middle, sheet.position.y + 18.0), lines[0], _fit(lines[0], 20.0, sheet.size.x - 12.0),
+				Wood.INK)
+		_text(canvas, Vector2(middle, sheet.position.y + 42.0), time, _fit(time, 22.0, sheet.size.x - 12.0) * beat, ink)
+		_text(canvas, Vector2(middle, sheet.position.y + 66.0), small, _fit(small, 14.0, sheet.size.x - 8.0), Wood.INK)
+		return
+	var left := sheet.position.x + 12.0
+	var room := sheet.size.x - 36.0 - (0.0 if time.is_empty() else _text_width(time, 22.0))
+	var first := sheet.get_center().y if small.is_empty() else sheet.position.y + sheet.size.y * 0.33
+	_text(canvas, Vector2(left, first), lines[0], _fit(lines[0], 22.0, room), Wood.INK, -1)
+	if not small.is_empty():
+		_text(canvas, Vector2(left, sheet.position.y + sheet.size.y * 0.74), small, _fit(small, 15.0, room), Wood.INK, -1)
+	_text(canvas, Vector2(sheet.end.x - 14.0, sheet.get_center().y), time, 22.0 * beat, ink, 1)
+
+
+## A sentence on a slip, for a moment.
+func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
+	if _notice.is_empty():
+		return
+	var half := Vector2(_text_width(_notice, 19.0) / 2.0 + 16.0, 20.0)
+	Wood.slip(canvas, Rect2(at - half, half * 2.0), -0.02)
+	_text(canvas, at, _notice, 19.0, Wood.INK)

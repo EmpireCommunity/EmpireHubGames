@@ -1,12 +1,10 @@
-extends "res://shared/game_table.gd"
+extends "res://shared/board_table.gd"
 ## The chess table, the same for both modes. It decides no rule: it draws view, events and legal moves, and sends one
 ## of those moves.
 
 const Model := preload("res://chess/model.gd")
 const Piece := preload("res://chess/piece.gd")
 const Geometry := preload("res://shared/board_geometry.gd")
-const Wood := preload("res://shared/wood/wood.gd")
-const Ending := preload("res://shared/wood/ending.gd")
 
 # Safe areas. WIDE: the board in the middle, what was taken at its left, the other player's slips and your sheet at its
 # right. Upright, the height follows the canvas (_design_size).
@@ -46,10 +44,6 @@ const TAKE_LEAD := 0.3
 @onready var _pieces: Node2D = $Pieces
 @onready var _overlay: Node2D = $Overlay
 
-var _metrics: Dictionary = WIDE
-var _view := {}
-var _flipped := false
-var _nodes := {} # square -> Piece
 var _leaving: Array[Node2D] = [] # the captured piece on its way out
 var _in_flight := {"w": 0, "b": 0}
 var _motion: Tween
@@ -59,7 +53,6 @@ var _press := {}
 var _promoting: Array = [] # the promotions of the pawn being moved, while this person chooses
 var _sent := {} # move waiting for the server
 var _dragged := false # the sent piece already stands at its destination
-var _ending := Ending.new()
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _taken_square := -1 # where a move shown without motion took a piece, marked until the next update
 var _over_square := -1 # the offered square under a dragged piece
@@ -67,20 +60,12 @@ var _over_square := -1 # the offered square under a dragged piece
 
 func _ready() -> void:
 	Piece.load_art()
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_metrics = WIDE
 	_overlay.z_index = 20 # over the pieces, which lie row by row
 	_underlay.draw.connect(_draw_underlay)
 	_piles.draw.connect(_draw_piles)
 	_overlay.draw.connect(_draw_overlay)
 	super()
-	_bold.base_font = Wood.FACE
-	_bold.variation_embolden = 0.0
-	add_child(_ending)
-
-
-func before_update(message: Dictionary) -> void:
-	super(message)
-	_ending.stop()
 
 
 ## The clocks are the only thing that moves on its own: redraw when the second shown changes, not every frame.
@@ -120,11 +105,6 @@ func _design_size() -> Vector2:
 
 func _set_visible_area(area: Rect2) -> void:
 	_board.visible_area = area
-
-
-## No yellow line: your sheet says whose turn it is.
-func _turn_spot() -> Vector2:
-	return Vector2.INF
 
 
 func _cancel_input() -> void:
@@ -183,51 +163,17 @@ func _on_settled() -> void:
 	_redraw()
 
 
-## The end on the wooden table (shared/wood/ending.gd), once the last move is at rest; no shared effect.
-func _play_end() -> void:
-	if _replayed:
-		_throw_end(_settle_round, false)
-		return
-	var delay := (_rest_at - Time.get_ticks_msec()) / 1000.0
-	if delay <= 0.0:
-		_throw_end(_settle_round, not _reduced)
-	else:
-		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round, not _reduced))
+## The piece that gave mate.
+func _end_piece() -> Node2D:
+	if _view.is_empty() or _view["end"] != "mate" or _view["last"].is_empty():
+		return null
+	return _nodes.get(_view["last"][1])
 
 
-func _throw_end(round_id: int, motion: bool) -> void:
-	if round_id != _settle_round or _result.is_empty():
-		return
-	var outcome := "" # "" while only watching
-	for entry: Dictionary in _result.get("seats", []):
-		if _match_seat != null and int(entry["seat"]) == _match_seat:
-			outcome = entry["outcome"]
-	var moment := "win" if _winner_seat() >= 0 else "tie"
-	if outcome != "":
-		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
-	var cell: float = _metrics["cell"]
-	var piece := _end_piece()
-	if piece != null:
-		piece.z_index = 9
-	# No "others": a neighbour pushed off its square would change the position that decided the match.
-	var options := {"piece": piece, "small": _end_reason(), "motion": motion,
-			"room": _design_size().x - 40.0, "reach": Vector2(0.45, 0.7) * cell}
-	if not _replayed:
-		options["sound"] = _sounds.play
-	_ending.play(moment, _end_words(outcome), _end_at(), options)
-	_redraw()
+func _decided_at() -> Vector2:
+	return Vector2.INF if _view.is_empty() or _view["last"].is_empty() else _center(_view["last"][1])
 
 
-## On the half of the board away from where it was decided, so that the position is still read.
-func _end_at() -> Vector2:
-	var cell: float = _metrics["cell"]
-	var centre: Vector2 = _metrics["origin"] + Vector2.ONE * cell * 4.0
-	if _view.is_empty() or _view["last"].is_empty():
-		return centre
-	return centre + Vector2(0, cell * (1.8 if _center(_view["last"][1]).y < centre.y else -1.8))
-
-
-## How it ended, under the words of who won.
 func _end_reason() -> String:
 	var end: String = _view.get("end", "")
 	if end == "mate":
@@ -236,14 +182,7 @@ func _end_reason() -> String:
 		return ENDS[end][1]
 	if _result["reason"] == "timeout" and _winner_seat() < 0:
 		return "Tempo esgotado, sem peças para dar mate"
-	return ENDED.get(_result["reason"], "")
-
-
-## The piece that gave mate.
-func _end_piece() -> Node2D:
-	if _view.is_empty() or _view["end"] != "mate" or _view["last"].is_empty():
-		return null
-	return _nodes.get(_view["last"][1])
+	return super()
 
 
 ## The piece is heard where it lands, `landing` seconds from now.
@@ -417,20 +356,6 @@ func _depth(square: int) -> int:
 	return 1 + Geometry.cell(square, _flipped).y
 
 
-## The colour at the bottom of the screen.
-func _bottom_side() -> String:
-	return "b" if _flipped else "w"
-
-
-## Where the index-th piece a colour lost rests: with the player who took it.
-func _pile_spot(side: String, index: int) -> Vector2:
-	var at_top := side == _bottom_side()
-	var first: Vector2 = _metrics["top"] if at_top else _metrics["bottom"]
-	var step: Vector2 = _metrics["top_step"] if at_top else _metrics["bottom_step"]
-	var row: int = _metrics["row"]
-	return first + step * Vector2(index % row, index / row)
-
-
 # --- drawing ------------------------------------------------------------------
 
 func _redraw() -> void:
@@ -523,68 +448,17 @@ func _said() -> Array:
 	return ["Vez de " + _seat_label(_view["black" if _view["white"] == _match_seat else "white"], 22.0, 100.0), small]
 
 
-func _fit(text: String, size: float, width: float) -> float:
-	while size > 13.0 and _text_width(text, size) > width:
-		size -= 1.0
-	return size
-
-
-## A clock as written, and whether it warns.
-func _clock_said(seat: int) -> Array:
-	var ms := _time_left(seat, Time.get_ticks_msec())
-	if ms < 0:
-		return ["–", false]
-	var seconds := ceili(ms / 1000.0)
-	var low := ms < LOW_MS
-	return [("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60], low]
-
-
-## The other player's name and clock on slips, and your sheet with whose turn it is and your clock. Who only watches
-## reads the near player's name there; a violet frame says who is to move.
+## The other player's slips and your sheet. Who only watches reads the near player's name there, framed while it moves.
 func _draw_slips() -> void:
 	var bottom := _bottom_side()
 	var near: int = _view["white" if bottom == "w" else "black"]
 	var far: int = _view["black" if bottom == "w" else "white"]
-	var name_box: Rect2 = _metrics["name"]
-	var said := _seat_label(far, 19.0, name_box.size.x - 44.0)
-	var slip := Rect2(name_box.position, Vector2(clampf(_text_width(said, 19.0) + 48.0, 80.0, name_box.size.x),
-			name_box.size.y))
-	Wood.slip(_underlay, slip, -0.015)
-	if _turn_seats.has(far):
-		_underlay.draw_rect(slip.grow(1.0), Wood.CHOICE, false, 3.0)
-	Piece.draw_piece(_underlay, Vector2(slip.position.x + 17.0, slip.get_center().y + 3.0), 26.0,
-			"p" if bottom == "w" else "P")
-	_text(_underlay, Vector2(slip.position.x + 32.0, slip.get_center().y), said, 19.0, Wood.INK, -1)
-	var clock: Rect2 = _metrics["clock"]
-	var time := _clock_said(far)
-	Wood.slip(_underlay, clock, 0.015)
-	_text(_underlay, clock.get_center(), time[0], 19.0, Wood.BRICK if time[1] else Wood.INK)
-
+	_draw_far(_underlay, far, _clock_said(far), func(at: Vector2) -> void:
+		Piece.draw_piece(_underlay, at + Vector2(0, 3), 26.0, "p" if bottom == "w" else "P"))
 	if not _result.is_empty() or _view["end"] != "":
 		return # the paper of the end says it; no sheet left with a clock alone
-	var sheet: Rect2 = _metrics["sheet"]
-	var lines := _said()
-	var mine := _clock_said(near)
 	var beat := _pulse if _your_seat != null and near == _your_seat else 1.0
-	Wood.slip(_underlay, sheet)
-	if _turn_seats.has(near) and near != _match_seat: # your own says "Sua vez"
-		_underlay.draw_rect(sheet.grow(1.0), Wood.CHOICE, false, 3.0)
-	var left := sheet.position.x + 12.0
-	var small: String = lines[1]
-	if _wide: # a column: one thing under another
-		var middle := sheet.get_center().x
-		_text(_underlay, Vector2(middle, sheet.position.y + 18.0), lines[0], _fit(lines[0], 20.0, sheet.size.x - 12.0), Wood.INK)
-		_text(_underlay, Vector2(middle, sheet.position.y + 42.0), mine[0], 22.0 * beat,
-				Wood.BRICK if mine[1] else Wood.INK)
-		_text(_underlay, Vector2(middle, sheet.position.y + 66.0), small, _fit(small, 14.0, sheet.size.x - 8.0), Wood.INK)
-		return
-	var room := sheet.size.x - 110.0
-	var first := sheet.get_center().y if small.is_empty() else sheet.position.y + sheet.size.y * 0.33
-	_text(_underlay, Vector2(left, first), lines[0], _fit(lines[0], 22.0, room), Wood.INK, -1)
-	if not small.is_empty():
-		_text(_underlay, Vector2(left, sheet.position.y + sheet.size.y * 0.74), small, _fit(small, 15.0, room), Wood.INK, -1)
-	_text(_underlay, Vector2(sheet.end.x - 14.0, sheet.get_center().y), mine[0], 22.0 * beat,
-			Wood.BRICK if mine[1] else Wood.INK, 1)
+	_draw_sheet(_underlay, _said(), _clock_said(near), _turn_seats.has(near) and near != _match_seat, beat)
 
 
 func _draw_piles() -> void:
@@ -592,23 +466,11 @@ func _draw_piles() -> void:
 		return
 	for side: String in ["w", "b"]:
 		var lost: String = _view["captured"][side]
-		var order := range(maxi(0, mini(lost.length(), LOST_MAX) - _in_flight[side]))
-		# The farther row first, so that each piece keeps its head in sight.
-		var sorted: Array = Array(order)
-		sorted.sort_custom(func(a: int, b: int) -> bool: return _pile_spot(side, a).y < _pile_spot(side, b).y)
+		var sorted := _far_first(side, maxi(0, mini(lost.length(), LOST_MAX) - _in_flight[side]))
 		for i: int in sorted:
 			Piece.draw_shade(_piles, _pile_spot(side, i), _metrics["icon"], lost[i])
 		for i: int in sorted:
 			Piece.draw_body(_piles, _pile_spot(side, i), _metrics["icon"], lost[i])
-
-
-## A sentence on a slip, for a moment.
-func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
-	if _notice.is_empty():
-		return
-	var half := Vector2(_text_width(_notice, 19.0) / 2.0 + 16.0, 20.0)
-	Wood.slip(canvas, Rect2(at - half, half * 2.0), -0.02)
-	_text(canvas, at, _notice, 19.0, Wood.INK)
 
 
 ## The mark of the checked king, over the pieces, and the choice of a promotion.
