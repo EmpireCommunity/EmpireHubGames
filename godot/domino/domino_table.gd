@@ -39,7 +39,7 @@ const REVEAL_STAY := 6.0 # a Duplas hand's result, over the next hand, unless ta
 const TALL_MOST := 640.0 # a tall canvas is used up to here: more room for the chain
 const DEAL := 0.9 # the hand sliding in, tile after tile
 const REFUSAL := "Essa peça não encaixa"
-const UNFIT := Color("ddd6c8") # over a tile that fits neither end: ivory still
+const UNFIT := Color("e4dfd6") # over a tile that fits neither end: ivory still
 const WAITING := Color("f1eee8") # over the hand while another seat plays
 const SHEET := 44.0 # the paper at the foot: whose turn, and the way out
 
@@ -679,7 +679,7 @@ func _over() -> bool:
 func _end_at() -> Vector2:
 	if _reveal_shown and not _reveal.is_empty():
 		var panel := _reveal_panel()
-		return Vector2(panel.get_center().x, maxf(panel.position.y - 46.0, 44.0))
+		return Vector2(panel.get_center().x - 20.0, maxf(panel.position.y - 46.0, 44.0)) # the winning tile stays in sight
 	return _metrics["chain"].get_center()
 
 
@@ -882,7 +882,7 @@ func _sheet_rect() -> Rect2:
 ## A watcher's bottom seat has no chip: its name lies on its tiles.
 func _draw_bottom_name() -> void:
 	var seating := _seating()
-	if not _spectating or seating.is_empty() or seating[0]["out"]:
+	if not _spectating or seating.is_empty() or seating[0]["out"] or not _result.is_empty():
 		return
 	var seat: int = seating[0]["seat"]
 	var at := Vector2(_metrics["hand_x"], _metrics["baseline"] + 30.0)
