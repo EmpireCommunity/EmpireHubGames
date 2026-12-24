@@ -40,6 +40,8 @@
 - Dominoes in Duplas: the next hand starts with a full clock, also when whoever closed the last one opens it.
 - Pool, Regra brasileira: the black of a tie is no longer judged as a break; its first legal pot or the first foul
   ends the match.
+- Truco and capote: after a rematch, or in a series, the winner of the last match no longer stays on the table
+  hiding whose turn it is.
 - Pool and truco say who won when the match ends.
 - No text on any table is under 12 px, the winner's name is no longer cut beside empty room, and the line that names them
   stays clear of the board.
