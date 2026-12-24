@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The tables are cheap to draw again: boards and table tops are drawn once into a texture, each domino face once per turn
+  and size, and no frame is drawn while nothing changes (`low_processor_mode`). The pool magnifier no longer keeps the
+  table rendering while closed.
+
 ### Added
 
 - Checkers: Relâmpago shows both clocks at their ends of the board, with a warning in the last 20 s, and Perde-ganha
