@@ -1,13 +1,13 @@
 extends Node2D
-## One piece on the ludo board: a painted disc with its colour's sign (discs.png) and, under every other disc, its
-## shadow. Drawn with a radius of RADIUS and scaled to the room it has; `lift` raises it while it moves.
+## One piece on the ludo board: the classic pawn with its colour's sign on the head (pawns.png) and, under every other
+## pawn, its shadow. Drawn with a radius of RADIUS and scaled to the room it has; `lift` raises it while it moves.
 
 const SQUARE := 80.0 # picture pixels to one board square
-const SIZE := Vector2(96, 112)
-const FOOT := Vector2(48, 64)
-const SHADE_SIZE := Vector2(72, 64) # disc-shadow.png is at half the resolution
-const SHADE_FOOT := Vector2(28, 28)
-const COLUMN := [2, 0, 1, 3] # discs.png: green, orange, red, blue; here by the game's colour
+const SIZE := Vector2(96, 128)
+const FOOT := Vector2(48, 92)
+const SHADE_SIZE := Vector2(96, 72) # pawn-shadow.png is at half the resolution
+const SHADE_FOOT := Vector2(28, 24)
+const COLUMN := [2, 0, 1, 3] # pawns.png: green, orange, red, blue; here by the game's colour
 const RADIUS := 41.6 # of a disc alone on a square, which is what the table's radius of 0.52 square means
 const RISE := 16.0 # table units a disc on its way stands off the board
 
@@ -37,8 +37,8 @@ func _init() -> void:
 
 static func load_art() -> void:
 	if _sheet == null:
-		_sheet = load("res://ludo/discs.png")
-		_shade_art = load("res://ludo/disc-shadow.png")
+		_sheet = load("res://ludo/pawns.png")
+		_shade_art = load("res://ludo/pawn-shadow.png")
 
 
 ## One step of a flight: up and down again.

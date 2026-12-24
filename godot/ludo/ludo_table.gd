@@ -52,16 +52,17 @@ var _board_art: Node2D
 func _ready() -> void:
 	Pawn.load_art()
 	_metrics = WIDE
-	_overlay.z_index = 21 # over the discs, which lie row by row; under the paper of the end
+	_overlay.z_index = 42 # over the pawns, which stand row by row
 	add_child(_board)
 	_board_art = Baked.new(_board)
 	add_child(_board_art)
 	move_child(_board_art, 0)
 	add_child(_die)
-	_die.z_index = 20 # thrown over the discs
+	_die.z_index = 35 # thrown over the pawns
 	_underlay.draw.connect(_draw_underlay)
 	_overlay.draw.connect(_draw_overlay)
 	super()
+	_ending.z_index = 50 # the paper over the pawns and the die
 
 
 func apply_result(message: Dictionary) -> void:
@@ -298,9 +299,9 @@ func _node(key: String, colour: int) -> Node2D:
 	return _nodes[key]
 
 
-## The nearer row lies over the farther one.
+## Who stands nearer lies over who stands farther, two on one square included.
 func _depth(at: Vector2) -> int:
-	return 1 + clampi(int((at.y - _metrics["origin"].y) / _metrics["cell"]), 0, 15)
+	return 1 + clampi(int((at.y - _metrics["origin"].y) / _metrics["cell"] * 2.0), 0, 31)
 
 
 ## Puts every pawn where the view has it, in `seconds`.
@@ -444,7 +445,7 @@ func _play(events: Array) -> float:
 				if not _nodes.has(key) or victim.is_empty():
 					continue
 				var node: Node2D = _nodes[key]
-				node.z_index = 19
+				node.z_index = 33
 				var flight := _motion.parallel() if catching else _motion
 				flight.tween_property(node, "position", _yard_spot(victim["colour"], event["pawn"]), HOME_AGAIN) \
 						.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
@@ -478,7 +479,7 @@ func _walk(key: String, colour: int, event: Dictionary, start: float) -> float:
 		return 0.0
 	var step := minf(STEP, LONG_MOVE / cells.size())
 	var size: Vector2 = Vector2.ONE * (_metrics["cell"] * ALONE / Pawn.RADIUS)
-	_motion.tween_callback(func() -> void: node.z_index = 20)
+	_motion.tween_callback(func() -> void: node.z_index = 34)
 	for i in cells.size():
 		var pos: int = cells[i]
 		var to := _centre_spot(colour, event["pawn"]) if pos == Geometry.CENTRE else _cell_center(colour, pos)
@@ -525,6 +526,7 @@ func _draw_underlay() -> void:
 		if player["seat"] == _view["turn"] and not over:
 			_underlay.draw_rect(Rect2(at - half, half * 2.0).grow(1.0), Wood.CHOICE, false, 3.0)
 		_text(_underlay, at, label, size, Wood.INK)
+	_draw_rings()
 	_draw_die_place(over)
 	if over:
 		return # the paper of the end says it
@@ -596,23 +598,23 @@ func _wrap(said: String, size: float, room: float) -> PackedStringArray:
 	return lines
 
 
-## Where the last move left from, and the disc that made it, in orange.
+## Where the last move left from, and the pawn that made it, in orange, on the board under the pawns.
 func _draw_last(layout: Dictionary) -> void:
 	if _last.is_empty():
 		return
 	var cell: float = _metrics["cell"]
 	var from := _yard_spot(_last["colour"], _last["pawn"]) if _last["from"] < 0 \
 			else _cell_center(_last["colour"], _last["from"])
-	_overlay.draw_circle(from, cell * 0.2, LAST, true, -1.0, true)
+	_underlay.draw_circle(from, cell * 0.2, LAST, true, -1.0, true)
 	var key := "%d:%d" % [_last["seat"], _last["pawn"]]
 	if layout["pawns"].has(key):
 		var place: Dictionary = layout["pawns"][key]
-		_overlay.draw_circle(place["at"], place["radius"] + cell * 0.08, LAST, false, cell * 0.11, true)
+		_underlay.draw_circle(place["at"], place["radius"] + cell * 0.08, LAST, false, cell * 0.11, true)
 
 
-## The discs that can move, where each would land, and how many stand on one square.
-func _draw_overlay() -> void:
-	if _view.is_empty() or _busy:
+## The rings under the pawns: the last move, the one sent, and the ones that can move when some cannot.
+func _draw_rings() -> void:
+	if _busy:
 		return
 	var cell: float = _metrics["cell"]
 	var layout := _layout()
@@ -620,21 +622,29 @@ func _draw_overlay() -> void:
 	var key := "%s:%d" % [str(_your_seat), _sent_pawn]
 	if _pending and layout["pawns"].has(key):
 		var sent: Dictionary = layout["pawns"][key]
-		_overlay.draw_circle(sent["at"], sent["radius"] + cell * 0.1, Wood.CHOICE, false, cell * 0.14, true)
+		_underlay.draw_circle(sent["at"], sent["radius"] + cell * 0.1, Wood.CHOICE, false, cell * 0.14, true)
 	var offers := _offers()
-	# The discs that can move are ringed only when some cannot: a whole side is not outlined.
 	var mine := Model.player(_view["players"], _your_seat)
 	var standing: int = 0 if mine.is_empty() else mine["pawns"].filter(func(pos: int) -> bool:
 		return pos != Geometry.CENTRE).size()
-	for offer: Dictionary in offers:
-		var place: Dictionary = layout["pawns"][offer["key"]]
-		if offers.size() < standing:
-			_overlay.draw_circle(place["at"], place["radius"] + cell * 0.1, Wood.CHOICE, false, cell * 0.14, true)
+	if offers.size() < standing:
+		for offer: Dictionary in offers:
+			var place: Dictionary = layout["pawns"][offer["key"]]
+			_underlay.draw_circle(place["at"], place["radius"] + cell * 0.1, Wood.CHOICE, false, cell * 0.14, true)
+
+
+## Over the pawns: where each would land, and how many stand on one square.
+func _draw_overlay() -> void:
+	if _view.is_empty() or _busy:
+		return
+	var cell: float = _metrics["cell"]
+	var mine := Model.player(_view["players"], _your_seat)
+	for offer: Dictionary in _offers():
 		if offer["to"] >= 0:
 			_target(offer["at"], cell * 0.38)
 			if _would_capture(mine["colour"], offer["to"]):
 				_cross(offer["at"], cell * 0.24)
-	for pile: Dictionary in layout["piles"]:
+	for pile: Dictionary in _layout()["piles"]:
 		var half := Vector2.ONE * cell * 0.22
 		Wood.slip(_overlay, Rect2(pile["at"] - half, half * 2.0))
 		_text(_overlay, pile["at"], str(pile["count"]), cell * 0.32, Wood.INK)
