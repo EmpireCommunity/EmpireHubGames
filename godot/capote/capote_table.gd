@@ -94,6 +94,7 @@ func apply_update(message: Dictionary) -> void:
 		_last_card = _pending_card
 		_pending_card = ""
 	_seq = message["seq"]
+	_forget_result(_seq)
 	_settle_round += 1
 	_won = -1
 	_tied = false

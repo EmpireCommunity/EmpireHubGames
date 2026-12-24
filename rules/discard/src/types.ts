@@ -24,6 +24,8 @@ export interface DiscardState {
   turn: Seat;
   direction: Direction;
   drawn: Card | null; // drawn by the seat in turn, which may still play it
+  /** Passes in a row with nothing left to draw; absent when none. */
+  dryPasses?: number;
   result: MatchResult | null;
 }
 
@@ -61,4 +63,4 @@ export type DiscardEvent =
   | { type: "shuffle"; pile: number }
   | { type: "last_card"; seat: Seat }
   | { type: "eliminated"; seat: Seat }
-  | { type: "end"; winner: Seat; hands: { seat: Seat; cards: Card[] }[] };
+  | { type: "end"; winner?: Seat; hands: { seat: Seat; cards: Card[] }[] };

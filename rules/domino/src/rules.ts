@@ -304,6 +304,7 @@ export const rules: GameRules<DominoState, DominoPublicView, DominoSeatView, Dom
     const state = copy(previous);
     const { round } = state;
     playerAt(round, seat)!.out = true;
+    if (round.passed) round.passed = round.passed.filter((other) => other !== seat);
     const events: DominoEvent[] = [{ type: "eliminated", seat }];
     const remaining = activePlayers(round);
 
