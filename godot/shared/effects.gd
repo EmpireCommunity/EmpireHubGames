@@ -8,6 +8,7 @@ extends Node2D
 ## Nothing is drawn, nor any frame asked for, at rest.
 
 const Palette := preload("res://shared/palette.gd")
+const EMBLEM := preload("res://art/victory.png")
 const GOLD := Color("d4af37")
 const GOLD_SOFT := Color("f0d77a")
 
@@ -174,7 +175,17 @@ func _draw_win(at: Vector2, options: Dictionary, entry: Dictionary) -> void:
 	if not _table._reduced and not light:
 		_flecks(at, entry["age"], reach, phase.y)
 		_flecks(at, entry["age"] - 0.18, reach * 1.5, phase.y)
+	if not light and options.has("text"):
+		_emblem(entry["age"], phase.y)
 	_banner(options, GOLD_SOFT, phase, 1.0 if _table._reduced else lerpf(1.6, 1.0, ease_out(entry["age"] / 0.2)))
+
+
+## The brass emblem behind the words: the crown stands over them and the branches hold them. It grows into place.
+func _emblem(age: float, alpha: float) -> void:
+	var area := _area()
+	var grown := 1.0 if _table._reduced else lerpf(0.6, 1.0, ease_out(age / 0.42))
+	var size := EMBLEM.get_size() * minf(area.size.x, area.size.y) * 0.62 / EMBLEM.get_width() * grown
+	draw_texture_rect(EMBLEM, Rect2(area.get_center() - size * Vector2(0.5, 0.72), size), false, Color(1, 1, 1, alpha))
 
 
 ## One throw of brass diamonds, turning as they go.
