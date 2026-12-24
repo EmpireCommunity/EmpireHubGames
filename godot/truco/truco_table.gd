@@ -24,13 +24,13 @@ const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
 # name tags, their backs beside them; `sheet` is the paper at your side, with the sentence and the blocks.
 const WIDE := {
-	"size": Vector2(800, 500), "heart": Vector2(400, 196), "card": 96.0, "hand": Vector2(400, 392), "hand_card": 100.0,
+	"size": Vector2(800, 500), "heart": Vector2(400, 196), "card": 96.0, "hand": Vector2(372, 390), "hand_card": 116.0,
 	"slots": {"bottom": Vector2(400, 214), "right": Vector2(452, 194), "top": Vector2(400, 176), "left": Vector2(348, 194)},
 	"chips": {"top": Rect2(335, 46, 130, 32), "left": Rect2(10, 236, 120, 32), "right": Rect2(670, 236, 120, 32),
 			"bottom": Rect2(335, 300, 130, 32)},
 	"score": Rect2(664, 56, 124, 82), "value": Rect2(664, 148, 124, 46), "status": Vector2(400, 300),
 	"deck": Vector2(142, 138), "deck_card": 70.0, "call": Vector2(562, 232), "call_size": 56.0, "ask": Vector2(562, 232),
-	"ask_size": 46.0, "spread": 96.0, "sheet": Rect2(552, 374, 242, 120),
+	"ask_size": 46.0, "spread": 124.0, "sheet": Rect2(564, 374, 230, 120),
 }
 const TALL := {
 	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "hand": Vector2(195, 424), "hand_card": 112.0,
@@ -42,13 +42,13 @@ const TALL := {
 	"ask_size": 46.0, "spread": 119.0, "sheet": Rect2(6, 516, 378, 118),
 }
 const SQUARE := {
-	"size": Vector2(500, 500), "heart": Vector2(250, 196), "card": 76.0, "hand": Vector2(250, 326), "hand_card": 84.0,
+	"size": Vector2(500, 500), "heart": Vector2(250, 196), "card": 76.0, "hand": Vector2(250, 326), "hand_card": 86.0,
 	"slots": {"bottom": Vector2(250, 208), "right": Vector2(292, 192), "top": Vector2(250, 176), "left": Vector2(208, 192)},
 	"chips": {"top": Rect2(190, 42, 120, 30), "left": Rect2(6, 214, 104, 30), "right": Rect2(390, 214, 104, 30),
 			"bottom": Rect2(190, 260, 120, 30)},
 	"score": Rect2(386, 46, 108, 82), "value": Rect2(386, 136, 108, 44), "status": Vector2(250, 420),
 	"deck": Vector2(52, 118), "deck_card": 56.0, "call": Vector2(366, 214), "call_size": 46.0, "ask": Vector2(366, 214),
-	"ask_size": 38.0, "spread": 84.0, "sheet": Rect2(6, 394, 488, 100),
+	"ask_size": 38.0, "spread": 94.0, "sheet": Rect2(6, 394, 488, 100),
 }
 const MATCH_POINTS := 12
 const CALLS := {3: "TRUCO!", 6: "SEIS!", 9: "NOVE!", 12: "DOZE!"}
@@ -740,7 +740,6 @@ func _draw_deck(canvas: Node2D) -> void:
 ## Another seat: its backs fanned by the edge, and its name on a slip. A violet frame says it is to act.
 func _draw_seat(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String) -> void:
 	var alpha := 1.0 if _connected(seat) else 0.55
-	var won := _ended() and _winners().has(seat)
 	var wide := 62.0 if side == "top" else 30.0
 	var fan := Vector2(box.get_center().x, box.position.y - 40.0 if side == "top" else box.end.y + 26.0)
 	for i in cards:
@@ -757,8 +756,6 @@ func _draw_seat(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 		note = "parceiro"
 	if not _connected(seat):
 		note = "sem conexão"
-	if won:
-		note = "venceu"
 	_text(canvas, box.get_center(), said, 19.0, Color(INK_WOOD, alpha))
 	if not note.is_empty():
 		_tag(canvas, Vector2(box.get_center().x, box.end.y + 12.0), note, PAPER, INK_WOOD, 14.0)
