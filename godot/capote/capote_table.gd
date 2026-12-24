@@ -641,7 +641,8 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	if _gains.has(seat) and mark == "" and not player["out"]:
 		_tag(canvas, at, _note(player), GOLD if _gains[seat] == 0 else DANGER, INK if _gains[seat] == 0 else TEXT, 15.0)
 	else:
-		_text(canvas, at, _note(player), 16.0, Color(GOLD_SOFT, alpha))
+		var note := _note(player)
+		_text(canvas, at, note, _fit_size(note, 16.0, box.size.x - 22.0, 13.0), Color(GOLD_SOFT, alpha))
 	_draw_errors(canvas, Vector2(middle, box.position.y + 61.0 + below), player, alpha)
 
 
