@@ -18,8 +18,14 @@ static func run(root: Window) -> PackedStringArray:
 	table.add_child(effects)
 	check.call(not effects.is_processing(), "nothing runs before the first effect")
 
+	var drawn := [0]
+	effects.draw.connect(func() -> void: drawn[0] += 1)
 	for moment: String in Effects.LIFE:
+		drawn[0] = 0
 		effects.play(moment, Vector2(100, 100), {"text": "Bia venceu"})
+		await root.get_tree().process_frame # so that it is drawn, and an error in its drawing is seen
+		await root.get_tree().process_frame
+		check.call(drawn[0] > 0, moment + " is drawn")
 		check.call(effects.is_processing(), moment + " runs")
 		effects._process(Effects.LIFE[moment] + 0.01)
 		check.call(effects._shown.is_empty() and not effects.is_processing(), moment + " leaves nothing behind")
@@ -40,5 +46,22 @@ static func run(root: Window) -> PackedStringArray:
 	effects.play("win", Vector2.ZERO, {"delay": 1.0})
 	effects.stop()
 	check.call(effects._shown.is_empty() and not effects.is_processing(), "stop drops what still waits")
+
+	table.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	var piece := Node2D.new()
+	piece.scale = Vector2(2, 2)
+	table.add_child(piece)
+	effects.play("win", Vector2.ZERO, {"piece": piece})
+	effects._process(0.2)
+	check.call(piece.scale.x > 2.0, "the winning piece hops")
+	effects._on_resized()
+	check.call(piece.scale == Vector2(2, 2) and effects._shown.size() == 1, "a resize lands it, and the end goes on")
+	effects.play("capture", Vector2.ZERO)
+	effects._on_resized()
+	check.call(effects._shown.size() == 1, "a resize drops what had a place on the old layout")
+	effects.play("win", Vector2.ZERO, {"piece": piece})
+	effects._process(0.2)
+	effects.stop()
+	check.call(piece.scale == Vector2(2, 2), "a cut end leaves the piece as it was")
 	table.queue_free()
 	return failures
