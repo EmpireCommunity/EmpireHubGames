@@ -7,7 +7,7 @@ para empate. Os sons foram lidos da lista do que tocou, não ouvidos.
 
 ## O que falta na arte
 
-O EmpireAssets não tem estas quatro imagens. Nada foi gerado. O resto continua desenhado em código, que fica nítido em
+O EmpireAssets não tinha estas quatro imagens. Feitas em 2026-12-24: estão em `godot/art/`, com os créditos. O resto continua desenhado em código, que fica nítido em
 qualquer escala e não pesa.
 
 | Prioridade | Imagem | Tamanho | Estilo | Onde |
@@ -107,5 +107,5 @@ Faísca, em `shared/effects.gd`:
 
 - Feito: a peça, a carta ou a pedra que decidiu salta e pousa (opção `piece`), os losangos saem em duas levas e as palavras
   entram maiores. Continua em 1,1 s e quieta com movimento reduzido.
-- O brasão atrás das palavras, quando a imagem existir.
+- Feito: o brasão atrás das palavras.
 - Ajustes que as capturas das mesas prontas pedirem.
