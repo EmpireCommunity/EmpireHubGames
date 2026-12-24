@@ -12,11 +12,15 @@ const WIDE := {
 	"size": Vector2(800, 510), "origin": Vector2(164.8, 19.8), "cell": 58.8,
 	"top": Vector2(61, 44), "top_step": Vector2(0, 17), "bottom": Vector2(739, 466), "bottom_step": Vector2(0, -17),
 	"icon": 30.0, "title": Vector2(718, 30), "top_note": Vector2(718, 132), "bottom_note": Vector2(82, 462),
+	# Each player's name goes over their clock.
+	"name_up": Vector2(0, -28), "name_down": Vector2(0, -28), "name_width": 130.0, "winner_width": 90.0,
 }
 const TALL := {
 	"size": Vector2(380, 500), "origin": Vector2(16.4, 76), "cell": 43.4,
 	"top": Vector2(26, 27), "top_step": Vector2(14, 0), "bottom": Vector2(26, 473), "bottom_step": Vector2(14, 0),
-	"icon": 25.0, "title": Vector2(190, 447), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 474),
+	"icon": 25.0, "title": Vector2(140, 447), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 474),
+	# Between each tray and the board: under the top clock and over the bottom one.
+	"name_up": Vector2(0, 27), "name_down": Vector2(0, -27), "name_width": 92.0, "winner_width": 70.0,
 }
 const LOST_MAX := 15
 const TITLES := {"xadrez-relampago": ["Relâmpago", "3 min + 2 s", "por lance"]}
@@ -76,6 +80,9 @@ func _process(_delta: float) -> void:
 ## The base stops the clock; with nothing offered (a spectator) nothing else would draw it again.
 func apply_result(message: Dictionary) -> void:
 	super(message)
+	if _winner_seat() >= 0:
+		# After the move that ended it has been heard.
+		_sounds.play("points", 0.0 if _reduced else 0.7)
 	_underlay.queue_redraw()
 
 
@@ -113,6 +120,7 @@ func apply_update(message: Dictionary) -> void:
 			and move["to"] == _sent["to"]
 
 	_seq = message["seq"]
+	_forget_result(_seq)
 	_view = view
 	_legal = secret.get("legal", [])
 	_pending = false
@@ -381,6 +389,11 @@ func _draw_notes() -> void:
 		lines = ENDS[_view["end"]]
 	elif _view["check"] >= 0:
 		lines = ["Xeque", "", ""]
+	var winner := _winner(14.0 if _wide else 15.0, _metrics["winner_width"])
+	# A draw by rule has said so already.
+	if winner != "" and (_view["end"] == "mate" or not ENDS.has(_view["end"])):
+		var head: String = "Xeque-mate" if _view["end"] == "mate" else ENDED.get(_result["reason"], "Fim de jogo")
+		lines = [head, winner, ""]
 	if not lines.is_empty():
 		var title: Vector2 = _metrics["title"]
 		if _wide:
@@ -393,9 +406,13 @@ func _draw_notes() -> void:
 	var bottom := _bottom_side()
 	for note: String in ["top_note", "bottom_note"]:
 		var side := bottom if note == "bottom_note" else ("w" if bottom == "b" else "b")
-		_draw_clock(_underlay, _metrics[note], _view["white" if side == "w" else "black"])
+		var seat: int = _view["white" if side == "w" else "black"]
+		_draw_clock(_underlay, _metrics[note], seat)
 		Piece.draw_piece(_underlay, _metrics[note] - Vector2(CLOCK.x / 2.0 - 14.0, 1.0), 28.0,
 				"P" if side == "w" else "p")
+		var offset: Vector2 = _metrics["name_down" if note == "bottom_note" else "name_up"]
+		_text(_underlay, _metrics[note] + offset, _seat_label(seat, 15.0, _metrics["name_width"]), 15,
+				Palette.TURN if _turn_seats.has(seat) else Palette.TEXT)
 
 
 func _draw_piles() -> void:

@@ -71,6 +71,7 @@ func _run() -> void:
 	await _test_mode_looks()
 	_test_chess_model()
 	await _test_chess_table()
+	await _test_told_end()
 	_test_ludo_board()
 	await _test_ludo_table()
 	print("FAILED: %d" % _failures if _failures else "OK")
@@ -570,6 +571,73 @@ func _test_truco_call_room() -> void:
 	root.size = size_before
 
 
+## Chess and ludo say on the table who won, and keep it until another board comes.
+func _test_told_end() -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [1],
+		"seats": [{"seat": 0, "name": "Ana", "connected": true, "bankMs": 60000},
+			{"seat": 1, "name": "Maximiliano Albuquerque Sobrinho", "connected": true, "bankMs": 60000}]})))
+	var update := {"v": 1, "type": "update", "seq": 4, "view": _chess_view(CHESS_START), "events": [], "secret": null, "animate": false}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._winner(14.0, 92.0) == "", "nothing is said while the match goes")
+	var cut: String = table._seat_label(1, 15.0, 92.0)
+	_check(cut.begins_with("Max") and cut.ends_with("…") and table._text_width(cut, 15.0) <= 92.0, "a long name is cut: " + cut)
+	_check(table._seat_label(0, 15.0, 92.0) == "Você", "your own name is Você")
+	var lost := {"v": 1, "type": "result", "result": {"reason": "forfeit",
+		"seats": [{"seat": 0, "outcome": "win", "score": null}, {"seat": 1, "outcome": "loss", "score": null}]}}
+	table.apply_result(Messages.parse(JSON.stringify(lost)))
+	# Who resigned leaves the table, and the hub may send the same board again.
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [],
+		"seats": [{"seat": 0, "name": "Ana", "connected": true, "bankMs": 60000}]})))
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._winner(14.0, 92.0) == "Você venceu", "the winner stays said on the same board")
+	_check(table._seat_label(1, 15.0, 92.0) == cut, "the name of who left is kept")
+	lost["result"] = {"reason": "draw", "seats": [{"seat": 0, "outcome": "draw", "score": null}, {"seat": 1, "outcome": "draw", "score": null}]}
+	table.apply_result(Messages.parse(JSON.stringify(lost)))
+	_check(table._winner(14.0, 92.0) == "Empate", "a draw is a draw")
+	update.merge({"seq": 0}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._winner(14.0, 92.0) == "", "the next match starts with nothing said")
+	table.queue_free()
+
+	table = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	var heard: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.5})
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": null, "turnSeats": [],
+		"seats": [{"seat": 0, "name": "Ana", "connected": true}]})))
+	var board := ".".repeat(64)
+	board[45] = "w"
+	table.apply_update(Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": 7, "events": [], "secret": null,
+		"animate": false, "view": {"mode": "brasileira", "white": 0, "black": 1, "board": board, "lastMove": null}})))
+	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "normal",
+		"seats": [{"seat": 0, "outcome": "win", "score": null}, {"seat": 1, "outcome": "loss", "score": null}]}})))
+	await create_timer(0.4).timeout
+	_check(table._winner(15.0, 70.0) == "Ana venceu" and heard == ["points"], "checkers names the winner to who watches: %s" % str(heard))
+	table.queue_free()
+
+	table = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	var played: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.5})
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [1],
+		"seats": [{"seat": 0, "name": "Ana", "connected": true}, {"seat": 1, "name": "Bia", "connected": true}]})))
+	var view := {"mode": "ludo", "turn": 1, "phase": "roll", "die": null, "sixes": 0, "players": [
+		{"seat": 0, "colour": 0, "pawns": [-1, 4, -1, -1], "out": false},
+		{"seat": 1, "colour": 2, "pawns": [-1, -1, -1, -1], "out": false}]}
+	table.apply_update(Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": 3, "view": view, "animate": true,
+		"secret": null, "events": [{"type": "pass", "seat": 0, "reason": "no_move"}]})))
+	_check(played == ["knock"], "a passed turn is heard: %s" % str(played))
+	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "normal",
+		"seats": [{"seat": 0, "outcome": "loss", "score": 0}, {"seat": 1, "outcome": "win", "score": 4}]}})))
+	await create_timer(0.1).timeout
+	_check(table._winner(17.0, 110.0) == "Bia venceu" and played == ["knock", "points"], "the winner is named and heard: %s" % str(played))
+	table.queue_free()
+
+
 func _tap(table: Node2D, square: int) -> void:
 	table._press_at(table._center(square))
 	table._release_at(table._center(square), false)
@@ -738,6 +806,11 @@ func _test_mode_looks() -> void:
 	table.apply_result({"result": {}})
 	var stopped: int = table._time_left(1, said + 60000)
 	_check(stopped > 0 and stopped <= 9000, "the clock stops at the result")
+	# Seat 1 resigns, so the hub takes it off the table; seat 0 is still there, with nothing left.
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [],
+		"seats": [{"seat": 0, "name": "a", "connected": true, "bankMs": 0}]})))
+	_check(table._time_left(1, said) < 0, "a seat nobody holds has no time to show")
+	_check(table._time_left(0, said) == 0, "a held seat that ran out reads zero")
 	table.queue_free()
 
 	table = load("res://domino/domino.tscn").instantiate()

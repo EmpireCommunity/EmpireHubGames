@@ -12,10 +12,15 @@ const Sounds := preload("res://shared/sounds.gd")
 
 const CLOCK := Vector2(92, 34)
 const LOW_MS := 20_000 # a clock below this warns
+# What ended a match the board itself does not show ending, by the reason of the hub's result.
+const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 
 var _seq := 0
 var _your_seat: Variant = null
 var _seats := {} # seat -> {name, connected}
+var _names := {} # seat -> the last name seen there, kept when a player leaves
+var _result := {} # how the match on screen ended, as the hub said it; {} while it goes
+var _result_seq := -1
 var _turn_seats: Array = []
 var _reduced := false
 var _wide := true
@@ -105,6 +110,7 @@ func apply_table(message: Dictionary) -> void:
 	_seats = {}
 	for entry: Dictionary in message["seats"]:
 		_seats[entry["seat"]] = entry
+		_names[entry["seat"]] = entry["name"]
 	if moved_seat:
 		_refresh(false)
 	elif is_node_ready():
@@ -123,7 +129,9 @@ func apply_preview(_message: Dictionary) -> void:
 	pass
 
 
-func apply_result(_message: Dictionary) -> void:
+func apply_result(message: Dictionary) -> void:
+	_result = message["result"]
+	_result_seq = _seq
 	# The hub shows the result; the table only stops offering moves, and the running clock stops where it was.
 	_turn_left = _time_left_of_turn(Time.get_ticks_msec())
 	_turn_at = -1
@@ -133,17 +141,57 @@ func apply_result(_message: Dictionary) -> void:
 		_refresh(false)
 
 
+# --- names and the end ----------------------------------------------------------
+
+## A later update is another board, so another match: the end of the last one goes.
+func _forget_result(seq: int) -> void:
+	if seq != _result_seq:
+		_result = {}
+
+
+## The seat that won the match shown, -1 when none did or it goes on.
+func _winner_seat() -> int:
+	for entry: Dictionary in _result.get("seats", []):
+		if entry["outcome"] == "win":
+			return int(entry["seat"])
+	return -1
+
+
+## "Você" or the name seated there, cut to `width` as drawn at `size`; "" before the table is known.
+func _seat_label(seat: int, size: float, width: float) -> String:
+	if _your_seat != null and seat == _your_seat:
+		return "Você"
+	var shown: String = _names.get(seat, "")
+	while shown.length() > 2 and _text_width(shown, size) > width:
+		shown = shown.trim_suffix("…").left(-1) + "…"
+	return shown
+
+
+## Who won, in a few words; "" while the match goes. A name is typed by a person: it is only ever drawn as plain text.
+func _winner(size: float, width: float) -> String:
+	if _result.is_empty():
+		return ""
+	var seat := _winner_seat()
+	if seat < 0:
+		return "Empate"
+	var who := _seat_label(seat, size, width)
+	return "%s venceu" % (who if who != "" else "Lugar %d" % (seat + 1))
+
+
 # --- clocks -------------------------------------------------------------------
 
 func _time_left_of_turn(now: int) -> int:
 	return _turn_left if _turn_at < 0 else maxi(0, _turn_left - (now - _turn_at))
 
 
-## A seat's clock: the one running for whoever plays, the bank the hub sent for the other.
+## A seat's clock: the one running for whoever plays, the bank the hub sent for the other; -1 when nobody holds the seat,
+## as when its player resigned and the hub took them off the table.
 func _time_left(seat: int, now: int) -> int:
+	if not _seats.has(seat):
+		return -1
 	if _turn_seats.has(seat):
 		return _time_left_of_turn(now)
-	return _seats.get(seat, {}).get("bankMs", 0)
+	return _seats[seat].get("bankMs", 0)
 
 
 ## One seat's clock in a panel of CLOCK size around `centre`; what says whose it is goes in its left part.
@@ -151,10 +199,11 @@ func _draw_clock(canvas: CanvasItem, centre: Vector2, seat: int) -> void:
 	var rect := Rect2(centre - CLOCK / 2.0, CLOCK)
 	var ms := _time_left(seat, Time.get_ticks_msec())
 	var seconds := ceili(ms / 1000.0)
-	var low := ms < LOW_MS
-	_panel(canvas, rect, Color("0d0a14", 0.85), Palette.TURN if _turn_seats.has(seat) else Color.TRANSPARENT, 2)
-	_text(canvas, Vector2(rect.position.x + 28.0, centre.y), ("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60],
-			19, Palette.WARNING if low else Palette.TEXT, -1)
+	var held := ms >= 0
+	var low := held and ms < LOW_MS
+	_panel(canvas, rect, Color("0d0a14", 0.85), Palette.TURN if held and _turn_seats.has(seat) else Color.TRANSPARENT, 2)
+	var shown := ("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60] if held else "–"
+	_text(canvas, Vector2(rect.position.x + 28.0, centre.y), shown, 19, Palette.WARNING if low else Palette.TEXT, -1)
 
 
 # --- helpers ------------------------------------------------------------------
