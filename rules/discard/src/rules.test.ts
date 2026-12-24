@@ -279,6 +279,20 @@ describe("timeout", () => {
     expect(after.state).toMatchObject({ turn: 1, drawn: null });
   });
 
+  it("only passes when there is nothing left to draw", () => {
+    const after = rules.timeout(position(["0-1", "1-1"], { pile: [] }), 0, ctx);
+    expect(after.events).toEqual([{ type: "pass", seat: 0 }]);
+    expect(after.state.turn).toBe(1);
+  });
+
+  it("reshuffles on the way, and the next one waits for it", () => {
+    const state = position(["0-1", "1-1"], { pile: [], discards: ["1-4", "wild", "0-5"] });
+    const after = rules.timeout(state, 0, ctx);
+    expect(types(after.events)).toEqual(["shuffle", "draw", "pass"]);
+    expect(after.state.drawn).toBeNull();
+    expect(after.newTurn?.delayMs).toBe(1_500);
+  });
+
   it("only passes after a draw, and ignores a seat that is not in turn", () => {
     const drew = act(position(["0-1", "1-1"]), { type: "draw" }).state;
     expect(types(rules.timeout(drew, 0, ctx).events)).toEqual(["pass"]);
@@ -291,12 +305,23 @@ describe("leaving", () => {
     const state = position(["0-1 0-2", "1-1", "1-2"], { drawn: "0-2" });
     const after = rules.forfeit(state, 0, ctx);
     expect(after.events).toEqual([{ type: "eliminated", seat: 0 }]);
-    expect(after.state.pile.slice(0, 2)).toEqual(["0-1", "0-2"]);
+    expect(after.state.pile.slice(0, 2).sort()).toEqual(["0-1", "0-2"]);
     expect(after.state).toMatchObject({ turn: 1, drawn: null });
     expect(rules.publicView(after.state).players[0]).toEqual({ seat: 0, cards: 0, out: true });
     // The seat that left is passed over from then on.
     expect(rules.timeout(rules.timeout(after.state, 1, ctx).state, 2, ctx).state.turn).toBe(1);
     expect(rules.forfeit(after.state, 0, ctx)).toEqual({ state: after.state, events: [] });
+  });
+
+  it("shuffles that hand, so its order under the pile is not the one the leaver saw", () => {
+    const after = rules.forfeit(position(["1-1 2-2 3-3", "1-2", "1-3"], { pile: [] }), 0, ctx);
+    // What the shuffle gives when every draw of the generator is 0.
+    expect(after.state.pile).toEqual(["2-2", "3-3", "1-1"]);
+  });
+
+  it("passes the turn against the direction when the seat in turn leaves a reversed table", () => {
+    const state = position(["0-1", "1-1", "1-2", "1-3"], { turn: 2, direction: -1 });
+    expect(rules.forfeit(state, 2, ctx).state.turn).toBe(1);
   });
 
   it("keeps the turn when another one leaves", () => {
@@ -317,10 +342,26 @@ describe("leaving", () => {
 });
 
 describe("random matches", () => {
-  // Only these may name a card while the match runs: the hands and the pile are secret.
-  const publicCards = (state: DiscardState, events: DiscardEvent[]) => {
-    const shown = JSON.stringify([rules.publicView(state), events.filter((event) => event.type !== "end")]);
-    return shown.match(/"([0-3]-\w+|wild4?)"/g) ?? [];
+  // While the match runs only the card on top is named: in the view, in the deal and in the play that put it there.
+  // Those fields are checked and set aside; nothing else may name any card, the same one included.
+  const hidden = (state: DiscardState, events: DiscardEvent[]) => {
+    const onTop = state.discards.at(-1);
+    const { top, ...view } = rules.publicView(state);
+    expect(top).toBe(onTop);
+    const rest = events.map((event) => {
+      if (event.type === "play") {
+        const { card, ...other } = event;
+        expect(card).toBe(onTop);
+        return other;
+      }
+      if (event.type === "deal") {
+        const { top: opening, ...other } = event;
+        expect(opening).toBe(onTop);
+        return other;
+      }
+      return event.type === "end" ? null : event;
+    });
+    return JSON.stringify([view, rest]).match(/"([0-3]-\w+|wild4?)"/g);
   };
 
   it("end by the rules, keep all the cards and never show a hidden one", () => {
@@ -332,9 +373,7 @@ describe("random matches", () => {
       let { state, events } = rules.init({ mode: "descarte", seats }, random);
       let steps = 0;
       for (;;) {
-        const top = rules.publicView(state).top;
-        const played = events.flatMap((event) => (event.type === "play" ? [event.card] : []));
-        for (const card of publicCards(state, events)) expect([top, ...played]).toContain(card.slice(1, -1));
+        expect(hidden(state, events)).toBeNull();
         expect(events.some((event) => event.type === "end")).toBe(rules.result(state)?.reason === "normal");
         const held = state.players.flatMap((player) => player.hand);
         if (rules.result(state)?.reason !== "forfeit") {

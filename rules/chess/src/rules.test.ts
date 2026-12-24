@@ -258,23 +258,26 @@ function seeded(seed: number): RulesContext {
   };
 }
 
-describe("random matches", () => {
-  it("always end by the rules, with state that stays plain JSON", () => {
-    const ends: Record<string, number> = {};
-    for (let seed = 1; seed <= 200; seed++) {
+describe("seeded matches", () => {
+  // Seeds picked for being the short ones that reach each way a match ends on the board; about 1000 plies in all.
+  it("end by the rules, list the moves chess.js lists and keep the state plain JSON", () => {
+    const ends = [144, 23, 13, 41, 34].map((seed) => {
       const random = seeded(seed);
       let { state } = rules.init({ mode: "xadrez", seats: [0, 1] }, random);
       while (!rules.result(state)) {
         const [seat] = rules.toAct(state);
         const legal = rules.legalIntents(state, seat!)!;
+        if (state.moves % 10 === 0) {
+          expect(legal).toEqual(new Chess(state.fen).moves({ verbose: true }).map((move) => move.lan));
+        }
         const applied = rules.apply(state, seat!, { type: "move", move: legal[random.randomInt(legal.length)] }, random);
         if (!applied.ok) throw new Error(`seed ${seed}: ${applied.error}`);
         state = applied.state;
         expect(state.moves).toBeLessThan(2000);
       }
       expect(JSON.parse(JSON.stringify(state))).toEqual(state);
-      ends[state.end!] = (ends[state.end!] ?? 0) + 1;
-    }
-    expect(Object.keys(ends).sort()).toEqual(["fifty", "mate", "material", "repetition", "stalemate"]);
-  }, 600_000);
+      return state.end;
+    });
+    expect(ends).toEqual(["mate", "fifty", "stalemate", "material", "repetition"]);
+  }, 60_000);
 });

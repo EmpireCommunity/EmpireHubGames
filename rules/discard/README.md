@@ -7,6 +7,7 @@ Ganha quem ficar sem cartas. Joga-se uma carta da cor em vigor ou do mesmo valor
 ## Decisões onde o contrato não diz
 
 - Cartas viradas antes do primeiro número, no começo, voltam para baixo do monte.
+- A mão de quem sai é embaralhada antes de ir para baixo do monte, para que a ordem não seja conhecida.
 - Depois de `draw2` e `wild4` saem os eventos `draw` (com `forced`) e `skip`.
 - A última carta jogada ainda tem efeito, e o que o próximo compra conta nos pontos dele.
 - Quando a saída de alguém encerra a partida, não há evento `end`: nenhuma mão é mostrada. Os pontos de quem saiu são as cartas que tinha.

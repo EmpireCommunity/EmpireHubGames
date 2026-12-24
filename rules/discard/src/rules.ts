@@ -234,7 +234,7 @@ export const rules: GameRules<DiscardState, DiscardPublicView, DiscardSeatView, 
     };
   },
 
-  forfeit(previous, seat) {
+  forfeit(previous, seat, ctx) {
     const leaver = playerAt(previous, seat);
     if (previous.result || !leaver || leaver.out) return { state: previous, events: [] };
 
@@ -258,7 +258,8 @@ export const rules: GameRules<DiscardState, DiscardPublicView, DiscardSeatView, 
       player.hand = [];
       return { state, events };
     }
-    state.pile.unshift(...player.hand);
+    // Shuffled, so that whoever left does not know the order of the cards they will see come back.
+    state.pile.unshift(...shuffled(player.hand, ctx));
     player.hand = [];
     return state.turn === seat ? pass(state, after(state, seat), events) : { state, events };
   },
