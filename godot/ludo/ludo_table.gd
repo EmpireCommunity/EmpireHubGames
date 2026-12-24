@@ -28,7 +28,10 @@ const ALONE := 0.52
 const AT_HOME := 0.70
 const PAIR := 0.42
 const CROWD := 0.34
-const ARRIVED := 0.34
+const ARRIVED := 0.27
+# Where the pawns that arrived wait, in grid units, inside colour 0's triangle of the centre (the left one): three
+# along its base and one towards the middle. The other colours are these turned.
+const HOMED := [Vector2(6.3, 6.94), Vector2(6.3, 7.5), Vector2(6.3, 8.06), Vector2(6.84, 7.5)]
 const GOLD := Color("d4af37")
 
 @onready var _underlay: Node2D = $Underlay
@@ -224,7 +227,7 @@ func _yard_spot(colour: int, pawn: int) -> Vector2:
 
 ## Where a pawn that got there waits, in its colour's triangle of the centre.
 func _centre_spot(colour: int, pawn: int) -> Vector2:
-	return _point(Geometry.turned_point(Vector2(6.42, 6.66 + 0.56 * pawn), colour))
+	return _point(Geometry.turned_point(HOMED[pawn], colour))
 
 
 ## {pawns: {key -> {at, radius, colour}}, piles: [{at, count}]} for every pawn on the board and the piled ones.
