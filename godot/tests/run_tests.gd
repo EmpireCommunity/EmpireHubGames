@@ -164,9 +164,9 @@ func _test_reading() -> void:
 
 	var made := _truco_scene()
 	var table: Node2D = made[0]
-	table.apply_update(_truco_update(1, _truco_view(), _truco_secret(null)))
+	table.apply_update(_truco_update(1, _truco_view({"phase": "over", "turn": null}), _truco_secret(null)))
 	table.apply_result(won)
-	_check(table._status()[0] == "Você venceu", "truco says who won: " + table._status()[0])
+	_check(table._status()[0] == "Você venceu!", "truco says who won: " + table._status()[0])
 	table.scale = Vector2.ONE * 0.5
 	_check(table._pixels(13.0) == 13 and table._pixels(40.0) == 20, "no text under 13 px")
 	table.scale = Vector2.ONE # the names as on a 390 px phone
@@ -442,7 +442,7 @@ func _test_truco_review() -> void:
 
 	table.apply_update(_truco_update(3, _truco_view({"sides": [{"side": 0, "seats": [0], "points": 11},
 		{"side": 1, "seats": [1], "points": 4}]}), _truco_secret(offer)))
-	table._show_points(0, 3)
+	table._show_points(0, 3, true)
 	_check(table._shown["points"] == [12, 4], "the match ends at 12: %s" % str(table._shown["points"]))
 
 	table.apply_update(_truco_update(4, _truco_view(), _truco_secret(offer)))
