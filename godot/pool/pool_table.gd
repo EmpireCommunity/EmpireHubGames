@@ -412,6 +412,7 @@ func _fill_hud() -> void:
 
 func _versus_rows(view: Dictionary, on_table: Array) -> Array:
 	var strip := Modes.versus(view, on_table, _your_seat)
+	var risky := _risky()
 	var rows: Array = []
 	for i in mini(strip["players"].size(), _metrics["versus"].size()):
 		var player: Dictionary = strip["players"][i]
@@ -422,10 +423,18 @@ func _versus_rows(view: Dictionary, on_table: Array) -> Array:
 	if not _finished and view["ball_on"] >= 0:
 		next = "Bola da vez: %d" % view["ball_on"]
 	var balls: Array = strip["balls"]
-	if _finished:
-		balls = balls.map(func(ball: Dictionary) -> Dictionary: return ball.merged({"on": false}, true))
-	rows.append({"rect": _metrics["sequence"], "border": Color.TRANSPARENT, "label": next, "note": "", "balls": balls})
+	balls = balls.map(func(ball: Dictionary) -> Dictionary:
+		return ball.merged({"on": ball["on"] and not _finished, "risk": ball["n"] in risky}, true))
+	rows.append({"rect": _metrics["sequence"], "border": Color.TRANSPARENT, "label": next,
+			"note": "" if risky.is_empty() else "errar é falta", "keyed": not risky.is_empty(), "balls": balls})
 	return rows
+
+
+## Regra brasileira: the balls that are a foul when this person touches one first and does not pot it.
+func _risky() -> Array:
+	if _finished or not _play.is_empty() or not _my_turn():
+		return []
+	return _legal[0].get("punished", [])
 
 
 func _turn_border(seat: int) -> Color:
@@ -715,6 +724,9 @@ func _draw_over() -> void:
 			_draw_cue(cue, _angle, 8.0 + _power * 90.0)
 	elif not _live.shown.is_empty():
 		_draw_other_aim(_live.shown["angle"], _live.shown["power"])
+	for n: int in _risky():
+		if _view["balls"].has(n):
+			Hud.risk_mark(_over, _to_design * _view["balls"][n] + Vector2(radius, -radius), 7.0)
 	_draw_backdrop()
 	if mine:
 		_draw_controls()

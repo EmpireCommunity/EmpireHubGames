@@ -7,18 +7,23 @@ const Modes := preload("res://pool/modes.gd")
 const PANEL := Color("0d0a14", 0.85)
 const SOCKET := Color("040308")
 const RING := Color("8a6242")
+const RISK := Color("ff8080")
 const RADIUS := 10.0
 
 var _balls: Array[Node2D] = []
 var _rows: Array = [] # {rect, border, label, note, sockets: [Vector2]}
 var _text: Callable # game_table._text
+var _marks := Node2D.new() # over the balls, which are children too
 
 
 func setup(text: Callable) -> void:
 	_text = text
+	_marks.draw.connect(_draw_marks)
+	add_child(_marks)
 
 
-## rows: from the table, each {rect, border, label, note, balls: [{n, down, on (optional)}]}.
+## rows: from the table, each {rect, border, label, note, balls: [{n, down, on, risk (the last two optional)}],
+## keyed (optional): the note explains the risk mark}.
 func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float) -> void:
 	for ball in _balls:
 		ball.queue_free()
@@ -28,6 +33,7 @@ func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float
 		var rect: Rect2 = row["rect"]
 		var sockets: Array = []
 		var marked: Array = [] # the next ball to play
+		var risky: Array = [] # a foul if touched first and not potted
 		var step := minf(RADIUS * 2.0 + 3.0, (rect.size.x - label_width - 8.0) / maxi(row["balls"].size(), 1))
 		for i in row["balls"].size():
 			var entry: Dictionary = row["balls"][i]
@@ -44,9 +50,32 @@ func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float
 				sockets.append([at, radius])
 			elif entry.get("on", false):
 				marked.append([at, radius])
+			if entry.get("risk", false):
+				risky.append(at + Vector2(radius, -radius) * 0.8)
 		row["sockets"] = sockets
 		row["marked"] = marked
+		row["risky"] = risky
+	move_child(_marks, -1)
+	_marks.queue_redraw()
 	queue_redraw()
+
+
+## A warning triangle with "!": told apart by its shape, not only its colour.
+static func risk_mark(canvas: CanvasItem, at: Vector2, size: float) -> void:
+	var corners := PackedVector2Array([
+		at + Vector2(0, -size), at + Vector2(size * 1.1, size * 0.8), at + Vector2(-size * 1.1, size * 0.8)])
+	canvas.draw_colored_polygon(corners, RISK)
+	corners.append(corners[0])
+	canvas.draw_polyline(corners, SOCKET, 1.2, true)
+	canvas.draw_line(at + Vector2(0, -size * 0.45), at + Vector2(0, size * 0.2), SOCKET, size * 0.28)
+	canvas.draw_circle(at + Vector2(0, size * 0.53), size * 0.16, SOCKET)
+
+
+## The strip's marks, above its balls.
+func _draw_marks() -> void:
+	for row: Dictionary in _rows:
+		for at: Vector2 in row["risky"]:
+			risk_mark(_marks, at, 5.5)
 
 
 func _draw() -> void:
@@ -65,7 +94,11 @@ func _draw() -> void:
 			draw_arc(mark[0], mark[1] + 1.8, 0.0, TAU, 24, Color("ffcc00"), 2.0, true)
 		var middle := rect.get_center().y
 		var left := rect.position.x + 8.0
-		if row["note"].is_empty():
+		if row.get("keyed", false):
+			_text.call(self, Vector2(left, middle - 8.0), row["label"], 14.0, Color("f4effa"), -1)
+			risk_mark(self, Vector2(left + 6.0, middle + 9.0), 5.5)
+			_text.call(self, Vector2(left + 16.0, middle + 9.0), row["note"], 12.5, Color("f4effa", 0.8), -1)
+		elif row["note"].is_empty():
 			_text.call(self, Vector2(left, middle), row["label"], 14.0, Color("f4effa"), -1)
 		else:
 			_text.call(self, Vector2(left, middle - 8.0), row["label"], 14.0, Color("f4effa"), -1)

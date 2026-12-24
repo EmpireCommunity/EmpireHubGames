@@ -20,10 +20,11 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | Pasta | Conteúdo |
 |---|---|
 | `godot/main.gd` | Carregador: troca de cena a cada `load` |
+| `godot/baked.gd` | O que não se mexe (mesa, tabuleiro) desenhado uma vez numa textura e redesenhado só ao mudar de tamanho. O projeto usa `low_processor_mode`: um quadro só é desenhado quando algo muda |
 | `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente e texto), os sons (`sounds.gd`) e a paleta |
 | `godot/pool/` | Cena da sinuca: mira, guia, força, efeito, caçapa indicada, bola na mão, lupa, a reprodução dos trajetos do servidor, a faixa das bolas (e, na Bola 9 e na brasileira, faltas ou pontos e a bola da vez), o aviso de falta e a mira do outro jogador (`preview`). As bolas são um shader (`ball.gdshader`). A guia é só desenho: o cliente não simula física |
 | `godot/bridge/` | Cliente da ponte e leitura das mensagens; mensagem malformada é ignorada |
-| `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações; no modo Duplas, o placar de cada dupla e o fim de cada mão (`duplas.gd`; os lugares em `seats.gd`, parceiro à frente). Peças (`tile_view.gd`) e mesa (`board.gd`) são desenhadas em código |
+| `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações; no modo Duplas, o placar de cada dupla e o fim de cada mão (`duplas.gd`; os lugares em `seats.gd`, parceiro à frente). Peças (`tile_view.gd`) e mesa (`board.gd`) são desenhadas em código; cada face é guardada em textura (`tile_art.gd`) |
 | `godot/checkers/` | Cena das damas, para os três modos: tabuleiro virado para quem joga, escolha do caminho, capturadas, animações. A moldura é desenhada em código e as peças são um shader (`disc.gdshader`) |
 | `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho, da orientação, da bola fantasma, dos trajetos e do toque até a intenção: `godot --headless --path godot --import` (num checkout novo, para os sons) e `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
 | `godot/sounds/` | Os sons das mesas, com licenças e `assets.lock.json`; vêm do EmpireAssets por `tools/sounds.sh`, sem edição (quem toca é `shared/sounds.gd`) |

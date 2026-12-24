@@ -58,21 +58,24 @@ static func _counts(value: Variant, key: String) -> Array:
 	return counts
 
 
-## {legal: {} or {shot, place, targets, must_call}} from a SeatSecret, or {} when malformed.
+## {legal: {} or {shot, place, targets, punished, must_call}} from a SeatSecret, or {} when malformed.
 static func secret(value: Dictionary) -> Dictionary:
 	var offered: Variant = value.get("legal")
 	if offered == null:
 		return {"legal": {}}
 	if not offered is Dictionary or not offered.get("shot") is bool or not offered.get("place") is bool \
-			or not offered.get("targets") is Array or not offered.get("mustCallPocket") is bool:
+			or not offered.get("targets") is Array or not offered.get("mustCallPocket") is bool \
+			or not offered.get("punished", []) is Array:
 		return {}
-	var targets: Array = []
-	for n: Variant in offered["targets"]:
-		if not _is_ball(n):
-			return {}
-		targets.append(int(n))
+	var lists := {"targets": [], "punished": []} # punished is optional: only Regra brasileira sends it
+	for key: String in lists:
+		for n: Variant in offered.get(key, []):
+			if not _is_ball(n):
+				return {}
+			lists[key].append(int(n))
 	return {"legal": {
-		"shot": offered["shot"], "place": offered["place"], "targets": targets, "must_call": offered["mustCallPocket"],
+		"shot": offered["shot"], "place": offered["place"], "targets": lists["targets"], "punished": lists["punished"],
+		"must_call": offered["mustCallPocket"],
 	}}
 
 
