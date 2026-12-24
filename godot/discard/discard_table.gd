@@ -18,7 +18,7 @@ const SQUARE := {
 	"size": Vector2(500, 500), "heart": Vector2(250, 150), "pile": Vector2(200, 146), "top": Vector2(302, 146),
 	"pile_card": 60.0, "top_card": 70.0, "colour": Vector2(250, 230), "status": Vector2(250, 266),
 	"hand": Rect2(6, 282, 488, 150), "hand_card": 64.0, "call": Vector2(250, 146), "call_size": 58.0,
-	"chips": {"top": Rect2(177, 6, 146, 66), "left": Rect2(6, 108, 100, 78), "right": Rect2(394, 108, 100, 78),
+	"chips": {"top": Rect2(177, 6, 146, 66), "left": Rect2(6, 108, 100, 96), "right": Rect2(394, 108, 100, 96),
 			"bottom": Rect2(177, 326, 146, 66)},
 	"draw": Rect2(6, 438, 240, 58), "pass": Rect2(254, 438, 240, 58),
 }
@@ -273,7 +273,9 @@ func _show_end(after: Dictionary) -> void:
 
 func _title_winner(motion: bool) -> void:
 	var winner: int = _shown["winner"]
-	var title := "Você venceu!" if _is_you(winner) else "%s venceu!" % _name_of(winner, 46.0, 220.0)
+	# The banner shrinks to fit (down to 24), so the name is only cut when even that is not enough.
+	var room := _design_size().x - 48.0 - _text_width(" venceu!", 24.0)
+	var title := "Você venceu!" if _is_you(winner) else "%s venceu!" % _name_of(winner, 24.0, room)
 	_show_call(title, "", GOLD_SOFT, _metrics["call"], _metrics["call_size"] * 0.7, motion)
 
 
@@ -513,7 +515,8 @@ func _draw_pile(canvas: Node2D) -> void:
 		canvas.draw_texture_rect(baked["texture"], Rect2(spot - size / 2.0, size), false)
 	if not _offer().is_empty() and _offer()["draw"]:
 		_panel(canvas, Rect2(at - size / 2.0, size).grow(6.0), Color(TURN, 0.1), TURN, 3)
-	_tag(canvas, at + Vector2(0, size.y / 2.0 + 8.0), "Monte %d" % left, PANEL, TEXT)
+	if _shown["reveal"].is_empty(): # the hands of the end lie over it
+		_tag(canvas, at + Vector2(0, size.y / 2.0 + 8.0), "Monte %d" % left, PANEL, TEXT)
 
 
 ## The colour in force, by its symbol and its name: it is not always the colour of the card on top.
@@ -555,8 +558,12 @@ func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var alpha := 1.0 if _connected(seat) and not player["out"] else 0.5
 	_panel(canvas, box, Color(INK, 0.86 * alpha), TURN if turn else Color.TRANSPARENT, 3 if turn else 0)
 	var middle := box.get_center().x
-	_text(canvas, Vector2(middle, box.position.y + 14), _name_of(seat, 17.0, box.size.x - 10.0), 17.0,
-			Color(TEXT, alpha))
+	var room := box.size.x - 8.0
+	var lines := _name_lines(seat, 17.0, room) if box.size.x <= 100.0 \
+			else PackedStringArray([_name_of(seat, 17.0, room)])
+	for i in lines.size():
+		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 17.0, Color(TEXT, alpha))
+	var below := NAME_STEP * (lines.size() - 1) # what a second line pushes down
 	var note := ""
 	if player["out"]:
 		note = "saiu"
@@ -565,16 +572,16 @@ func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	elif player["cards"] == 1:
 		note = "ÚLTIMA!"
 	if not player["out"]:
-		var low := box.size.y < 80.0 # the note below needs the room
+		var low := box.size.y - below < 80.0 # the note below needs the room
 		var width := 16.0 if low else 20.0
 		var size := CardView.size_of(width)
-		var spot := Vector2(middle - 24.0, box.position.y + (24.0 if low else 28.0))
+		var spot := Vector2(middle - 24.0, box.position.y + (24.0 if low else 28.0) + below)
 		var baked: Dictionary = _art.face("", width)
 		canvas.draw_texture_rect(baked["texture"], Rect2(spot, size), false, Color(1, 1, 1, alpha))
 		_text(canvas, Vector2(middle + 14.0, spot.y + size.y / 2.0), str(player["cards"]), 24.0,
 				Color(GOLD_SOFT, alpha))
 	if not note.is_empty():
-		var y := minf(box.end.y - 10.0, box.position.y + 66.0)
+		var y := minf(box.end.y - 10.0, box.position.y + 66.0 + below)
 		if note == "ÚLTIMA!":
 			_tag(canvas, Vector2(middle, y), note, DANGER, TEXT, 12.0)
 		else:
@@ -615,17 +622,24 @@ func _draw_reveal(canvas: Node2D) -> void:
 	_panel(canvas, box, Color(INK, 0.95))
 	var mini := 30.0
 	var size := CardView.size_of(mini)
+	var most: int = rows.map(func(hand: Dictionary) -> int: return hand["cards"].size()).max()
+	var names := _reveal_names(width, mini, most)
 	for row in rows.size():
 		var y := box.position.y + 9.0 + 54.0 * row
-		_text(canvas, Vector2(box.position.x + 10, y + size.y / 2.0), _name_of(rows[row]["seat"], 17.0, 90.0), 17.0,
+		_text(canvas, Vector2(box.position.x + 10, y + size.y / 2.0), _name_of(rows[row]["seat"], 17.0, names), 17.0,
 				TEXT, -1)
 		var cards: Array = rows[row]["cards"]
-		var room := box.size.x - 120.0 - mini
+		var room := box.size.x - names - 30.0 - mini
 		var step := minf(mini + 3.0, room / maxi(cards.size() - 1, 1))
 		for i in cards.size():
 			var baked: Dictionary = _art.face(cards[i], mini)
 			canvas.draw_texture_rect(baked["texture"],
-					Rect2(Vector2(box.position.x + 106.0 + i * step, y), size), false)
+					Rect2(Vector2(box.position.x + names + 16.0 + i * step, y), size), false)
+
+
+## The width for the names in the revealed hands: what the longest hand leaves.
+static func _reveal_names(width: float, card: float, most: int) -> float:
+	return clampf(width - 30.0 - card - (card + 3.0) * (most - 1), 90.0, 220.0)
 
 
 ## The sentence that says whose turn it is and what is asked.

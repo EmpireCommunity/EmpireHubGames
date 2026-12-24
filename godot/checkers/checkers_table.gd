@@ -15,12 +15,12 @@ const WIDE := {
 	# The mode's name and rule, and what each end of the board is told: opposite corners, clear of the trays.
 	"title": Vector2(718, 30), "top_note": Vector2(718, 132), "bottom_note": Vector2(82, 462),
 	# Each player's name goes at their end, over the clock where the mode has one.
-	"name_up": Vector2(0, -28), "name_down": Vector2(0, -28), "name_width": 130.0, "winner_width": 90.0,
+	"name_up": Vector2(0, -28), "name_down": Vector2(0, -28), "name_width": 130.0, "winner_width": 130.0,
 }
 const TALL := {
-	"size": Vector2(380, 500), "origin": Vector2(16.4, 76), "cell": 43.4, "radius": 12.0,
-	"top": Vector2(27, 29), "top_step": Vector2(18, 0), "bottom": Vector2(27, 474), "bottom_step": Vector2(18, 0),
-	"title": Vector2(140, 445), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 474),
+	"size": Vector2(380, 540), "origin": Vector2(4, 84), "cell": 46.5, "radius": 12.0, "rim": 0.085, # 46.5 is 44 px at 360 wide
+	"top": Vector2(27, 29), "top_step": Vector2(18, 0), "bottom": Vector2(27, 514), "bottom_step": Vector2(18, 0),
+	"title": Vector2(140, 485), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
 	"name_up": Vector2(0, 27), "name_down": Vector2(0, -27), "name_width": 92.0, "winner_width": 70.0,
 }
 const TITLE_ROOM := 262.0 # the tall title's line ends before the bottom name
@@ -91,9 +91,12 @@ func _side_at(note: String) -> String:
 func _draw_mode() -> void:
 	var mode: String = _view["mode"]
 	var lines: Array = TITLES.get(mode, [])
-	var winner := _winner(14.0 if _wide else 15.0, _metrics["winner_width"])
-	if winner != "":
-		lines = [ENDED.get(_result["reason"], "Fim de jogo"), winner, ""]
+	if not _result.is_empty():
+		var head: String = ENDED.get(_result["reason"], "Fim de jogo")
+		if _wide:
+			lines = [head] + _winner_lines(14.0, _metrics["winner_width"])
+		else:
+			lines = [head, _winner(15.0, TITLE_ROOM - _text_width("%s:  venceu" % head, 15.0)), ""]
 	if not lines.is_empty():
 		var title: Vector2 = _metrics["title"]
 		if _wide:
@@ -171,7 +174,7 @@ func apply_update(message: Dictionary) -> void:
 	_settle_round += 1
 
 	var moving: bool = message["animate"] and not _reduced
-	_board.place(_metrics["origin"], _metrics["cell"], _trays())
+	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
 	_flipped = _your_seat != null and _view["black"] == _your_seat
 	var duration := _sync_pieces(move if moving else {}, arrived)
 	_shown_for = duration
@@ -201,7 +204,7 @@ func _crowns(move: Dictionary, board: String) -> bool:
 func _refresh(_animate: bool) -> void:
 	if not is_node_ready():
 		return
-	_board.place(_metrics["origin"], _metrics["cell"], _trays())
+	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
 	if _view.is_empty():
 		return
 	_flipped = _your_seat != null and _view["black"] == _your_seat

@@ -14,6 +14,7 @@ const CLOCK := Vector2(92, 34)
 const LOW_MS := 20_000 # a clock below this warns
 # What ended a match the board itself does not show ending, by the reason of the hub's result.
 const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
+const LEAST_PIXELS := 12 # of any text
 
 var _seq := 0
 var _your_seat: Variant = null
@@ -190,6 +191,15 @@ func _winner(size: float, width: float) -> String:
 	return "%s venceu" % (who if who != "" else "Lugar %d" % (seat + 1))
 
 
+## The winner for a narrow column, the name and the verb apart, so that the name keeps its room.
+func _winner_lines(size: float, width: float) -> Array:
+	var seat := _winner_seat()
+	if seat < 0:
+		return ["Empate", ""]
+	var who := _seat_label(seat, size, width)
+	return [who if who != "" else "Lugar %d" % (seat + 1), "venceu"]
+
+
 # --- clocks -------------------------------------------------------------------
 
 func _time_left_of_turn(now: int) -> int:
@@ -299,7 +309,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Text is rasterized at its on-screen size, so that it stays sharp at any scale.
 ## align: -1 starts at the point, 0 is centred on it, 1 ends at it.
 func _text(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Color, align := 0) -> void:
-	var pixels := maxi(1, roundi(size * scale.x))
+	var pixels := _pixels(size)
 	var width := _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
 	canvas.draw_set_transform(at, 0.0, Vector2.ONE / scale.x)
 	var start := Vector2(-width / 2.0 * (1 + align), (_bold.get_ascent(pixels) - _bold.get_descent(pixels)) / 2.0)
@@ -307,9 +317,14 @@ func _text(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Co
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
+## A text's size on screen: never under 12 px, however small the table is drawn.
+func _pixels(size: float) -> int:
+	return maxi(LEAST_PIXELS, roundi(size * scale.x))
+
+
 ## The width of a text in design units.
 func _text_width(text: String, size: float) -> float:
-	var pixels := maxi(1, roundi(size * scale.x))
+	var pixels := _pixels(size)
 	return _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x / scale.x
 
 

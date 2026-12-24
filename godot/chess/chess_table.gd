@@ -13,16 +13,17 @@ const WIDE := {
 	"top": Vector2(61, 44), "top_step": Vector2(0, 17), "bottom": Vector2(739, 466), "bottom_step": Vector2(0, -17),
 	"icon": 30.0, "title": Vector2(718, 30), "top_note": Vector2(718, 132), "bottom_note": Vector2(82, 462),
 	# Each player's name goes over their clock.
-	"name_up": Vector2(0, -28), "name_down": Vector2(0, -28), "name_width": 130.0, "winner_width": 90.0,
+	"name_up": Vector2(0, -28), "name_down": Vector2(0, -28), "name_width": 130.0, "winner_width": 130.0,
 }
 const TALL := {
-	"size": Vector2(380, 500), "origin": Vector2(16.4, 76), "cell": 43.4,
-	"top": Vector2(26, 27), "top_step": Vector2(14, 0), "bottom": Vector2(26, 473), "bottom_step": Vector2(14, 0),
-	"icon": 25.0, "title": Vector2(140, 447), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 474),
+	"size": Vector2(380, 540), "origin": Vector2(4, 84), "cell": 46.5, "rim": 0.085, # 46.5 is 44 px at 360 wide
+	"top": Vector2(26, 27), "top_step": Vector2(14, 0), "bottom": Vector2(26, 513), "bottom_step": Vector2(14, 0),
+	"icon": 25.0, "title": Vector2(140, 487), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
 	# Between each tray and the board: under the top clock and over the bottom one.
 	"name_up": Vector2(0, 27), "name_down": Vector2(0, -27), "name_width": 92.0, "winner_width": 70.0,
 }
 const LOST_MAX := 15
+const TITLE_ROOM := 262.0 # the tall title's line ends before the bottom name
 const TITLES := {"xadrez-relampago": ["Relâmpago", "3 min + 2 s", "por lance"]}
 const ENDS := {
 	"mate": ["Xeque-mate", "", ""], "stalemate": ["Empate", "rei afogado", ""],
@@ -129,7 +130,7 @@ func apply_update(message: Dictionary) -> void:
 	_cancel_input()
 	_settle_round += 1
 
-	_board.place(_metrics["origin"], _metrics["cell"], _trays())
+	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
 	_flipped = _plays_black()
 	var moving: bool = message["animate"] and not _reduced
 	var duration := _sync_pieces(move if moving else {}, arrived)
@@ -154,7 +155,7 @@ func _sound_move(move: Dictionary, duration: float) -> void:
 func _refresh(_animate: bool) -> void:
 	if not is_node_ready():
 		return
-	_board.place(_metrics["origin"], _metrics["cell"], _trays())
+	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
 	if _view.is_empty():
 		return
 	_flipped = _plays_black()
@@ -395,7 +396,12 @@ func _draw_notes() -> void:
 	if winner != "" and (_view["end"] == "mate" or not ENDS.has(_view["end"])):
 		var head: String = "Xeque-mate" if _view["end"] == "mate" else ENDED.get(_result["reason"], "Fim de jogo")
 		bare = _result["reason"] == "timeout" and _winner_seat() < 0
-		lines = [head, "Empate, sem peças", "para dar mate"] if bare else [head, winner, ""]
+		if bare:
+			lines = [head, "Empate, sem peças", "para dar mate"]
+		elif _wide:
+			lines = [head] + _winner_lines(14.0, _metrics["winner_width"])
+		else:
+			lines = [head, _winner(15.0, TITLE_ROOM - _text_width("%s:  venceu" % head, 15.0)), ""]
 	if not lines.is_empty():
 		var title: Vector2 = _metrics["title"]
 		if _wide:

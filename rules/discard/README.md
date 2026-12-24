@@ -1,6 +1,6 @@
 # @empirehub/rules-discard
 
-Última Carta (título provisório) para o contrato `GameRules` (`docs/specs/002-playable-activity/games.md`, seção 5, do EmpireHub): o jogo de descarte da família do "oito maluco". Modo `descarte`, de 2 a 4 lugares. `first` começa; sem ele, sorteia-se.
+Duno - Last Card para o contrato `GameRules` (`docs/specs/002-playable-activity/games.md`, seção 5, do EmpireHub): o jogo de descarte da família do "oito maluco". Modo `descarte`, de 2 a 4 lugares. `first` começa; sem ele, sorteia-se.
 
 Ganha quem ficar sem cartas. Joga-se uma carta da cor em vigor ou do mesmo valor da de cima, ou um coringa, dizendo a cor. Quem quiser compra uma carta (mesmo podendo jogar) e então joga essa carta ou passa. As mãos e o monte são segredo: cada lugar recebe só a própria mão, por `seatView`, e o evento de compra diz apenas quantas.
 

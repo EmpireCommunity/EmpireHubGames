@@ -1,6 +1,6 @@
 # EmpireHubGames
 
-Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo e um jogo de cartas de descarte (título provisório Última Carta). No workspace do Hub, este repositório é o submodule `source/apps/EmpireGames`.
+Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo e Duno - Last Card, um jogo de cartas de descarte. No workspace do Hub, este repositório é o submodule `source/apps/EmpireGames`.
 
 - `rules/`: as regras, em TypeScript, executadas só no servidor.
 - `godot/`: as mesas, um único projeto Godot exportado para a web, que o Hub abre num `iframe`.
@@ -15,7 +15,7 @@ Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo e um jogo de 
 | Truco Paulista | 2 ou 4 | 1 x 1 (`paulista`), duplas (`paulista-duplas`) | `rules/truco/` | `godot/truco/` |
 | Xadrez | 2 | Xadrez (`xadrez`), Relâmpago (`xadrez-relampago`) | `rules/chess/` | `godot/chess/` |
 | Ludo | 2 a 4 | Ludo (`ludo`), Ludo rápido (`ludo-rapido`) | `rules/ludo/` | `godot/ludo/` |
-| Última Carta (título provisório) | 2 a 4 | Descarte (`descarte`) | `rules/discard/` | `godot/discard/` |
+| Duno - Last Card | 2 a 4 | Descarte (`descarte`) | `rules/discard/` | `godot/discard/` |
 
 ## Projeto Godot
 
@@ -36,7 +36,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente, texto e relógios), o tabuleiro 8x8 de damas e xadrez (`board.gd`, `board_geometry.gd`), os sons (`sounds.gd`) e a paleta |
 | `godot/shared/cards.gd`, `card_view.gd` | As cartas de baralho e do jogo de descarte, desenhadas em código e guardadas em textura uma vez por tamanho |
 | `godot/truco/` | Cena do truco, 1 x 1 e duplas: mão, vira e manilha, vazas, valor da mão, pedidos de aumento, mão de onze e de ferro, carta coberta. A base das mesas de cartas (lugares, cartas em movimento, botões, chamada) está em `shared/card_table.gd` |
-| `godot/discard/` | Cena do jogo de descarte (título provisório Última Carta), de 2 a 4 lugares: a mão em fileiras de qualquer tamanho, monte e descarte, a cor em jogo e o sentido, a escolha de cor do curinga, compra e passe, o aviso de última carta e as mãos abertas no fim |
+| `godot/discard/` | Cena de Duno - Last Card, o jogo de descarte, de 2 a 4 lugares: a mão em fileiras de qualquer tamanho, monte e descarte, a cor em jogo e o sentido, a escolha de cor do curinga, compra e passe, o aviso de última carta e as mãos abertas no fim |
 | `godot/pool/` | Cena da sinuca: mira, guia, força, efeito, caçapa indicada, bola na mão, lupa, a reprodução dos trajetos do servidor, a faixa das bolas (e, na Bola 9 e na brasileira, faltas ou pontos e a bola da vez), o aviso de falta e a mira do outro jogador (`preview`). As bolas são um shader (`ball.gdshader`). A guia é só desenho: o cliente não simula física |
 | `godot/bridge/` | Cliente da ponte e leitura das mensagens; mensagem malformada é ignorada |
 | `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações; no modo Duplas, o placar de cada dupla e o fim de cada mão (`duplas.gd`; os lugares em `seats.gd`, parceiro à frente). Peças (`tile_view.gd`) e mesa (`board.gd`) são desenhadas em código; cada face é guardada em textura (`tile_art.gd`) |
@@ -59,7 +59,7 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 - `rules/truco`: Truco Paulista, modos `paulista` e `paulista-duplas` ([regras](rules/truco/README.md)).
 - `rules/chess`: xadrez, modos `xadrez` e `xadrez-relampago` ([regras e uso do chess.js](rules/chess/README.md)).
 - `rules/ludo`: modos `ludo` e `ludo-rapido`, de 2 a 4 lugares; o dado é rolado no servidor ([regras](rules/ludo/README.md)).
-- `rules/discard`: o jogo de descarte (título provisório Última Carta), modo `descarte`, de 2 a 4 lugares ([regras](rules/discard/README.md)).
+- `rules/discard`: Duno - Last Card, o jogo de descarte, modo `descarte`, de 2 a 4 lugares ([regras](rules/discard/README.md)).
 
 ## Créditos
 
