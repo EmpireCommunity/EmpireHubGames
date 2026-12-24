@@ -239,6 +239,12 @@ describe("who has passed", () => {
     expect(passed(over)).toEqual([]);
   });
 
+  it("forgets who leaves while the others play on", () => {
+    const state = position({ hands: [[[1, 1]], [[4, 4]], [[3, 6]]], chain: [[2, 3]], turn: 2 });
+    const left = rules.forfeit(freeze({ ...state, round: { ...state.round, passed: [0, 1] } }), 0, ctx);
+    expect(passed(left.state)).toEqual([1]);
+  });
+
   it("forgets everyone when a forfeit ends the match", () => {
     const state = position({ hands: [[[1, 2]], [[3, 4]]], chain: [[2, 3]] });
     const left = rules.forfeit(freeze({ ...state, round: { ...state.round, passed: [1] } }), 0, ctx);
