@@ -24,4 +24,12 @@ static func run(runner: SceneTree) -> void:
 			{"seat": 1, "outcome": "draw"}, {"seat": 2, "outcome": "loss"}]}})
 	runner._check(table._status()[0] == "Mesa fechada. Empate", "a blocked tie says so: " + table._status()[0])
 	table.queue_free()
+
+	# The queue takes the loser's chair with the last update: the card still leaves the hand that played it.
+	var queued: Node2D = runner._discard_scene()[0]
+	queued.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5", "1-7"], ["1-7"])))
+	queued.apply_table({"yourSeat": null, "turnSeats": [], "seats": [{"seat": 0, "name": "Duda", "connected": true}]})
+	queued._show_play(0, "1-7", 1)
+	runner._check(queued._shown["hand"] == ["0-5"], "the played card leaves: %s" % str(queued._shown["hand"]))
+	queued.queue_free()
 	await runner.process_frame
