@@ -28,6 +28,8 @@ const DEAL_GAP := 0.1
 const TURN_TIME := 0.26
 const VIRA_TURNS := 0.72
 const HAND_TURNS := 1.0
+const GATHER := 0.28 # the finished trick goes back into the deck, one card after the other
+const GATHER_GAP := 0.05
 
 
 ## The table under everything, `area` in the caller's units. The window's falloff lies on the wood alone: the colours

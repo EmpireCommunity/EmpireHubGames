@@ -21,7 +21,7 @@ Baked from one 3D scene with one light (upper left). Sizes are in table units, o
 | `block-*.png` | 3 | 9-slice, margin 14 units (42 px). Radius 9, 52 units high. |
 | `shadow-rest.png` | 2 | 9-slice, margin 24 units (48 px), of which 8 lie **outside** the shape. |
 | `shadow-lift.png` | 1 | 9-slice, margin 44 units (44 px), of which 28 lie outside. |
-| `stamp.png` | 3.7 | 216 px, white: the winner's seal, tint it `#a3231b`. |
+| `stamp.png` | 3.7 | 216 px, white: the winner's seal, a crown in a ring, tint it `#a3231b`. |
 
 **Shadow.** Offset right and down: at rest (2, 2) with `shadow-rest`; lifted by `h` units, (0.65 h, 0.61 h) with `shadow-lift`.
 A block or a deck of cards is about 9 to 20 units high.
