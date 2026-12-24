@@ -1,18 +1,13 @@
 extends Node2D
-## The die, SIDE units wide before scaling, in the colour of whoever rolls it. It tumbles for TUMBLE seconds.
+## The die (die.png), SIDE units wide before scaling. It tumbles for TUMBLE seconds and rests as baked. Before a roll it
+## shows nothing: the table puts a block or the player's disc in its place.
 
-const Art := preload("res://ludo/art.gd")
-
-const SIDE := 100.0
+const SIDE := 60.0
+const CELL := Vector2(160, 200) # die.png, two pixels to a unit
+const FOOT := Vector2(80, 124)
+const SHADE := Vector2(180, 160) # die-shadow.png, one and a half pixels to a unit
+const SHADE_FOOT := Vector2(60, 60)
 const TUMBLE := 0.7
-const PIPS := {
-	1: [Vector2.ZERO],
-	2: [Vector2(-1, -1), Vector2(1, 1)],
-	3: [Vector2(-1, -1), Vector2.ZERO, Vector2(1, 1)],
-	4: [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)],
-	5: [Vector2(-1, -1), Vector2(1, -1), Vector2.ZERO, Vector2(-1, 1), Vector2(1, 1)],
-	6: [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)],
-}
 const FACES := [3, 5, 1, 6, 2, 4] # what shows while it tumbles
 
 var value := 0: # 0 before anything was rolled
@@ -20,33 +15,29 @@ var value := 0: # 0 before anything was rolled
 		if next != value:
 			value = next
 			queue_redraw()
-var colour := 0:
-	set(next):
-		if next != colour:
-			colour = next
-			queue_redraw()
+var _high := 0.0
+var _sheet: Texture2D
+var _shade: Texture2D
+
+
+func _ready() -> void:
+	_sheet = load("res://ludo/die.png")
+	_shade = load("res://ludo/die-shadow.png")
 
 
 ## One moment of a roll that ends on `result`: t from 0 to 1. `size` is the scale at rest.
 func tumble(t: float, result: int, size: float) -> void:
 	value = result if t >= 1.0 else FACES[int(t * 11.0) % FACES.size()]
-	rotation = sin(t * PI * 5.0) * 0.5 * (1.0 - t)
-	scale = Vector2.ONE * size * (1.0 + 0.18 * sin(PI * t))
+	rotation = sin(t * PI * 5.0) * 0.35 * (1.0 - t)
+	scale = Vector2.ONE * size
+	_high = absf(sin(t * PI * 2.0)) * 30.0 * (1.0 - t)
+	queue_redraw()
 
 
 func _draw() -> void:
-	var rect := Rect2(Vector2.ONE * -SIDE / 2.0, Vector2.ONE * SIDE)
-	var box := StyleBoxFlat.new()
-	box.bg_color = Art.PAPER
-	box.border_color = Art.COLOURS[colour]
-	box.set_border_width_all(9)
-	box.set_corner_radius_all(18)
-	box.shadow_color = Color(0, 0, 0, 0.45)
-	box.shadow_size = 8
-	box.shadow_offset = Vector2(4, 8)
-	draw_style_box(box, rect)
 	if value == 0:
-		Art.symbol(self, Vector2.ZERO, 20.0, colour, Art.COLOURS[colour], Art.INK)
+		_high = 0.0
 		return
-	for pip: Vector2 in PIPS[value]:
-		draw_circle(pip * 24.0, 9.5, Art.INK, true, -1.0, true)
+	draw_texture_rect(_shade, Rect2(-SHADE_FOOT / 1.5 + Vector2(0.65, 0.61) * _high, SHADE / 1.5), false)
+	draw_texture_rect_region(_sheet, Rect2(-FOOT / 2.0 - Vector2(0, 0.42 * _high), CELL / 2.0),
+			Rect2(Vector2(CELL.x * (value - 1), 0), CELL))

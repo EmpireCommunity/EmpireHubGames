@@ -1,4 +1,4 @@
-extends "res://shared/game_table.gd"
+extends "res://shared/board_table.gd"
 ## The ludo table, the same for both modes. It decides no rule: it draws view and events, and offers to roll or to move
 ## one of the pawns the server names.
 
@@ -10,18 +10,17 @@ const Pawn := preload("res://ludo/pawn.gd")
 const Die := preload("res://ludo/die.gd")
 const Baked := preload("res://baked.gd")
 
-# Safe areas: the board, the die beside it (wide) or under it (tall), and a line saying why a turn passed.
+# Safe areas: the board, the die beside it (wide) or under it (upright), a slip saying why a turn passed, your sheet.
 const WIDE := {
-	"size": Vector2(800, 510), "origin": Vector2(155.5, 10.5), "cell": 32.6, "die": Vector2(724, 244), "side": 80.0,
-	"note": Vector2(724, 322), "symbol": Vector2(724, 160),
+	"size": Vector2(800, 510), "origin": Vector2(163, 18), "cell": 31.6, "die": Vector2(724, 244), "side": 80.0,
+	"block": Vector2(132, 56), "note": Vector2(724, 332), "sheet": Rect2(656, 420, 140, 80),
 }
 const TALL := {
-	"size": Vector2(380, 500), "origin": Vector2(10, 46), "cell": 24.0, "die": Vector2(190, 462), "side": 56.0,
-	"note": Vector2(190, 22), "symbol": Vector2(122, 462),
+	"size": Vector2(380, 540), "cell": 24.0, "side": 52.0, "block": Vector2(160, 52),
 }
 const STEP := 0.15 # one cell of a move
 const LONG_MOVE := 1.2 # a move of many cells shortens its steps
-const HOME_AGAIN := 0.45
+const HOME_AGAIN := 0.62 # a taken disc is lifted and laid back in its yard
 const SETTLE := 0.12
 # The radius of a pawn, in cells: alone, in its yard, two on a cell, more than two, and at the centre.
 const ALONE := 0.52
@@ -32,16 +31,12 @@ const ARRIVED := 0.27
 # Where the pawns that arrived wait, in grid units, inside colour 0's triangle of the centre (the left one): three
 # along its base and one towards the middle. The other colours are these turned.
 const HOMED := [Vector2(6.3, 6.94), Vector2(6.3, 7.5), Vector2(6.3, 8.06), Vector2(6.84, 7.5)]
-const GOLD := Color("d4af37")
 
 @onready var _underlay: Node2D = $Underlay
 @onready var _pawns: Node2D = $Pawns
 @onready var _overlay: Node2D = $Overlay
 
-var _metrics: Dictionary = WIDE
-var _view := {}
 var _turns := 0
-var _nodes := {} # "seat:pawn" -> Pawn
 var _die := Die.new()
 var _face := 0 # the last number the server sent: where the die rests
 var _motion: Tween
@@ -55,6 +50,9 @@ var _board_art: Node2D
 
 
 func _ready() -> void:
+	Pawn.load_art()
+	_metrics = WIDE
+	_overlay.z_index = 21 # over the discs, which lie row by row; under the paper of the end
 	add_child(_board)
 	_board_art = Baked.new(_board)
 	add_child(_board_art)
@@ -71,20 +69,6 @@ func apply_result(message: Dictionary) -> void:
 	_redraw()
 
 
-func _end_pause() -> float:
-	return 0.2
-
-
-func _turn_spot() -> Vector2:
-	var cell: float = _metrics["cell"]
-	return _metrics["origin"] + Vector2(cell * 3.0, cell * 15.1)
-
-
-func _winner_spot(seat: int) -> Vector2:
-	var winner := {} if _view.is_empty() else Model.player(_view["players"], seat)
-	return super(seat) if winner.is_empty() else _yard_center(winner["colour"])
-
-
 ## The pawn whose arrival won.
 func _end_piece() -> Node2D:
 	if _last.is_empty() or _last["to"] != Geometry.CENTRE or _last["seat"] != _winner_seat():
@@ -92,8 +76,31 @@ func _end_piece() -> Node2D:
 	return _nodes.get("%d:%d" % [_last["seat"], _last["pawn"]])
 
 
+func _decided_at() -> Vector2:
+	return Vector2.INF if _last.is_empty() else _cell_center(_last["colour"], mini(_last["to"], Geometry.CENTRE - 1))
+
+
+func _end_reason() -> String:
+	if _result.get("reason") == "normal" and _winner_seat() >= 0:
+		return "Todas chegaram"
+	return super()
+
+
 func _design_size() -> Vector2:
-	_metrics = WIDE if _wide else TALL
+	if _wide:
+		_metrics = WIDE
+		return _metrics["size"]
+	var canvas := get_viewport_rect().size
+	var high := clampf(380.0 * canvas.y / maxf(canvas.x, 1.0), TALL_HIGH[0], TALL_HIGH[1])
+	_metrics = TALL.duplicate()
+	_metrics["size"] = Vector2(380, high)
+	var board: float = _metrics["cell"] * Geometry.SIZE
+	var top := maxf(70.0, roundf((high - board) / 2.0) - 30.0)
+	_metrics["origin"] = Vector2(10, top)
+	_metrics["note"] = Vector2(190, top - 34.0)
+	_metrics["die"] = Vector2(190, top + board + 38.0)
+	var sheet := 60.0 if high >= 640.0 else 44.0
+	_metrics["sheet"] = Rect2(6, high - sheet - 4.0, 368, sheet)
 	return _metrics["size"]
 
 
@@ -291,6 +298,11 @@ func _node(key: String, colour: int) -> Node2D:
 	return _nodes[key]
 
 
+## The nearer row lies over the farther one.
+func _depth(at: Vector2) -> int:
+	return 1 + clampi(int((at.y - _metrics["origin"].y) / _metrics["cell"]), 0, 15)
+
+
 ## Puts every pawn where the view has it, in `seconds`.
 func _arrange(seconds: float) -> void:
 	var places: Dictionary = _layout()["pawns"]
@@ -303,7 +315,8 @@ func _arrange(seconds: float) -> void:
 		var fresh := not _nodes.has(key)
 		var node := _node(key, place["colour"])
 		var size: Vector2 = Vector2.ONE * (place["radius"] / Pawn.RADIUS)
-		node.z_index = 0
+		node.z_index = _depth(place["at"])
+		node.lift = 0.0
 		node.modulate.a = 1.0
 		if seconds > 0.0 and not fresh:
 			var tween := _feedback_tween(node)
@@ -332,9 +345,6 @@ func _die_scale() -> float:
 ## The colour of whoever plays now. A number shows only while it is theirs: before a roll the die shows the colour's
 ## symbol, never what someone else rolled.
 func _die_at_rest() -> void:
-	var turn := Model.player(_view["players"], _view["turn"])
-	if not turn.is_empty():
-		_die.colour = turn["colour"]
 	_die.value = 0 if _view["phase"] == "roll" and not _again else _face
 
 
@@ -393,17 +403,8 @@ func _sound_still(events: Array) -> void:
 			sound = "points"
 		if sound != "":
 			_sounds.play(sound)
-		if event["type"] == "capture" and not _last.is_empty():
-			_show_capture(event, 0.0)
-
-
-## The ring of the victim's colour where the two met.
-func _show_capture(event: Dictionary, delay: float) -> void:
-	var victim := Model.player(_view["players"], event["victim"])
-	if victim.is_empty() or _last.is_empty():
-		return
-	_effects.play("capture", _cell_center(_last["colour"], _last["to"]),
-			{"colour": Art.COLOURS[victim["colour"]], "radius": _metrics["cell"] * 0.9, "delay": delay})
+		if event["type"] == "capture":
+			_sounds.play("capture")
 
 
 ## Shows the events one after another and returns how long that takes. The pawns start where they stood.
@@ -429,7 +430,6 @@ func _play(events: Array) -> float:
 		var colour: int = player["colour"]
 		match event["type"]:
 			"roll":
-				_motion.tween_callback(func() -> void: _die.colour = colour)
 				_motion.tween_method(_die.tumble.bind(event["value"], _die_scale()), 0.0, 1.0, Die.TUMBLE)
 				_sounds.play("dice", duration)
 				duration += Die.TUMBLE
@@ -441,14 +441,15 @@ func _play(events: Array) -> float:
 				if not _nodes.has(key) or victim.is_empty():
 					continue
 				var node: Node2D = _nodes[key]
-				node.z_index = 4
+				node.z_index = 19
 				var flight := _motion.parallel() if catching else _motion
 				flight.tween_property(node, "position", _yard_spot(victim["colour"], event["pawn"]), HOME_AGAIN) \
-						.set_trans(Tween.TRANS_QUAD)
+						.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+				_motion.parallel().tween_method(node.hop, 0.0, 1.0, HOME_AGAIN)
 				_motion.parallel().tween_property(node, "scale",
 						Vector2.ONE * (_metrics["cell"] * AT_HOME / Pawn.RADIUS), HOME_AGAIN)
 				if not catching:
-					_show_capture(event, duration)
+					_sounds.play("capture", duration)
 					duration += HOME_AGAIN
 				catching = true
 			"pass":
@@ -474,16 +475,16 @@ func _walk(key: String, colour: int, event: Dictionary, start: float) -> float:
 		return 0.0
 	var step := minf(STEP, LONG_MOVE / cells.size())
 	var size: Vector2 = Vector2.ONE * (_metrics["cell"] * ALONE / Pawn.RADIUS)
-	_motion.tween_callback(func() -> void: node.z_index = 5)
+	_motion.tween_callback(func() -> void: node.z_index = 20)
 	for i in cells.size():
 		var pos: int = cells[i]
 		var to := _centre_spot(colour, event["pawn"]) if pos == Geometry.CENTRE else _cell_center(colour, pos)
 		_motion.tween_property(node, "position", to, step).set_trans(Tween.TRANS_SINE)
-		_motion.parallel().tween_property(node, "scale", size * 1.25, step / 2.0)
-		_motion.parallel().tween_property(node, "scale", size, step / 2.0).set_delay(step / 2.0)
+		_motion.parallel().tween_method(node.hop, 0.0, 1.0, step)
+		_motion.parallel().tween_property(node, "scale", size, step)
 	# The winning arrival lands like any other: the end speaks alone.
 	if event["to"] == Geometry.CENTRE and not _turn_seats.is_empty():
-		_effects.play("points", _centre_spot(colour, event["pawn"]), {"delay": start + step * cells.size()})
+		_sounds.play("points", start + step * cells.size())
 	else:
 		_sounds.play("piece", start + step * cells.size())
 	return step * cells.size()
@@ -505,49 +506,68 @@ func _draw_underlay() -> void:
 	if _view.is_empty():
 		return
 	var cell: float = _metrics["cell"]
+	var over: bool = not _result.is_empty() or _view["phase"] == "over"
 	for player: Dictionary in _view["players"]:
 		var colour: int = player["colour"]
-		var middle := _yard_center(colour)
-		var marked: int = _winner_seat() if not _result.is_empty() else (_view["turn"] if _view["phase"] != "over" else -1)
-		if player["seat"] == marked:
-			# A dark edge under the yellow one: on the yellow yard it would not show by itself.
-			var yard := Rect2(middle - Vector2.ONE * cell * 3.0, Vector2.ONE * cell * 6.0).grow(-2.0)
-			_underlay.draw_rect(yard, Art.INK, false, maxf(3.0, cell * 0.18) + 4.0)
-			# Yellow is for who plays; who won is in gold.
-			_underlay.draw_rect(yard, Palette.TURN if _result.is_empty() else GOLD, false, maxf(3.0, cell * 0.18))
 		# Whose colour this is. A name is typed by a person: it is drawn as plain text.
 		var size := cell * 0.62
 		var gone := " (saiu)" if player["out"] else ""
 		var label := _seat_label(player["seat"], size, cell * 4.6 - _text_width(gone, size))
 		label = "Saiu" if player["out"] and label.is_empty() else label + gone
-		_name_plate(_underlay, middle + Vector2(0, cell * 2.05), label, player["seat"] == marked and _result.is_empty(),
-				size, Art.INK)
-	if _can_act() and not _busy and _legal.has("roll"):
-		var side: float = _metrics["side"]
-		_underlay.draw_circle(_metrics["die"], side * 0.82, Color(Palette.TURN, 0.3), true, -1.0, true)
-		_underlay.draw_circle(_metrics["die"], side * 0.82, Palette.TURN, false, 4.0, true)
+		if label.is_empty():
+			continue
+		var at := _yard_center(colour) + Vector2(0, cell * 2.05)
+		var half := Vector2(_text_width(label, size) / 2.0 + 8.0, maxf(cell * 0.55, _pixels(size) / scale.x * 0.7))
+		Wood.slip(_underlay, Rect2(at - half, half * 2.0), -0.02)
+		if player["seat"] == _view["turn"] and not over:
+			_underlay.draw_rect(Rect2(at - half, half * 2.0).grow(1.0), Wood.CHOICE, false, 3.0)
+		_text(_underlay, at, label, size, Wood.INK)
+	_draw_die_place(over)
+	if over:
+		return # the paper of the end says it
+	if _note != "":
+		_draw_said(_note, 17.0 if _wide else 16.0, 140.0 if _wide else 340.0)
+	_draw_sheet(_underlay, [_turn_words(), ""], [], false)
+
+
+## Whose turn it is, in words.
+func _turn_words() -> String:
+	var seat: int = _view["turn"]
+	if _match_seat != null and seat == _match_seat:
+		return "Sua vez"
+	return "Vez de " + _who(seat)
+
+
+## Before a roll the die shows no number: your block to roll it, or the disc of whoever is to.
+func _draw_die_place(over: bool) -> void:
+	if over or _busy or _die.value != 0:
+		return
+	var at: Vector2 = _metrics["die"]
+	if _your_seat == _view["turn"] and (_legal.has("roll") or _pending):
+		var size: Vector2 = _metrics["block"]
+		var face := Wood.block(_underlay, Rect2(at - size / 2.0, size), "violet", _pending)
+		_text(_underlay, face.get_center(), "Jogar o dado", 20.0, Wood.ON_BLOCK)
+		return
 	var turn := Model.player(_view["players"], _view["turn"])
 	if not turn.is_empty():
-		Art.symbol(_underlay, _metrics["symbol"], 13.0, turn["colour"], Art.COLOURS[turn["colour"]], Art.PAPER)
-	if _wide and not _busy and not _result.is_empty():
-		var lines := _winner_lines(17.0, 140.0) # beside the board: a line for the name
-		for i in lines.size():
-			_text(_underlay, _metrics["note"] + Vector2(0, 21.0 * i), lines[i], 17, Palette.TEXT)
-		return
-	# Under the end effect the last move has nothing left to say.
-	var said := _note if _result.is_empty() else ("" if _busy else _winner(17.0, 200.0))
-	if said != "":
-		_draw_said(said, 17.0 if _wide else 16.0, 152.0 if _wide else 340.0)
+		var square: float = _metrics["side"] * 0.62
+		Pawn.draw_shade(_underlay, at, square)
+		Pawn.draw_body(_underlay, at, square, turn["colour"])
 
 
-## The sentence by the die, broken between words into as many lines as its column asks, three at most.
+## The sentence on a slip by the die, broken between words into as many lines as its column asks, three at most.
 func _draw_said(said: String, size: float, room: float) -> void:
 	var fitted := _fit_said(said, size, room)
 	var lines: PackedStringArray = fitted["lines"]
 	size = fitted["size"]
+	var line := maxf(size, _pixels(size) / scale.x) + 4.0
+	var width := 0.0
+	for text: String in lines:
+		width = maxf(width, _text_width(text, size))
+	var box := Vector2(width + 24.0, line * lines.size() + 12.0)
+	Wood.slip(_underlay, Rect2(_metrics["note"] - box / 2.0, box), 0.012)
 	for i in lines.size():
-		var shift := (i - (lines.size() - 1) / 2.0) * (size + 4.0)
-		_text(_underlay, _metrics["note"] + Vector2(0, shift), lines[i], size, Palette.TEXT)
+		_text(_underlay, _metrics["note"] + Vector2(0, (i - (lines.size() - 1) / 2.0) * line), lines[i], size, Wood.INK)
 
 
 ## {lines, size}: the largest size, from `size` down, at which the sentence takes no more than three lines.
@@ -573,23 +593,21 @@ func _wrap(said: String, size: float, room: float) -> PackedStringArray:
 	return lines
 
 
-## Where the last move left from, and the pawn that made it.
+## Where the last move left from, and the disc that made it, in orange.
 func _draw_last(layout: Dictionary) -> void:
 	if _last.is_empty():
 		return
 	var cell: float = _metrics["cell"]
 	var from := _yard_spot(_last["colour"], _last["pawn"]) if _last["from"] < 0 \
 			else _cell_center(_last["colour"], _last["from"])
-	_overlay.draw_circle(from, cell * 0.2, Art.INK, true, -1.0, true)
-	_overlay.draw_circle(from, cell * 0.13, Palette.LAST, true, -1.0, true)
+	_overlay.draw_circle(from, cell * 0.2, LAST, true, -1.0, true)
 	var key := "%d:%d" % [_last["seat"], _last["pawn"]]
 	if layout["pawns"].has(key):
 		var place: Dictionary = layout["pawns"][key]
-		_overlay.draw_circle(place["at"], place["radius"] + cell * 0.1, Art.INK, false, cell * 0.2, true)
-		_overlay.draw_circle(place["at"], place["radius"] + cell * 0.1, Palette.LAST, false, cell * 0.11, true)
+		_overlay.draw_circle(place["at"], place["radius"] + cell * 0.08, LAST, false, cell * 0.11, true)
 
 
-## The pawns that can move, where each would land, and how many stand on one cell.
+## The discs that can move, where each would land, and how many stand on one square.
 func _draw_overlay() -> void:
 	if _view.is_empty() or _busy:
 		return
@@ -599,26 +617,30 @@ func _draw_overlay() -> void:
 	var key := "%s:%d" % [str(_your_seat), _sent_pawn]
 	if _pending and layout["pawns"].has(key):
 		var sent: Dictionary = layout["pawns"][key]
-		_overlay.draw_circle(sent["at"], sent["radius"] + cell * 0.1, Palette.TURN, false, cell * 0.13, true)
-	for offer: Dictionary in _offers():
+		_overlay.draw_circle(sent["at"], sent["radius"] + cell * 0.1, Wood.CHOICE, false, cell * 0.14, true)
+	var offers := _offers()
+	# The discs that can move are ringed only when some cannot: a whole side is not outlined.
+	var mine := Model.player(_view["players"], _your_seat)
+	var standing: int = 0 if mine.is_empty() else mine["pawns"].filter(func(pos: int) -> bool:
+		return pos != Geometry.CENTRE).size()
+	for offer: Dictionary in offers:
 		var place: Dictionary = layout["pawns"][offer["key"]]
-		_overlay.draw_circle(place["at"], place["radius"] + cell * 0.1, Art.INK, false, cell * 0.22, true)
-		_overlay.draw_circle(place["at"], place["radius"] + cell * 0.1, Palette.TURN, false, cell * 0.13, true)
+		if offers.size() < standing:
+			_overlay.draw_circle(place["at"], place["radius"] + cell * 0.1, Wood.CHOICE, false, cell * 0.14, true)
 		if offer["to"] >= 0:
 			_target(offer["at"], cell * 0.38)
-			if _would_capture(Model.player(_view["players"], _your_seat)["colour"], offer["to"]):
+			if _would_capture(mine["colour"], offer["to"]):
 				_cross(offer["at"], cell * 0.24)
 	for pile: Dictionary in layout["piles"]:
-		_overlay.draw_circle(pile["at"], cell * 0.19, Art.INK, true, -1.0, true)
-		_text(_overlay, pile["at"], str(pile["count"]), cell * 0.32, Palette.TEXT)
+		var half := Vector2.ONE * cell * 0.22
+		Wood.slip(_overlay, Rect2(pile["at"] - half, half * 2.0))
+		_text(_overlay, pile["at"], str(pile["count"]), cell * 0.32, Wood.INK)
 
 
-## A dashed ring on the cell a pawn would reach.
+## A violet dot on the square a disc would reach.
 func _target(at: Vector2, radius: float) -> void:
-	for i in 8:
-		var from := TAU * i / 8.0
-		_overlay.draw_arc(at, radius, from, from + TAU / 14.0, 6, Art.INK, 5.0, true)
-		_overlay.draw_arc(at, radius, from, from + TAU / 14.0, 6, Palette.TURN, 2.5, true)
+	_overlay.draw_circle(at, radius * 0.55, Wood.CHOICE, true, -1.0, true)
+	_overlay.draw_circle(at, radius, Wood.CHOICE, false, 2.0, true)
 
 
 ## Whether a pawn of `colour` arriving at `to` sends one home: another colour's on that cell of the track, which is
@@ -637,8 +659,8 @@ func _would_capture(colour: int, to: int) -> bool:
 func _cross(at: Vector2, reach: float) -> void:
 	for flip: Vector2 in [Vector2.ONE, Vector2(-1, 1)]:
 		var arm := Vector2.ONE * reach * flip
-		_overlay.draw_line(at - arm, at + arm, Art.INK, 6.0, true)
-		_overlay.draw_line(at - arm, at + arm, Palette.TURN, 3.0, true)
+		_overlay.draw_line(at - arm, at + arm, Wood.PAPER, 6.0, true)
+		_overlay.draw_line(at - arm, at + arm, Wood.BRICK, 3.0, true)
 
 
 ## [{pawn, key, to: destination position, at: its place}] for the pawns this person may move now.

@@ -661,7 +661,7 @@ func _test_ludo_table() -> void:
 	update.merge({"seq": 2, "view": view, "secret": {"view": null, "legal": {"roll": false, "pawns": [0, 1]}},
 		"events": [{"type": "roll", "seat": 0, "value": 6}]}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._die.value == 6 and table._die.colour == 0, "the die shows what was rolled")
+	_check(table._die.value == 6, "the die shows what was rolled")
 	table._press_at(table._cell_center(0, 10))
 	_check(sent.back() == {"type": "move", "pawn": 1}, "where it would land moves the pawn: %s" % str(sent))
 	table.apply_rejected({"type": "rejected", "seq": 2, "code": "bad_intent"})
