@@ -181,6 +181,10 @@ func apply_result(message: Dictionary) -> void:
 
 ## The table as the update leaves it, with what this person may do now.
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
+	# The card that took the last trick stays on the table, for the end.
+	if state["phase"] == "over" and _won >= 0 and not _shown.is_empty():
+		var winner := _won
+		state["trick"] = _shown["trick"].filter(func(entry: Dictionary) -> bool: return entry["seat"] == winner)
 	_shown = state
 	_won = -1
 	_tied = false
@@ -200,7 +204,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 		"trick":
 			_later(at + SEE_HOLD, _show_trick.bind(event["winner"]))
 			var gone := at + SEE_HOLD + TRICK_HOLD
-			_later(gone, _sweep_trick.bind(event["winner"]))
+			if after["phase"] != "over" or event["winner"] < 0:
+				_later(gone, _sweep_trick.bind(event["winner"]))
 			return gone + MOVE
 		"hand_end":
 			var last: bool = after["phase"] == "over"
@@ -401,6 +406,14 @@ func _trick_card() -> float:
 
 func _slot(seat: int) -> Vector2:
 	return trick(_metrics, _shown["players"].size())["slots"][_place_of(seat)]
+
+
+## The card left from the last trick hops with the win, when its owner won.
+func _end_piece() -> Node2D:
+	for entry: Dictionary in _shown.get("trick", []):
+		if _result.get("reason") == "normal" and _winners().has(entry["seat"]):
+			return _nodes.get(entry["card"])
+	return null
 
 
 func _seat_spot(seat: int) -> Vector2:

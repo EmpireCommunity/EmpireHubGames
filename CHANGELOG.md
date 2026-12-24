@@ -29,6 +29,7 @@
 
 ### Changed
 
+- Card games: the card that decided a match hops with the win; a blocked Duno match shows its hands before the end.
 - Card games: jack, queen and king are drawn figures, tinted by suit, in place of the hat, tiara and crown.
 - Duno - Last Card: at the end every hand is shown where yours was, the winner first and marked, and the table's own
   banner gives way to the shared effect, so a loss no longer looks like a win first. Sol is more orange, apart from

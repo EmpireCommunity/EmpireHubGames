@@ -232,15 +232,19 @@ func before_update(message: Dictionary) -> void:
 	_quiet = false
 
 
-## The end is said once: the pill stays silent while the effect runs, and keeps the line after it.
+## The end waits for the last card to rest, so that the card that decided it is there to hop. It is said once: the
+## pill stays silent while the effect runs, and keeps the line after it.
 func _play_end() -> void:
-	super()
 	if _replayed:
 		return
-	var wait: float = maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0) + Effects.LIFE["win"]
 	_quiet = true
 	_over.queue_redraw()
-	_later(wait, _speak)
+	_later(maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0), _tell_end)
+
+
+func _tell_end() -> void:
+	super._play_end()
+	_later(Effects.LIFE["win"] + _end_pause(), _speak)
 
 
 func _speak() -> void:
