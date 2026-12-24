@@ -11,6 +11,7 @@ static func run(runner: SceneTree) -> void:
 	await _nothing_covers(runner)
 	await _paper_says_it(runner)
 	await _paper_follows_the_canvas(runner)
+	await _tap_before_the_table_is_ready(runner)
 
 
 static func _won() -> Dictionary:
@@ -173,4 +174,25 @@ static func _paper_follows_the_canvas(runner: SceneTree) -> void:
 			"the paper is laid again, no wider than the canvas: %s %f" % [str(truco._ending._at), wide])
 	truco.queue_free()
 	runner.root.size = size_before
+	await runner.process_frame
+
+
+## You won the trick and lead: a tap while it is still on the table is answered, never swallowed in silence.
+static func _tap_before_the_table_is_ready(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	var sent: Array = []
+	truco.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move))
+	truco.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	truco.apply_update(runner._truco_update(1, runner._truco_view({"trick": [{"seat": 1, "card": "4h"}]}),
+			runner._truco_secret(null)))
+	var led: Dictionary = runner._truco_view({"tricks": [0]})
+	truco.apply_update(runner._truco_update(2, led, runner._truco_secret(runner._truco_legal({"play": [0, 1]}), ["6h", "2d"]),
+			[{"type": "play", "seat": 0, "card": "Ah"}, {"type": "trick", "winner": 0, "seat": 0}], true))
+	await runner.create_timer(0.5).timeout
+	var card: Node2D = truco._nodes[truco._hand_id(0, "6h")] if truco._nodes.has(truco._hand_id(0, "6h")) else null
+	var before: int = truco._feedback.size()
+	truco._press_at(card.position)
+	truco._release_at(card.position, false)
+	runner._check(sent.is_empty() and truco._feedback.size() > before, "a tap too early shakes the card: %s" % str(sent))
+	truco.queue_free()
 	await runner.process_frame
