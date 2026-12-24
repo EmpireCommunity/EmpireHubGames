@@ -8,4 +8,9 @@ Ludo para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.md
 - Cair numa casa com peões de outras cores manda todos ao pátio, menos nas casas seguras (0, 8, 13, 21, 26, 34, 39, 47). Não há bloqueio.
 - Vence quem levar todos os peões ao centro; a pontuação é o número de peões no centro.
 - Quem abandona tem os peões retirados; os outros seguem, e o último que ficar vence.
-- Tempo esgotado: rola o dado, ou move o peão mais adiantado.
+- Tempo esgotado: rola o dado, ou move o peão mais adiantado entre os que podem andar.
+- Os 30 s valem para rolar e, quando há escolha, outros 30 s (mais a animação) para mover o peão. Três vezes seguidas sem jogar liberam o lugar, o que conta como abandono.
+- Joga-se em ordem crescente de lugar. As cores seguem essa ordem; com dois jogadores são a 0 e a 2, frente a frente.
+- A própria saída é casa segura: entrar nela não captura, e peões de outras cores podem dividi-la.
+- Captura ou chegada ao centro sem um 6 dá nova rolagem, mas não conta para os três seis, e a contagem recomeça.
+- Os peões que quem saiu já tinha no centro continuam na pontuação. Não há empate: há sempre um único vencedor, também quando todos os outros saem.

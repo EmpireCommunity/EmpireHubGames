@@ -4,6 +4,16 @@ Dominó para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts
 
 Compra e Bloqueio seguem as decisões da seção 9 do contrato: 7 peças (6 na Compra com 3 ou 4), a maior carroça abre, no jogo travado vence quem tem menos pontos na mão, e quem sai é eliminado enquanto os outros continuam. No Bloqueio a visão pública traz `passed`: quem passou e ainda não voltou a jogar.
 
+## Turno, tempo e abandono
+
+- Joga-se em ordem crescente de lugar. Cada vez tem 60 s; esgotado o tempo, é feita a primeira jogada legal, uma compra ou o passe. Três vezes seguidas sem jogar liberam o lugar, o que conta como abandono.
+- Na Compra, compra-se uma peça por vez, só quando nada serve, sem perder a vez nem reiniciar o relógio; a peça comprada não precisa ser jogada na hora.
+- A mesa está travada quando ninguém em jogo tem peça que sirva; na Compra, só com o monte vazio.
+- Sem nenhuma carroça distribuída, abre a peça de maior soma e, no empate da soma, a de maior número.
+- Na Compra e no Bloqueio, as peças de quem sai ficam separadas, viradas para baixo, e não voltam ao monte. Se sobrar um só jogador, ele vence sem que as mãos sejam mostradas.
+- Empate na contagem em Compra ou Bloqueio: os lugares empatados empatam, os outros perdem.
+- Em Duplas, a mão seguinte começa depois de 2 s, com o relógio cheio, mesmo que abra quem fechou a anterior.
+
 ## Duplas
 
 Lugares pares contra ímpares (`seat % 2`), 7 peças cada, sem compra.
