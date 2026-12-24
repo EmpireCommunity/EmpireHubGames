@@ -102,7 +102,9 @@ func apply_update(message: Dictionary) -> void:
 		failed.emit("malformed chess update")
 		return
 	var move := Model.move(message["events"])
-	var arrived: bool = _dragged and not move.is_empty() and move["from"] == _sent["from"] and move["to"] == _sent["to"]
+	# A dragged pawn still waiting for its promotion has nothing sent yet.
+	var arrived: bool = _dragged and not _sent.is_empty() and not move.is_empty() and move["from"] == _sent["from"] \
+			and move["to"] == _sent["to"]
 
 	_seq = message["seq"]
 	_view = view
@@ -507,6 +509,8 @@ func _move(from: int, to: int, dragged: bool) -> void:
 	var moves := Model.between(_legal, from, to)
 	if dragged:
 		var node: Node2D = _nodes[from]
+		# Over the piece it takes, which stays until the server answers.
+		_pieces.move_child(node, -1)
 		node.position = _center(to)
 		node.lift = 0.0
 	if moves.size() == 1 and moves[0]["promotion"] == "":

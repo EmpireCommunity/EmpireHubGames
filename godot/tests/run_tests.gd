@@ -132,6 +132,26 @@ func _test_chess_table() -> void:
 	table._release_at(knight, false)
 	_check(sent.back() == "e7e8n" and table._promoting.is_empty(), "the chosen piece goes in the move: %s" % str(sent))
 
+	var taking := "....k.../......../......../...p..../....P.../......../......../....K..."
+	update.merge({"seq": 3, "view": _chess_view(taking), "secret": {"view": null, "legal": ["e4d5"]}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._press_at(table._center(28))
+	table._drag_to(table._center(35))
+	table._release_at(table._center(35), false)
+	_check(sent.back() == "e4d5" and table._nodes[28].get_index() > table._nodes[35].get_index(),
+			"a piece dragged onto another stays on top while the server answers")
+
+	update.merge({"seq": 4, "view": _chess_view(pawn),
+		"secret": {"view": null, "legal": ["e7e8q", "e7e8r", "e7e8b", "e7e8n"]}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._press_at(table._center(52))
+	table._drag_to(table._center(60))
+	table._release_at(table._center(60), false)
+	update.merge({"seq": 5, "events": [{"type": "move", "seat": 1, "from": "g7", "to": "f7", "piece": "k", "san": "Kf7"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._seq == 5 and table._promoting.is_empty(), "an update while a promotion is still being chosen is shown")
+	update.merge({"events": []}, true)
+
 	var white_a1: Vector2 = table._center(0)
 	seat_message["yourSeat"] = 1
 	table.apply_table(Messages.parse(JSON.stringify(seat_message)))
