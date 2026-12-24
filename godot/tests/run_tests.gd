@@ -354,8 +354,19 @@ func _test_trays() -> void:
 	var open := Modes.trays({"mode": "bola-8", "groups": []}, [0, 1, 8, 9], 0)
 	_check(open.size() == 1 and open[0]["group"] == "open" and open[0]["balls"].size() == 12,
 			"an open table keeps one row with what is down, the 8 apart")
-	var nine := Modes.trays({"mode": "bola-9", "groups": []}, [0, 9], 0)
-	_check(nine[0]["balls"].size() == 8, "bola 9 counts only its nine balls")
+	var nine := Modes.versus({"mode": "bola-9", "fouls": [{"seat": 0, "value": 0}, {"seat": 1, "value": 2}],
+			"scores": [], "ball_on": 3}, [0, 3, 9], 1)
+	_check(nine["players"].map(func(player: Dictionary) -> Array: return [player["seat"], player["note"]])
+			== [[1, "2 faltas: a 3ª perde"], [0, "sem faltas"]], "own fouls first, with the warning")
+	_check(nine["balls"].size() == 9 and nine["balls"].filter(func(ball: Dictionary) -> bool: return ball["on"]).map(
+			func(ball: Dictionary) -> int: return ball["n"]) == [3], "nine balls, the next one marked")
+	var seven := Modes.versus({"mode": "regra-brasileira", "scores": [{"seat": 0, "value": 1}, {"seat": 1, "value": 7}],
+			"fouls": [], "ball_on": 2}, [0, 2], null)
+	_check(seven["players"][0]["note"] == "1 ponto" and seven["players"][1]["note"] == "7 pontos", "points by name")
+	_check(seven["balls"].size() == 7, "seven balls in Regra brasileira")
+	_check(Modes.foul_line("scratch", "") == "Sua falta: a branca caiu", "own foul")
+	_check(Modes.foul_line("no_rail", "Bia") == "Falta de Bia: nenhuma bola foi à tabela", "the other's foul")
+	_check(Modes.foul_line("rebreak", "Bia") == "Saída repetida", "a break taken again is no foul")
 
 
 func _test_live_aim() -> void:
@@ -407,6 +418,48 @@ func _test_pool_table() -> void:
 	_check(table._live.shown.is_empty(), "and cleared by the next update")
 	await process_frame
 	_check(failures.is_empty(), "the pool view is accepted")
+	table.queue_free()
+	await _test_pool_moments()
+
+
+## A foul is told until the next shot, the drawn ring of a pocket calls it, and a result ends the "next ball".
+func _test_pool_moments() -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 3, "x": 900, "y": 500}],
+		"ballInHand": null, "scores": [], "fouls": [{"seat": 0, "count": 0}, {"seat": 1, "count": 1}], "ballOn": 3}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "animate": false,
+		"events": [{"type": "foul", "seat": 1, "code": "scratch"}],
+		"secret": {"seq": 1, "view": null, "legal": {"shot": true, "place": false, "targets": [3], "mustCallPocket": true}}}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._foul == {"seat": 1, "code": "scratch"}, "the foul is kept to be told")
+	table.scale = Vector2.ONE # the headless window is tiny, and the finger reach would swallow the whole ring
+	var cloth: Node2D = table.get_node("Cloth")
+	var pocket: Vector2 = cloth.transform * PoolTable.POCKET_SPOTS[5]
+	var in_ring: Vector2 = Vector2(-1, -1).normalized() * table.POCKET_RING * cloth.scale.x
+	_check(table._pocket_under(pocket + in_ring) == 5, "the edge of the drawn ring calls the pocket")
+	var angle: float = table._angle
+	table._press_at(pocket + in_ring)
+	_check(table._pocket == 5 and table._angle == angle, "and does not turn the cue")
+	_check(table._wide, "the headless table is the landscape one")
+	table._press_at(cloth.transform * PoolTable.POCKET_SPOTS[4] + Vector2(0, table.POCKET_RING * cloth.scale.x - 0.5))
+	_check(table._pocket == 4 and table._drag != "power", "the foot of the middle ring is not the power bar")
+	update["secret"]["legal"]["place"] = true
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._press_at(pocket)
+	_check(table._pocket == 5 and table._drag != "place", "with ball in hand a pocket is still called")
+	update["secret"]["legal"]["place"] = false
+	update.merge({"seq": 2, "events": []}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(not table._foul.is_empty(), "an update without a shot keeps the foul in sight")
+	table.apply_result({"result": {}})
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._finished, "the result ends the match, also when the same step comes again")
+	update.merge({"seq": 3}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(not table._finished and table._foul.is_empty(), "a rematch starts clean")
+	await process_frame
 	table.queue_free()
 
 

@@ -76,6 +76,14 @@ static func secret(value: Dictionary) -> Dictionary:
 	}}
 
 
+## The foul in these events as {seat, code}, or {}.
+static func foul(events: Array) -> Dictionary:
+	for event: Dictionary in events:
+		if event["type"] == "foul" and Messages.is_natural(event.get("seat")) and event.get("code") is String:
+			return {"seat": int(event["seat"]), "code": event["code"]}
+	return {}
+
+
 ## The shot in these events as {duration_ms, tracks: [{n, keys: [ms, x, y] as Vector3, pocket: -1..5}]}, or {}.
 static func shot(events: Array) -> Dictionary:
 	for event: Dictionary in events:
