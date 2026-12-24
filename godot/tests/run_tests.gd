@@ -74,6 +74,8 @@ func _run() -> void:
 	await _test_pool_table()
 	_test_shot_sounds()
 	SoundTests.run(root, _check)
+	for failure in EffectsTests.run(root):
+		_check(false, failure)
 	await _test_sounds()
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
@@ -86,8 +88,6 @@ func _run() -> void:
 	await _test_newcomer_after_the_match()
 	await _test_reading()
 	await _test_capote_table()
-	for failure in EffectsTests.run(root):
-		_check(false, failure)
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
