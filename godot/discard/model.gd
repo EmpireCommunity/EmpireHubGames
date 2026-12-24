@@ -94,8 +94,8 @@ static func events(value: Array) -> Array[Dictionary]:
 					parsed.append({"type": "shuffle", "pile": int(entry["pile"])})
 			"end":
 				var hands := _hands(entry.get("hands"))
-				if Messages.is_natural(entry.get("winner")) and not hands.is_empty():
-					parsed.append({"type": "end", "winner": int(entry["winner"]), "hands": hands})
+				if not hands.is_empty(): # who won comes with the result: a blocked match may have no winner
+					parsed.append({"type": "end", "hands": hands})
 	return parsed
 
 

@@ -30,6 +30,7 @@ const TrucoModel := preload("res://truco/model.gd")
 const DiscardModel := preload("res://discard/model.gd")
 const DiscardHand := preload("res://discard/hand_layout.gd")
 const CardsTests := preload("res://tests/cards_tests.gd")
+const DiscardTests := preload("res://tests/discard_tests.gd")
 const EffectsTests := preload("res://tests/effects_tests.gd")
 
 var _failures := 0
@@ -92,6 +93,7 @@ func _run() -> void:
 	await _test_reading()
 	await _test_capote_table()
 	await CardsTests.run(self)
+	await DiscardTests.run(self)
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -194,13 +196,6 @@ func _test_reading() -> void:
 
 	made = _discard_scene()
 	table = made[0]
-	table.scale = Vector2.ONE
-	table._names[1] = "Maximiliano Bittencourt"
-	table._shown = {"winner": 1}
-	table._title_winner(false)
-	_check(table._call_text.get("title") == "Maximiliano Bittencourt venceu!",
-			"the winner's name is whole on the banner: %s" % str(table._call_text.get("title")))
-	table._shown = {}
 	_check(table._reveal_names(374.0, 30.0, 5) == 182.0 and table._reveal_names(374.0, 30.0, 20) == 90.0,
 			"revealed hands leave their room to the names")
 	table.queue_free()
@@ -963,12 +958,14 @@ func _test_discard_review() -> void:
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "forfeit",
 		"seats": [{"seat": 0, "outcome": "win", "score": null}, {"seat": 1, "outcome": "loss", "score": null}]}})))
 	_check(table._picking.is_empty() and table._buttons.is_empty(), "the end closes the choice")
-	_check(table._status()[0] == "Você venceu", "a forfeit is said, not the turn: %s" % table._status()[0])
+	_check(table._status()[0] == "Desistência. Você venceu!", "a forfeit is said, not the turn: %s" % table._status()[0])
 	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(hand, hand)))
 	_check(table._status()[0].begins_with("Sua vez"), "the next board starts over: %s" % table._status()[0])
 	table.apply_update(_truco_update(3, _discard_view(), _discard_secret(hand),
 			[{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": hand}]}]))
-	_check(table._call_text.get("title") == "p1 venceu!", "an end without animation names who won: %s" % str(table._call_text))
+	table.apply_result({"result": {"reason": "normal",
+			"seats": [{"seat": 0, "outcome": "loss"}, {"seat": 1, "outcome": "win"}]}})
+	_check(table._status()[0] == "p1 venceu", "an end without animation names who won: " + table._status()[0])
 	table.queue_free()
 	await create_timer(0.2).timeout
 
@@ -1018,8 +1015,8 @@ func _test_discard_end() -> void:
 	_check(table._shown["reveal"].size() == 1 and table._shown["hand"].size() == 5,
 			"the hands show well before the window: %s" % str(table._shown["reveal"]))
 	table.apply_update(_truco_update(2, over, _discard_secret(hands[0]["cards"])))
-	_check(table._shown["reveal"].size() == 1 and table._call_text.get("title") == "p1 venceu!",
-			"and stay when the board is sent again")
+	_check(table._shown["reveal"].size() == 1 and table._call_text.is_empty(),
+			"and stay when the board is sent again, with no banner of the table's own")
 	table.apply_update(_truco_update(3, _discard_view(), _discard_secret(["1-3"])))
 	_check(table._shown["reveal"].is_empty() and table._call_text.is_empty(), "the next match starts clean")
 	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(["1-3"])))

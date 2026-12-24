@@ -4,11 +4,17 @@
 
 ### Changed
 
+- Duno - Last Card: at the end every hand is shown where yours was, the winner first and marked, and the table's own
+  banner gives way to the shared effect, so a loss no longer looks like a win first. Sol is more orange, apart from
+  the yellow of the turn.
 - Inter (700, Latin and Latin Extended) is the font of every table, with digits of one width; Godot's own font stays
   behind it for what it lacks. The smallest text on a table is 13 px.
 
 ### Fixed
 
+- Duno - Last Card: a match that ends with no winner shows its hands; "Nada para comprar: passe" when the pile is
+  dry; a refused card goes back down; the winning card keeps flying; the choice of colour no longer covers the
+  hand; with two players there is no direction to announce.
 - Truco: the winner is told once the last card is at rest, in the words of pairs when there are pairs, and stays
   marked on the table; the iron hand plays the card that was tapped; a watcher reads who took each trick.
 - Card tables: the felt is a smooth light, a name of one word is cut instead of broken in two, and a free seat is
