@@ -33,7 +33,7 @@ var _nodes := {} # id -> CardView
 var _motion := {} # id -> Tween
 var _buttons: Array[Dictionary] = [] # {id, rect, label, sub, style, held}
 var _pressed := ""
-var _call_text := {} # {title, sub, color, at, size}
+var _call_text := {} # {title, sub, color, size}
 var _call_tween: Tween
 var _visible := Rect2()
 
@@ -344,9 +344,8 @@ func _hide_call() -> void:
 	_call.queue_redraw()
 
 
-func _draw_call() -> void:
-	if _call_text.is_empty():
-		return
+## The words of the call as drawn: {rect, size, small}, the rect about the call's own position.
+func _call_box() -> Dictionary:
 	var title: String = _call_text["title"]
 	var sub: String = _call_text["sub"]
 	var room := _design_size().x - 48.0
@@ -354,7 +353,18 @@ func _draw_call() -> void:
 	var small := _fit_size(sub, 20.0, room, 14.0)
 	var width := minf(_design_size().x - 24.0, maxf(_text_width(title, size), _text_width(sub, small)) + 48.0)
 	var height := size * 1.2 + (42.0 if not sub.is_empty() else 0.0)
-	var rect := Rect2(-width / 2.0, -size * 0.65, width, height)
+	return {"rect": Rect2(-width / 2.0, -size * 0.65, width, height), "size": size, "small": small}
+
+
+func _draw_call() -> void:
+	if _call_text.is_empty():
+		return
+	var box := _call_box()
+	var rect: Rect2 = box["rect"]
+	var size: float = box["size"]
+	var small: float = box["small"]
+	var title: String = _call_text["title"]
+	var sub: String = _call_text["sub"]
 	_panel(_call, rect, Color(INK, 0.94), _call_text["color"], 4)
 	# A dark edge behind the letters, so that they read on anything.
 	for offset: Vector2 in [Vector2(0, 5), Vector2(3, 3), Vector2(-3, 3)]:

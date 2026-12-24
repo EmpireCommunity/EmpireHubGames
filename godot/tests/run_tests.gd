@@ -51,6 +51,7 @@ func _run() -> void:
 	await _test_truco_table()
 	await _test_truco_moments()
 	await _test_truco_review()
+	await _test_truco_call_room()
 	await _test_duplas_table()
 	_test_trays()
 	_test_ball_at_rest()
@@ -411,6 +412,36 @@ func _test_ludo_table() -> void:
 	_check(errors.is_empty(), "nothing failed on the way")
 	table.queue_free()
 	await create_timer(0.3).timeout
+
+
+## Whoever answers a raise sees the vira, the manilha and the own hand, in each composition.
+func _test_truco_call_room() -> void:
+	var size_before := root.size
+	for canvas: Vector2i in [Vector2i(390, 652), Vector2i(396, 390), Vector2i(1088, 740)]:
+		root.size = canvas
+		var made := _truco_scene()
+		var table: Node2D = made[0]
+		table.apply_update(_truco_update(1, _truco_view(), _truco_secret(_truco_legal({"play": [0, 1, 2]}))))
+		table.apply_update(_truco_update(2, _truco_view({"phase": "raise", "turn": null, "raise": {"by": 1, "to": 3}}),
+				_truco_secret(_truco_legal({"answer": true, "raise": 6})),
+				[{"type": "raise", "seat": 1, "to": 3}], true))
+		var rect: Rect2 = table._call_box()["rect"]
+		rect.position += table._call.position
+		var vira: Node2D = table._nodes["vira"]
+		var vira_size: Vector2 = Vector2(vira.width, vira.width * 1.4)
+		var needed: Array = [Rect2(table._metrics["deck"] + Vector2(8, 0) - vira_size / 2.0, vira_size),
+				table._manilha_rect()]
+		needed.append_array(table._hits.map(func(hit: Dictionary) -> Rect2: return hit["rect"]))
+		for i in 3:
+			var at: Vector2 = table._rests[i]
+			var card: Vector2 = Vector2(table._metrics["hand_card"], table._metrics["hand_card"] * 1.4)
+			needed.append(Rect2(at - card / 2.0, card))
+		var covered := needed.filter(func(other: Rect2) -> bool: return rect.intersects(other))
+		_check(covered.is_empty(), "the call covers nothing needed to answer at %s: %s over %s" % [str(canvas),
+				str(rect), str(covered)])
+		table.queue_free()
+		await process_frame
+	root.size = size_before
 
 
 ## What sets Relâmpago and Bloqueio apart is kept by the table: the two clocks and who passed.

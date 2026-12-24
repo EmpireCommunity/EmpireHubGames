@@ -10,7 +10,7 @@ const WIDE := {
 	"chips": {"top": Rect2(318, 10, 164, 70), "left": Rect2(14, 170, 140, 70), "right": Rect2(646, 170, 140, 70),
 			"bottom": Rect2(318, 384, 164, 70)},
 	"score": Rect2(12, 10, 210, 68), "value": Rect2(578, 10, 210, 68), "status": Vector2(400, 330),
-	"deck": Vector2(214, 150), "call": Vector2(400, 196), "call_size": 86.0, "spread": 102.0,
+	"deck": Vector2(214, 150), "call": Vector2(400, 196), "call_size": 86.0, "ask": Vector2(400, 44), "ask_size": 46.0, "spread": 102.0,
 	"run": Rect2(16, 384, 180, 60), "accept": Rect2(604, 352, 180, 60), "raise": Rect2(604, 420, 180, 60),
 	"solo": Rect2(604, 390, 180, 60), "cover": Rect2(16, 390, 180, 60), "play": Rect2(604, 384, 180, 60),
 }
@@ -20,7 +20,7 @@ const TALL := {
 	"chips": {"top": Rect2(122, 80, 146, 76), "left": Rect2(4, 232, 82, 88), "right": Rect2(304, 232, 82, 88),
 			"bottom": Rect2(122, 464, 146, 76)},
 	"score": Rect2(6, 6, 196, 68), "value": Rect2(210, 6, 174, 68), "status": Vector2(195, 402),
-	"deck": Vector2(48, 148), "call": Vector2(195, 262), "call_size": 78.0, "spread": 106.0,
+	"deck": Vector2(48, 148), "call": Vector2(195, 262), "call_size": 78.0, "ask": Vector2(195, 114), "ask_size": 44.0, "spread": 106.0,
 	"run": Rect2(6, 582, 122, 54), "accept": Rect2(134, 582, 122, 54), "raise": Rect2(262, 582, 122, 54),
 	"solo": Rect2(198, 582, 186, 54), "cover": Rect2(6, 582, 186, 54), "play": Rect2(198, 582, 186, 54),
 }
@@ -30,7 +30,7 @@ const SQUARE := {
 	"chips": {"top": Rect2(177, 6, 146, 70), "left": Rect2(6, 188, 100, 70), "right": Rect2(394, 188, 100, 70),
 			"bottom": Rect2(177, 344, 146, 70)},
 	"score": Rect2(6, 6, 162, 68), "value": Rect2(332, 6, 162, 68), "status": Vector2(250, 288),
-	"deck": Vector2(56, 102), "call": Vector2(250, 180), "call_size": 72.0, "spread": 94.0,
+	"deck": Vector2(56, 102), "call": Vector2(250, 180), "call_size": 72.0, "ask": Vector2(250, 40), "ask_size": 34.0, "spread": 94.0,
 	"run": Rect2(6, 438, 160, 58), "accept": Rect2(170, 438, 160, 58), "raise": Rect2(334, 438, 160, 58),
 	"solo": Rect2(254, 438, 240, 58), "cover": Rect2(6, 438, 240, 58), "play": Rect2(254, 438, 240, 58),
 }
@@ -96,7 +96,7 @@ func apply_update(message: Dictionary) -> void:
 	_refresh(false)
 	var at := 0.0
 	for event in events:
-		at = _stage(event, at, after)
+		at = _stage(event, at, after, legal.get("answer", false))
 	_later(at, _arrive.bind(after, legal, not _reduced))
 	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
 
@@ -113,7 +113,7 @@ func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
 
 
 ## Puts one event on the table `at` seconds from now; returns when the next one may start.
-func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
+func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> float:
 	match event["type"]:
 		"play":
 			_later(at, _show_play.bind(event["seat"], event["card"]))
@@ -124,7 +124,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			_later(gone, _sweep_trick.bind(event["seat"]))
 			return gone + MOVE
 		"raise":
-			_later(at, _show_raise.bind(event["seat"], event["to"]))
+			_later(at, _show_raise.bind(event["seat"], event["to"], answers))
 			return at
 		"accept":
 			_later(at, _say.bind("Aceito!", "a mão vale %d" % event["value"], GOLD_SOFT, {"value": event["value"]}))
@@ -188,13 +188,16 @@ func _sweep_trick(seat: int) -> void:
 	_refresh(not _reduced)
 
 
-func _show_raise(seat: int, to: int) -> void:
+## Whoever must answer needs the vira, the manilha and the own hand in view: the call is then small and over the
+## far seat, and the status line says who asked and for how much.
+func _show_raise(seat: int, to: int, answers: bool) -> void:
 	_shown["phase"] = "raise"
 	_shown["raise"] = {"by": seat, "to": to}
 	_shown["turn"] = -1
 	var who := "Você" if seat == _your_seat else _name_of(seat, 20.0, 160.0)
-	_show_call(CALLS[to], "%s pediu · valendo %d" % [who, to], GOLD_SOFT,
-			_metrics["call"], _metrics["call_size"], not _reduced)
+	var sub := "" if answers else "%s pediu · valendo %d" % [who, to]
+	_show_call(CALLS[to], sub, GOLD_SOFT, _metrics["ask" if answers else "call"],
+			_metrics["ask_size" if answers else "call_size"], not _reduced)
 	_later(CALL_STAY, _hide_call)
 	_sounds.play("knock")
 	_sounds.play("knock", 0.16)
@@ -521,6 +524,12 @@ func _draw_value(canvas: Node2D) -> void:
 			canvas.draw_line(at + Vector2(-5, 5), at + Vector2(5, -5), TEXT, 3.0, true)
 
 
+## The label under the deck that names the manilha.
+func _manilha_rect() -> Rect2:
+	var high := CardView.size_of(_metrics["card"] * 0.86).y
+	return Rect2(_metrics["deck"] + Vector2(-44, high / 2.0 + 1.0), Vector2(88, 42))
+
+
 ## The deck beside the vira, and the word for which rank is the strongest in this hand.
 func _draw_deck(canvas: Node2D) -> void:
 	var deck: Vector2 = _metrics["deck"]
@@ -531,7 +540,7 @@ func _draw_deck(canvas: Node2D) -> void:
 		var baked: Dictionary = _art.face("", width)
 		canvas.draw_texture_rect(baked["texture"], Rect2(at - size / 2.0, size), false)
 	var below := deck + Vector2(0, size.y / 2.0 + 12.0)
-	var tag := Rect2(below - Vector2(44, 11), Vector2(88, 42))
+	var tag := _manilha_rect()
 	_panel(canvas, tag, PANEL)
 	_text(canvas, below, "Manilha", 16.0, MUTED)
 	# The same star marks the manilhas on the cards.
