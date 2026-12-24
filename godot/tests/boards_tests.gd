@@ -1,0 +1,59 @@
+extends RefCounted
+## What the board tables must keep saying when a match is over or a move is refused.
+
+const PathChoice := preload("res://checkers/path_choice.gd")
+
+
+static func run(root: Node, check: Callable) -> void:
+	_mandatory_capture(check)
+	_after_the_end(root, check)
+	_draw_reason(root, check)
+
+
+static func _board(pieces: Dictionary) -> String:
+	var board := ".".repeat(64)
+	for square: int in pieces:
+		board[square] = pieces[square]
+	return board
+
+
+static func _mandatory_capture(check: Callable) -> void:
+	var board := _board({18: "w", 27: "b"})
+	check.call(PathChoice.captures([[18, 36]], board), "a jump over a piece is a capture")
+	check.call(not PathChoice.captures([[18, 25]], board), "a step is not")
+	check.call(not PathChoice.captures([[0, 45]], _board({0: "W"})), "nor is a king's flight over empty squares")
+
+
+static func _seats(second: String, bank: int, turn: Array) -> Dictionary:
+	return {"yourSeat": 1, "turnSeats": turn, "seats": [{"seat": 0, "name": "Ana", "connected": true, "bankMs": 60_000},
+			{"seat": 1, "name": second, "connected": true, "bankMs": bank}]}
+
+
+## The loser's chair goes to the next in line in the same message that ends the match.
+static func _after_the_end(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table(_seats("Bia", 42_000, [0]))
+	table.apply_update({"seq": 1, "animate": false, "events": [], "secret": null,
+			"view": {"mode": "relampago", "white": 0, "black": 1, "board": _board({0: "w", 63: "b"}), "lastMove": null}})
+	var next := _seats("Caio", 0, [])
+	next["yourSeat"] = null
+	table.apply_table(next)
+	check.call(table._time_left(1, 0) == 42_000, "the clock of who played stays: %d" % table._time_left(1, 0))
+	table.apply_update({"seq": 2, "animate": false, "events": [], "secret": null,
+			"view": {"mode": "relampago", "white": 0, "black": 1, "board": _board({0: "w", 63: "b"}), "lastMove": null}})
+	check.call(table._flipped, "and black's board does not turn round under them")
+	table.queue_free()
+
+
+static func _draw_reason(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table(_seats("Bia", 0, []))
+	table.apply_update({"seq": 1, "animate": false, "secret": null,
+			"events": [{"type": "draw", "reason": "repetition"}],
+			"view": {"mode": "brasileira", "white": 0, "black": 1, "board": _board({0: "W", 63: "B"}), "lastMove": null}})
+	table.apply_result({"result": {"reason": "draw",
+			"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}]}})
+	check.call(table._ending_lines() == ["Empate", "posição", "repetida"], "a draw says why: %s" % str(table._ending_lines()))
+	table.queue_free()

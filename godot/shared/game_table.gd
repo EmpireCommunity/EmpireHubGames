@@ -37,6 +37,8 @@ var _sounds := Sounds.new()
 var _effects := Effects.new(self)
 var _rest_at := 0 # ticks at which the last update is at rest on screen
 var _replayed := false # the match on screen ended before this table saw it
+var _announced := false # this person was told that the turn is theirs
+var _pulse := 1.0 # the size of the clock's digits, which beat in the last seconds
 var _turn_left := 0 # ms on the running clock when the hub last said
 var _turn_at := -1 # ticks of that moment, -1 when nothing runs
 
@@ -117,8 +119,12 @@ func apply_settings(message: Dictionary) -> void:
 
 
 func apply_table(message: Dictionary) -> void:
+	var now := Time.get_ticks_msec()
+	var running := _time_left_of_turn(now)
+	var acting := _turn_seats
+	var held := _seats
 	_turn_left = message.get("turnMsLeft", 0)
-	_turn_at = Time.get_ticks_msec()
+	_turn_at = now
 	# A table message right after an update must not cut its animation short.
 	var moved_seat: bool = typeof(message["yourSeat"]) != typeof(_your_seat) or message["yourSeat"] != _your_seat
 	_your_seat = message["yourSeat"]
@@ -130,9 +136,15 @@ func apply_table(message: Dictionary) -> void:
 	if not played:
 		_match_seat = _your_seat
 	for entry: Dictionary in message["seats"]:
-		_seats[entry["seat"]] = entry
+		var seat: int = entry["seat"]
+		_seats[seat] = entry
 		if not played:
-			_names[entry["seat"]] = entry["name"]
+			_names[seat] = entry["name"]
+		elif held.has(seat) and entry["name"] != _names.get(seat):
+			# The chair went to the next in line: the clock under the name that played keeps that player's time.
+			_seats[seat] = held[seat].duplicate()
+			if acting.has(seat):
+				_seats[seat]["bankMs"] = running
 	if moved_seat:
 		_refresh(false)
 	elif is_node_ready():
@@ -178,7 +190,12 @@ func _play_end() -> void:
 	if outcome != "":
 		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
 	var delay := maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
-	_effects.play(moment, _winner_spot(winner), {"text": _end_words(outcome), "delay": delay})
+	if delay > 0.0:
+		delay += _end_pause() # the landing is heard before the end is
+	var options := {"text": _end_words(outcome), "delay": delay}
+	if moment == "win" and _end_piece() != null:
+		options["piece"] = _end_piece()
+	_effects.play(moment, _winner_spot(winner), options)
 
 
 ## What the end effect says to who had `outcome` ("" for a watcher); the games of pairs say it their way.
@@ -200,7 +217,17 @@ func _end_words(outcome: String) -> String:
 func _end_name(seat: int, rest: String, among := 1) -> String:
 	var room := (get_viewport_rect().size.x - 48.0) / scale.x - _text_width(rest, END_SIZE) - END_SIZE
 	var shown := _seat_label(seat, END_SIZE, room / among)
-	return shown if shown != "" else "Lugar %d" % (seat + 1)
+	return shown if shown != "" else "Cadeira %d" % (seat + 1)
+
+
+## The breath between the last move at rest and the end effect.
+func _end_pause() -> float:
+	return 0.0
+
+
+## The piece that decided the match, when the game has one: it hops with the win.
+func _end_piece() -> Node2D:
+	return null
 
 
 ## Where the end effect opens; each game may say where its winner sits.
@@ -247,7 +274,7 @@ func _winner(size: float, width: float) -> String:
 	if seat < 0:
 		return "Empate"
 	var who := _seat_label(seat, size, width)
-	return "%s venceu" % (who if who != "" else "Lugar %d" % (seat + 1))
+	return "%s venceu" % (who if who != "" else "Cadeira %d" % (seat + 1))
 
 
 ## The winner for a narrow column, the name and the verb apart, so that the name keeps its room.
@@ -256,7 +283,7 @@ func _winner_lines(size: float, width: float) -> Array:
 	if seat < 0:
 		return ["Empate", ""]
 	var who := _seat_label(seat, size, width)
-	return [who if who != "" else "Lugar %d" % (seat + 1), "venceu"]
+	return [who if who != "" else "Cadeira %d" % (seat + 1), "venceu"]
 
 
 # --- clocks -------------------------------------------------------------------
@@ -284,7 +311,8 @@ func _draw_clock(canvas: CanvasItem, centre: Vector2, seat: int) -> void:
 	var low := held and ms < LOW_MS
 	_panel(canvas, rect, Color("0d0a14", 0.85), Palette.TURN if held and _turn_seats.has(seat) else Color.TRANSPARENT, 2)
 	var shown := ("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60] if held else "–"
-	_text(canvas, Vector2(rect.position.x + 28.0, centre.y), shown, 19, Palette.WARNING if low else Palette.TEXT, -1)
+	var beat := _pulse if _your_seat != null and seat == _your_seat else 1.0
+	_text(canvas, Vector2(rect.position.x + 28.0, centre.y), shown, 19.0 * beat, Palette.WARNING if low else Palette.TEXT, -1)
 
 
 # --- helpers ------------------------------------------------------------------
@@ -303,7 +331,7 @@ func _settle_after(hold: float, seq: int) -> void:
 	_rest_at = Time.get_ticks_msec() + int(maxf(hold, 0.0) * 1000.0)
 	# The update that ends a match is reported only once its effect has had its time too.
 	if _turn_seats.is_empty() and not _replayed:
-		hold = maxf(hold, 0.0) + Effects.LIFE["win"]
+		hold = maxf(hold, 0.0) + Effects.LIFE["win"] + (_end_pause() if hold > 0.0 else 0.0)
 	if hold > 0.0:
 		get_tree().create_timer(hold).timeout.connect(_settle.bind(_settle_round, seq))
 	else:
@@ -314,7 +342,32 @@ func _settle(round_id: int, seq: int) -> void:
 	if round_id != _settle_round:
 		return
 	_on_settled()
+	_announce_turn()
 	animated.emit(seq)
+
+
+## The yellow line on this person's side, once per turn and after the last move is at rest.
+func _announce_turn() -> void:
+	var mine: bool = _your_seat != null and _turn_seats.has(_your_seat)
+	if mine and not _announced and _turn_spot().is_finite():
+		_effects.play("turn", _turn_spot())
+	_announced = mine
+
+
+## Where that line opens; a table that does not use it leaves it out.
+func _turn_spot() -> Vector2:
+	return Vector2.INF
+
+
+## The last five seconds of this person's own turn are heard and beat, once a second.
+func _tick_clock(second: int, canvas: CanvasItem) -> void:
+	if second < 1 or second > 5 or _your_seat == null or not _turn_seats.has(_your_seat):
+		return
+	_sounds.play("tick")
+	if not _reduced:
+		create_tween().tween_method(func(size: float) -> void:
+			_pulse = size
+			canvas.queue_redraw(), 1.12, 1.0, 0.3)
 
 
 ## A refused piece or tile goes back to where it was and shakes once.
@@ -389,6 +442,14 @@ func _pixels(size: float) -> int:
 func _text_width(text: String, size: float) -> float:
 	var pixels := _pixels(size)
 	return _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x / scale.x
+
+
+## A player's name at their end of the board, on the yellow plate while it is their turn (DESIGN.md, "seat-plate-turn").
+func _name_plate(canvas: CanvasItem, at: Vector2, text: String, on_turn: bool, size: float) -> void:
+	if on_turn and not text.is_empty():
+		var half := Vector2(_text_width(text, size) / 2.0 + 8.0, size * 0.8)
+		_panel(canvas, Rect2(at - half, half * 2.0), Palette.TURN)
+	_text(canvas, at, text, size, Palette.INK if on_turn else Palette.TEXT)
 
 
 func _panel(canvas: CanvasItem, rect: Rect2, fill: Color, border := Color.TRANSPARENT, border_width := 0) -> void:

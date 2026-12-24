@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+
+- Checkers says on the board why a match was drawn, that a capture is mandatory when a blocked piece is tapped, and which
+  pieces are yours when a new board opens. Whoever plays has their name on the yellow plate; the last five seconds of
+  your turn on a clock are heard and beat.
+
+### Changed
+
+- Checkers: the ending says why ("Fim das peças", "Sem jogada", "Empate" and its rule), an empty tray says what it
+  counts, offers wait for the opponent's move to land, and a move waiting for the server keeps its squares marked.
+
+### Fixed
+
+- A chair freed as the match ends no longer shows the next person's clock under the name that played, nor turns the
+  checkers board round.
+- "Cadeira" instead of "Lugar" for a seat with no name, on the shared text.
+
 ### Changed
 
 - Inter (700, Latin and Latin Extended) is the font of every table, with digits of one width; Godot's own font stays

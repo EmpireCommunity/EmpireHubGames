@@ -22,6 +22,7 @@ const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
+const BoardsTests := preload("res://tests/boards_tests.gd")
 const EndTests := preload("res://tests/end_tests.gd")
 const SoundTests := preload("res://tests/sound_tests.gd")
 const Cards := preload("res://shared/cards.gd")
@@ -78,6 +79,7 @@ func _run() -> void:
 	for failure in EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
+	BoardsTests.run(root, _check)
 	await _test_sounds()
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
@@ -1622,7 +1624,7 @@ func _test_checkers_sounds() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(played.is_empty(), "nothing is heard while the piece is in the air")
 	await create_timer(0.8).timeout
-	_check(played == ["tile", "capture", "points"], "landing, capture and crown: %s" % str(played))
+	_check(played == ["piece", "capture", "points"], "landing, capture and crown: %s" % str(played))
 	table.queue_free()
 	await create_timer(0.3).timeout
 
