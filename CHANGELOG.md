@@ -66,6 +66,12 @@
 
 ### Fixed
 
+- Capote: who won is told once the last card is at rest and marked on the plates, someone who left reads "saiu"
+  and not "capotou", the errors of a hand show on every plate, and the cards of the trick are bigger.
+- Truco: the winner is told once the last card is at rest, in the words of pairs when there are pairs, and stays
+  marked on the table; the iron hand plays the card that was tapped; a watcher reads who took each trick.
+- Card tables: the felt is a smooth light, a name of one word is cut instead of broken in two, and a free seat is
+  "Cadeira".
 - Pool: the end of a match (effect, sound and `animated`) waits for the last shot to stop; the winner is no longer
   celebrated before the ball drops.
 - Chess: the last move shows on the light squares too, in violet.
