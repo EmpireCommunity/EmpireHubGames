@@ -22,8 +22,10 @@ const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
+const BoardsTests := preload("res://tests/boards_tests.gd")
 const EndTests := preload("res://tests/end_tests.gd")
 const SoundTests := preload("res://tests/sound_tests.gd")
+const DominoTests := preload("res://tests/domino_tests.gd")
 const Cards := preload("res://shared/cards.gd")
 const CardView := preload("res://shared/card_view.gd")
 const TrucoModel := preload("res://truco/model.gd")
@@ -81,6 +83,8 @@ func _run() -> void:
 	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
+	BoardsTests.run(root, _check)
+	DominoTests.run(root, _check)
 	await _test_sounds()
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
@@ -94,6 +98,8 @@ func _run() -> void:
 	await _test_reading()
 	await _test_capote_table()
 	await CardsTests.run(self)
+	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
+	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -689,13 +695,13 @@ func _test_ludo_table() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	await create_timer(0.2).timeout
 	table._refresh(false)
-	_check(table._die.value == 2, "a roll cut by a resize rests on the number rolled: %d" % table._die.value)
+	_check(table._die.value == 0, "a roll cut by a resize leaves no passing face on the next one's die: %d" % table._die.value)
 	update.merge({"seq": 7, "events": [{"type": "roll", "seat": 1, "value": 5}]}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	await create_timer(0.2).timeout
 	update.merge({"seq": 8, "animate": false, "events": []}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._die.value == 5, "and so does one cut by a resync: %d" % table._die.value)
+	_check(table._die.value == 0, "and so does one cut by a resync: %d" % table._die.value)
 	_check(errors.is_empty(), "nothing failed on the way")
 	table.queue_free()
 	await create_timer(0.3).timeout
@@ -1297,7 +1303,7 @@ func _test_duplas() -> void:
 	var ordered := Duplas.teams_in_order(teams, 3)
 	_check(ordered == [{"seats": [3, 1], "score": 1}, {"seats": [0, 2], "score": 3}], "the bottom seat's team first")
 	_check(Duplas.headline("out", "la_e_lo", "Bia") == "Bia bateu lá e lô", "the way of going out is named")
-	_check(Duplas.headline("blocked", "", "") == "Jogo travado", "a blocked hand names nobody")
+	_check(Duplas.headline("blocked", "", "") == "Mesa fechada", "a blocked hand names nobody")
 	_check(Duplas.award(2, "Você + Bia") == "+2 para Você + Bia", "points and who got them")
 	_check(Duplas.award(0, "") == "Empate: ninguém pontua", "a tie gives nothing")
 
@@ -1617,6 +1623,9 @@ func _test_checkers_sounds() -> void:
 	root.add_child(table)
 	var played: Array[String] = []
 	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	# The match goes on: a crowning that ended it would leave the end to speak alone.
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": null, "turnSeats": [1],
+		"seats": []})))
 	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "secret": null, "animate": false}
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	var after := ".".repeat(64)
@@ -1626,7 +1635,8 @@ func _test_checkers_sounds() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(played.is_empty(), "nothing is heard while the piece is in the air")
 	await create_timer(0.8).timeout
-	_check(played == ["tile", "capture", "points"], "landing, capture and crown: %s" % str(played))
+	_check(played.size() == 3 and played.has("piece") and played.has("capture") and played.back() == "call",
+			"landing and capture, then the crown: %s" % str(played))
 	table.queue_free()
 	await create_timer(0.3).timeout
 

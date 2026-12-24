@@ -15,6 +15,7 @@ const BACK := Color("5b3e96")
 const BACK_LINE := Color("f4effa")
 const BACK_MARK := Color("d4af37")
 const GOLD := Color("d4af37")
+const GOLD_SOFT := Color("f0d77a") # who won
 const TURN := Common.TURN
 const LAST := Common.LAST
 const INK := Common.INK
