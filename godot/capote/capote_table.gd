@@ -18,12 +18,12 @@ const WIDE := {
 	"bids": [Rect2(550, 386, 113, 48), Rect2(671, 386, 113, 48), Rect2(550, 440, 113, 48), Rect2(671, 440, 113, 48)],
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 216), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [48, 82, 48, 37]},
+	"size": Vector2(390, 640), "heart": Vector2(195, 216), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [44, 82, 44, 37]},
 	"hand": Vector2(195, 464),
 	"hand_card": 92.0, "spread": 104.0,
-	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(274, 200, 112, 90), "left": Rect2(4, 200, 112, 90),
-			"right_high": Rect2(274, 150, 112, 90), "right_low": Rect2(274, 250, 112, 90),
-			"left_high": Rect2(4, 150, 112, 90), "left_low": Rect2(4, 250, 112, 90)},
+	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(278, 200, 108, 90), "left": Rect2(4, 200, 108, 90),
+			"right_high": Rect2(278, 150, 108, 90), "right_low": Rect2(278, 250, 108, 90),
+			"left_high": Rect2(4, 150, 108, 90), "left_low": Rect2(4, 250, 108, 90)},
 	"mine": Rect2(6, 354, 378, 32), "vira": Rect2(6, 6, 104, 84), "info": Rect2(280, 6, 104, 84),
 	"status": Vector2(195, 344), "sheet": Rect2(6, 532, 378, 104),
 	"bids": [Rect2(14, 574, 86, 54), Rect2(106, 574, 86, 54), Rect2(198, 574, 86, 54), Rect2(290, 574, 86, 54)],
@@ -68,6 +68,7 @@ var _gains := {} # seat -> errors the hand just ended added
 var _pending_bid := -1
 var _hand_hold := HAND_HOLD
 var _out_hold := OUT_HOLD
+var _animated := false # the last update came to be watched, not to restore a table
 var _new_hand := false # the update deals one: the trick goes back into the deck, not to who took it
 var _dealing := 0.0 # seconds the deck takes to have it back
 
@@ -115,6 +116,7 @@ func apply_update(message: Dictionary) -> void:
 	_refresh(false)
 	var at := 0.0
 	var events := Model.events(message["events"])
+	_animated = message["animate"]
 	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	var fallen := _all_fall(events)
 	_share_hold(1 if fallen else events.filter(func(event: Dictionary) -> bool: return event["type"] == "out").size(),
@@ -184,10 +186,9 @@ func apply_result(message: Dictionary) -> void:
 
 ## The table as the update leaves it, with what this person may do now.
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
-	# The card that took the last trick stays on the table, for the end.
-	if state["phase"] == "over" and _won >= 0 and not _shown.is_empty():
-		var winner := _won
-		state["trick"] = _shown["trick"].filter(func(entry: Dictionary) -> bool: return entry["seat"] == winner)
+	# The last trick stays on the table, under the paper of the end.
+	if state["phase"] == "over" and _animated and not _shown.is_empty():
+		state["trick"] = _shown["trick"]
 	_shown = state
 	_won = -1
 	_tied = false
@@ -209,8 +210,9 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			var gone := at + SEE_HOLD + TRICK_HOLD
 			if _new_hand: # it stays through the hand's call, and the deal gathers it
 				return gone
-			if after["phase"] != "over" or event["winner"] < 0:
-				_later(gone, _sweep_trick.bind(event["winner"]))
+			if after["phase"] == "over":
+				return at + SEE_HOLD
+			_later(gone, _sweep_trick.bind(event["winner"]))
 			return gone + MOVE
 		"hand_end":
 			var last: bool = after["phase"] == "over"
@@ -620,7 +622,7 @@ func _note(player: Dictionary) -> String:
 	var seat: int = player["seat"]
 	var mark := _marked(seat)
 	if mark != "":
-		return "venceu" if mark == "win" else "empatou"
+		return "" # the paper of the end says it; the rim marks who
 	if player["out"]:
 		return "capotou" if _capoted(player) else "saiu"
 	if _gains.has(seat):
@@ -659,12 +661,25 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var mark := _marked(seat)
 	var alpha := 1.0 if mark != "" or _connected(seat) and not player["out"] else 0.7
 	var rim := _rim(player)
-	Wood.slip(canvas, box, -0.012)
-	if rim.a > 0.0:
-		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
 	var middle := box.get_center().x
 	var room := box.size.x - 8.0
 	var lines := _name_lines(seat, 16.0, room) if box.size.y >= 90.0 else PackedStringArray([_name_of(seat, 16.0, room)])
+	var width: float = _text_width(_errors_label(player)[0], 14.0) + 6.0 + int(_view["limit"]) * 14.0
+	width = maxf(width, _text_width(_note(player), 16.0))
+	for line in lines:
+		width = maxf(width, _text_width(line, 16.0))
+	var slip := Rect2(middle - minf(width + 20.0, box.size.x) / 2.0, box.position.y, minf(width + 20.0, box.size.x), box.size.y)
+	var turned := -0.02 if box.get_center().x < _design_size().x / 2.0 else 0.022
+	Wood.slip(canvas, slip, turned)
+	if rim.a > 0.0:
+		canvas.draw_set_transform(slip.get_center(), turned)
+		canvas.draw_rect(Rect2(-slip.size / 2.0, slip.size).grow(1.0), rim, false, 3.0)
+		canvas.draw_set_transform(Vector2.ZERO)
+	if _shape() == "wide" and box.get_center().x != _design_size().x / 2.0:
+		var side := 1.0 if box.get_center().x < _design_size().x / 2.0 else -1.0
+		for i in player["cards"]: # toward the middle of the table
+			_lay_back(canvas, Vector2(middle + side * (slip.size.x / 2.0 + 24.0 + i * 9.0), box.get_center().y), 30.0,
+					(i - (player["cards"] - 1) / 2.0) * 0.12, alpha)
 	for i in lines.size():
 		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 16.0, Color(INK_WOOD, alpha))
 	var below := NAME_STEP * (lines.size() - 1)
@@ -687,7 +702,8 @@ func _draw_mine(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	if rim.a > 0.0:
 		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
 	var middle := box.get_center().y
-	var note := ", " + _note(player)
+	var said := _note(player)
+	var note := "" if said.is_empty() else ", " + said
 	# The errors take the right end; the name gets what the note leaves.
 	var line := _name_of(player["seat"], 16.0, box.size.x - 140.0 - _text_width(note, 16.0)) + note
 	_text(canvas, Vector2(box.position.x + 12, middle), line, 16.0, INK_WOOD, -1)

@@ -591,17 +591,6 @@ func _draw_value(canvas: Node2D) -> void:
 			canvas.draw_line(at + Vector2(-6, 6), at + Vector2(6, -6), BRICK, 3.5, true)
 
 
-## A back lying on the wood, turned by `angle`.
-func _lay_back(canvas: CanvasItem, at: Vector2, width: float, angle: float, alpha := 1.0) -> void:
-	var size := CardView.size_of(width)
-	var about := Rect2(-size / 2.0, size)
-	var baked: Dictionary = _art.face("", width)
-	canvas.draw_set_transform(at, angle)
-	_art.shadow(canvas, about, 0.0, angle, Transform2D(angle, at))
-	canvas.draw_texture_rect(baked["texture"], about, false, Color(1, 1, 1, alpha))
-	canvas.draw_set_transform(Vector2.ZERO)
-
-
 ## The label under the deck that names the manilha.
 func _manilha_rect() -> Rect2:
 	var high := CardView.size_of(_metrics["deck_card"]).y

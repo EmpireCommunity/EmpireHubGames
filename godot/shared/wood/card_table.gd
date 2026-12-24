@@ -155,6 +155,17 @@ func _gather(ids: Array, to: Vector2, width: float, motion: bool) -> float:
 	return Wood.GATHER + (sent - 1) * Wood.GATHER_GAP if sent else 0.0
 
 
+## A back lying on the wood, turned by `angle`.
+func _lay_back(canvas: CanvasItem, at: Vector2, width: float, angle: float, alpha := 1.0) -> void:
+	var size := CardView.size_of(width)
+	var about := Rect2(-size / 2.0, size)
+	var baked: Dictionary = _art.face("", width)
+	canvas.draw_set_transform(at, angle)
+	_art.shadow(canvas, about, 0.0, angle, Transform2D(angle, at))
+	canvas.draw_texture_rect(baked["texture"], about, false, Color(1, 1, 1, alpha))
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
 ## The card lies on its back until `after` seconds from now, then turns.
 func _turn_over(id: String, after: float) -> void:
 	var node: Node2D = _nodes.get(id)

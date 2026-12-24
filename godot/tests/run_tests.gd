@@ -157,7 +157,7 @@ func _test_capote_table() -> void:
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "draw",
 		"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}, {"seat": 2, "outcome": "loss"}]}})))
 	var marked: Array = table._shown["players"].map(func(player: Dictionary) -> String: return table._note(player))
-	_check(table._status()[0] == "Empate" and marked.slice(0, 2) == ["empatou", "empatou"],
+	_check(table._status()[0] == "Empate" and marked.slice(0, 2) == ["", ""],
 			"a shared win is said and marked: %s %s" % [table._status()[0], str(marked)])
 	table.queue_free()
 
