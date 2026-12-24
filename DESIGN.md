@@ -58,7 +58,7 @@ A fonte da mesa, engrossada, nunca abaixo de 13px na tela. Palavras do fim: 34 u
 | Jogada recusada | A peça volta e balança 6 unidades | 160 ms | `refused` | Já no lugar |
 | Fim da mão | A chamada com o placar | até a próxima distribuição | `round` | Sem entrada |
 | Vitória `*` | A luz abre no vencedor, a peça que decidiu salta e pousa, anel dourado, losangos em duas levas | 1,1 s | `win` | Luz, anel e palavras, parados |
-| Derrota `*` | A mesa escurece a partir das bordas | 1,1 s | `loss` | Escura, parada |
+| Derrota `*` | A mesa escurece a partir das bordas, e nomes e placar continuam legíveis | 1,1 s | `loss` | Escura, parada |
 | Empate `*` | Duas barras iguais abrem do centro para os dois lados | 1,1 s | `tie` | Barras e palavras, paradas |
 
 `*` feito por `effects.gd`, que também toca o som. O resto é da mesa, com `_sounds.play`.
@@ -100,6 +100,7 @@ não muda a imagem: nenhuma informação está só no som.
 ### Do:
 - **Do** passar em `text` as palavras do fim, exceto onde a mesa já as mostra grandes.
 - **Do** chamar `stop()` quando chega uma atualização.
+- **Do** abrir a linha da vez logo acima da sua mão ou do seu lado, longe da borda e da faixa dos jogadores.
 - **Do** contornar com `ink` a marca que pode cair sobre a própria cor.
 
 ### Don't:
