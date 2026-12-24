@@ -6,21 +6,21 @@ const Model := preload("res://truco/model.gd")
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
 # name tags, their backs beside them; `sheet` is the paper at your side, with the sentence and the blocks.
 const WIDE := {
-	"size": Vector2(800, 500), "heart": Vector2(400, 196), "card": 96.0, "hand": Vector2(372, 390), "hand_card": 116.0,
+	"size": Vector2(800, 500), "heart": Vector2(400, 196), "card": 96.0, "hand": Vector2(344, 390), "hand_card": 116.0,
 	"slots": {"bottom": Vector2(400, 214), "right": Vector2(452, 194), "top": Vector2(400, 176), "left": Vector2(348, 194)},
 	"chips": {"top": Rect2(335, 46, 130, 32), "left": Rect2(10, 236, 120, 32), "right": Rect2(670, 236, 120, 32),
 			"bottom": Rect2(335, 300, 130, 32)},
-	"score": Rect2(664, 56, 124, 82), "value": Rect2(664, 148, 124, 46), "status": Vector2(400, 300),
-	"deck": Vector2(142, 138), "deck_card": 70.0, "call": Vector2(562, 232), "call_size": 56.0, "ask": Vector2(562, 232),
-	"ask_size": 46.0, "spread": 124.0, "sheet": Rect2(564, 374, 230, 120),
+	"score": Rect2(632, 56, 156, 82), "value": Rect2(632, 148, 156, 46), "status": Vector2(400, 300),
+	"deck": Vector2(142, 138), "deck_card": 70.0, "call": Vector2(562, 236), "call_size": 56.0, "ask": Vector2(562, 236),
+	"ask_size": 46.0, "spread": 124.0, "sheet": Rect2(536, 374, 258, 120),
 }
 const TALL := {
 	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "hand": Vector2(195, 424), "hand_card": 112.0,
 	"slots": {"bottom": Vector2(195, 266), "right": Vector2(250, 252), "top": Vector2(195, 232), "left": Vector2(140, 252)},
 	"chips": {"top": Rect2(130, 48, 130, 32), "left": Rect2(4, 236, 82, 32), "right": Rect2(304, 236, 82, 32),
 			"bottom": Rect2(130, 352, 130, 32)},
-	"score": Rect2(272, 62, 112, 82), "value": Rect2(272, 152, 112, 44), "status": Vector2(195, 540),
-	"deck": Vector2(58, 128), "deck_card": 80.0, "call": Vector2(268, 224), "call_size": 56.0, "ask": Vector2(268, 224),
+	"score": Rect2(262, 62, 122, 82), "value": Rect2(262, 152, 122, 44), "status": Vector2(195, 540),
+	"deck": Vector2(58, 128), "deck_card": 80.0, "call": Vector2(268, 268), "call_size": 56.0, "ask": Vector2(268, 268),
 	"ask_size": 46.0, "spread": 119.0, "sheet": Rect2(6, 516, 378, 118),
 }
 const SQUARE := {
@@ -28,20 +28,20 @@ const SQUARE := {
 	"slots": {"bottom": Vector2(250, 208), "right": Vector2(292, 192), "top": Vector2(250, 176), "left": Vector2(208, 192)},
 	"chips": {"top": Rect2(190, 42, 120, 30), "left": Rect2(6, 214, 104, 30), "right": Rect2(390, 214, 104, 30),
 			"bottom": Rect2(190, 260, 120, 30)},
-	"score": Rect2(386, 46, 108, 82), "value": Rect2(386, 136, 108, 44), "status": Vector2(250, 420),
+	"score": Rect2(372, 46, 122, 82), "value": Rect2(372, 136, 122, 44), "status": Vector2(250, 420),
 	"deck": Vector2(52, 118), "deck_card": 56.0, "call": Vector2(366, 214), "call_size": 46.0, "ask": Vector2(366, 214),
 	"ask_size": 38.0, "spread": 94.0, "sheet": Rect2(6, 394, 488, 100),
 }
 const MATCH_POINTS := 12
 const CALLS := {3: "TRUCO!", 6: "SEIS!", 9: "NOVE!", 12: "DOZE!"}
-const RAISE_LABEL := {3: "TRUCO!", 6: "Pedir SEIS", 9: "Pedir NOVE", 12: "Pedir DOZE"}
+const RAISE_LABEL := {3: "TRUCO!", 6: "Pedir 6", 9: "Pedir 9", 12: "Pedir 12"}
 # How long each moment of an update stays before the next; the server's turn waits 1.5 s after a trick and 4 s
 # after a hand (games.md).
 const PLAY_HOLD := 0.3
 const SEE_HOLD := 0.3 # the last card is seen before the trick is judged
 const TRICK_HOLD := 0.65
 const SAY_HOLD := 0.8
-const POINTS_HOLD := 1.4 # with the gathering and the deal, inside the 4 s the server waits
+const POINTS_HOLD := 1.0 # with the gathering and the deal, inside the 4 s the server waits
 const CALL_STAY := 1.3
 
 var _metrics: Dictionary = WIDE
@@ -158,7 +158,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at if after["phase"] == "over" else at + POINTS_HOLD
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + Wood.GATHER + Wood.GATHER_GAP + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 # the faces turn on their own, within the server's wait
+			return at + Wood.GATHER + Wood.GATHER_GAP + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 + Wood.TURN_TIME # the faces turn on their own, within the server's wait
 	return at
 
 
@@ -275,11 +275,11 @@ func _show_deal(after: Dictionary) -> void:
 	_refresh(not _reduced, from)
 	_dealing = 0.0
 	if not _reduced:
-		_turn_over("vira", gathered + Wood.VIRA_TURNS)
+		_turn_over("vira", gathered + Wood.DEAL_TIME)
 		var hand: Array = _shown["hand"]
 		for i in hand.size():
 			if not hand[i].is_empty(): # the iron hand stays face down
-				_turn_over(_hand_id(i, hand[i]), gathered + Wood.HAND_TURNS + i * Wood.DEAL_GAP)
+				_turn_over(_hand_id(i, hand[i]), gathered + Wood.DEAL_TIME + i * Wood.DEAL_GAP) # each as it lands
 	if _shown["iron"] or after["phase"] == "eleven":
 		var whose := "" if _shown["iron"] else _side_name(_eleven_side(), 20.0, 220.0)
 		_show_call("Mão de ferro" if _shown["iron"] else "Mão de onze", whose, GOLD_SOFT, _metrics["call"], 40.0,
@@ -560,7 +560,7 @@ func _draw_score(canvas: Node2D) -> void:
 	for row in 2:
 		var side := _first_side() if row == 0 else 1 - _first_side()
 		var y := box.position.y + box.size.y * (0.29 + 0.42 * row)
-		_text(canvas, Vector2(box.position.x + 10, y), _side_name(side, 17.0, box.size.x - 54.0), 17.0, INK_WOOD, -1)
+		_text(canvas, Vector2(box.position.x + 10, y), _side_name(side, 17.0, box.size.x - 46.0), 17.0, INK_WOOD, -1)
 		_text(canvas, Vector2(box.end.x - 10, y), str(_shown["points"][side]), 30.0, INK_WOOD, 1)
 		if _ended() and _end_told() and _winners().any(func(seat: int) -> bool: return _shown["teams"][side].has(seat)):
 			canvas.draw_rect(Rect2(box.position.x + 10, y + 13.0, box.size.x - 20, 3.0), CHOICE)

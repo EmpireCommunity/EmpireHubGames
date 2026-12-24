@@ -11,6 +11,7 @@ static func run(runner: SceneTree) -> void:
 	await _nothing_covers(runner)
 	await _paper_says_it(runner)
 	await _paper_follows_the_canvas(runner)
+	await _truco_hand_up_first(runner)
 
 
 static func _won() -> Dictionary:
@@ -123,7 +124,7 @@ static func _nothing_covers(runner: SceneTree) -> void:
 	truco._show_raise(1, 3, true)
 	var call: Rect2 = truco._call_box()["rect"]
 	call.position += truco._call.position
-	runner._check(not call.intersects(plate) and not call.intersects(truco._metrics["score"]),
+	runner._check(not call.intersects(plate) and not call.intersects(truco._metrics["score"]) and not call.intersects(truco._metrics["value"]),
 			"the TRUCO! paper leaves the names and the score in sight: %s" % str(call))
 	truco.queue_free()
 
@@ -173,4 +174,23 @@ static func _paper_follows_the_canvas(runner: SceneTree) -> void:
 			"the paper is laid again, no wider than the canvas: %s %f" % [str(truco._ending._at), wide])
 	truco.queue_free()
 	runner.root.size = size_before
+	await runner.process_frame
+
+
+## A new hand in truco: nothing is offered until the hand is face up.
+static func _truco_hand_up_first(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	truco.apply_update(runner._truco_update(1, runner._truco_view(), runner._truco_secret(null)))
+	var dealt: Dictionary = runner._truco_view({"hand": 2, "vira": "5c", "manilha": "6"})
+	truco.apply_update(runner._truco_update(2, dealt,
+			runner._truco_secret(runner._truco_legal({"play": [0, 1, 2]}), ["Kh", "6h", "Jh"]),
+			[{"type": "deal", "hand": 2, "vira": "5c", "first": 0}], true))
+	var waited := 0.0
+	while truco._legal.is_empty() and waited < 6.0:
+		await runner.create_timer(0.05).timeout
+		waited += 0.05
+	var down: Array = ["Kh", "6h", "Jh"].filter(func(card: String) -> bool: return truco._nodes[card].face_up < 1.0)
+	runner._check(not truco._legal.is_empty() and down.is_empty(), "no move before the hand is up: %s" % str(down))
+	truco.queue_free()
 	await runner.process_frame
