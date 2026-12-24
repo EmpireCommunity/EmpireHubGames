@@ -19,6 +19,7 @@ const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
+const Cards := preload("res://shared/cards.gd")
 
 var _failures := 0
 
@@ -41,6 +42,8 @@ func _run() -> void:
 	_test_pool_panel()
 	_test_seats()
 	_test_duplas()
+	_test_cards()
+	await _test_card_cache()
 	await _test_duplas_table()
 	_test_trays()
 	_test_ball_at_rest()
@@ -59,6 +62,46 @@ func _check(condition: bool, what: String) -> void:
 	if not condition:
 		_failures += 1
 		printerr("FAIL: " + what)
+
+
+## Every card of the two games is read for what it is, and nothing else passes for a card.
+func _test_cards() -> void:
+	for suit: String in Cards.SUITS:
+		for rank: String in Cards.RANKS:
+			var what := Cards.parse(rank + suit)
+			_check(what["kind"] == "french" and what["rank"] == rank and what["suit"] == suit,
+					"a French card: " + rank + suit)
+	for colour in 4:
+		for value: String in Cards.VALUES:
+			var what := Cards.parse("%d-%s" % [colour, value])
+			_check(what["kind"] == "discard" and what["colour"] == colour and what["value"] == value,
+					"a discard card: %d-%s" % [colour, value])
+	_check(Cards.parse("wild")["kind"] == "wild" and Cards.parse("wild4")["value"] == "wild4", "the wilds")
+	_check(Cards.parse("")["kind"] == "back", "no card is the back")
+	for bad: String in ["8x", "1d", "11d", "d7", "4-1", "1-10", "-1", "wild5", "7dd", "10", "d", "1-"]:
+		_check(Cards.parse(bad)["kind"] == "", "not a card: " + bad)
+
+
+## One texture per card and size; what no card shows any more is dropped.
+func _test_card_cache() -> void:
+	var art: Node = Cards.new()
+	root.add_child(art)
+	art.fit(2.0)
+	var first: Dictionary = art.face("7d", 60.0)
+	var again: Dictionary = art.face("7d", 60.0)
+	_check(first["key"] == again["key"] and art.get_child_count() == 1, "a card is baked once")
+	_check(first["texture"].get_width() == 240, "at twice its size on screen")
+	for card: String in ["", "Ks", "2-7", "0-skip", "3-reverse", "1-draw2", "wild", "wild4", "not a card"]:
+		art.face(card, 60.0)
+	await process_frame
+	await process_frame
+	art.keep({first["key"]: true})
+	await process_frame
+	_check(art.get_child_count() == 2, "what is not shown is freed, the back stays")
+	_check(not art.fit(2.0) and art.fit(3.0), "a new scale drops the textures, the same one does not")
+	await process_frame
+	_check(art.get_child_count() == 0, "all of them")
+	art.queue_free()
 
 
 ## What sets Relâmpago and Bloqueio apart is kept by the table: the two clocks and who passed.

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Cards drawn in code for truco and the discard game (`godot/shared/cards.gd`, `card_view.gd`): French faces with a large
+  index and suits told apart by shape, the back, and the discard faces with leaf, drop, sun and flame. No image file.
 - The web build carries `index.wasm.br` (Brotli 11): the hub server sends the engine at about 6.8 MB.
 
 ### Fixed
