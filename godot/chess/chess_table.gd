@@ -6,6 +6,7 @@ const Model := preload("res://chess/model.gd")
 const Piece := preload("res://chess/piece.gd")
 const Geometry := preload("res://shared/board_geometry.gd")
 const Wood := preload("res://shared/wood/wood.gd")
+const Ending := preload("res://shared/wood/ending.gd")
 
 # Safe areas. WIDE: the board in the middle, what was taken at its left, the other player's slips and your sheet at its
 # right. Upright, the height follows the canvas (_design_size).
@@ -57,6 +58,8 @@ var _press := {}
 var _promoting: Array = [] # the promotions of the pawn being moved, while this person chooses
 var _sent := {} # move waiting for the server
 var _dragged := false # the sent piece already stands at its destination
+var _ending := Ending.new()
+var _paper_up := false # the paper of the end says how it ended
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _taken_square := -1 # where a move shown without motion took a piece, marked until the next update
 var _over_square := -1 # the offered square under a dragged piece
@@ -72,6 +75,13 @@ func _ready() -> void:
 	super()
 	_bold.base_font = Wood.FACE
 	_bold.variation_embolden = 0.0
+	add_child(_ending)
+
+
+func before_update(message: Dictionary) -> void:
+	super(message)
+	_ending.stop()
+	_paper_up = false
 
 
 ## The clocks are the only thing that moves on its own: redraw when the second shown changes, not every frame.
@@ -174,17 +184,63 @@ func _on_settled() -> void:
 	_redraw()
 
 
-func _end_pause() -> float:
-	return 0.2
+## The end on the wooden table (shared/wood/ending.gd), once the last move is at rest; no shared effect.
+func _play_end() -> void:
+	if _replayed:
+		_throw_end(_settle_round, false)
+		return
+	var delay := (_rest_at - Time.get_ticks_msec()) / 1000.0
+	if delay <= 0.0:
+		_throw_end(_settle_round, not _reduced)
+	else:
+		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round, not _reduced))
 
 
-## The winner's half of the board.
-func _winner_spot(seat: int) -> Vector2:
-	if _view.is_empty() or seat < 0:
-		return super(seat)
-	var side := "w" if _view["white"] == seat else "b"
+func _throw_end(round_id: int, motion: bool) -> void:
+	if round_id != _settle_round or _result.is_empty():
+		return
+	var outcome := "" # "" while only watching
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			outcome = entry["outcome"]
+	var moment := "win" if _winner_seat() >= 0 else "tie"
+	if outcome != "":
+		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
 	var cell: float = _metrics["cell"]
-	return _metrics["origin"] + Vector2(cell * 4.0, cell * (6.0 if side == _bottom_side() else 2.0))
+	var piece := _end_piece()
+	var others := []
+	if piece != null:
+		piece.z_index = 9
+		others = _nodes.values().filter(func(node: Node2D) -> bool:
+			return node != piece and node.position.distance_to(piece.position) < cell * 1.5)
+	var options := {"piece": piece, "others": others, "small": _end_reason(), "motion": motion,
+			"room": _design_size().x - 40.0, "reach": Vector2(0.45, 0.7) * cell}
+	if not _replayed:
+		options["sound"] = _sounds.play.bind(moment)
+	_paper_up = true
+	_ending.play(moment, _end_words(outcome), _end_at(), options)
+	_redraw()
+
+
+## On the half of the board away from where it was decided, so that the position is still read.
+func _end_at() -> Vector2:
+	var cell: float = _metrics["cell"]
+	var centre: Vector2 = _metrics["origin"] + Vector2.ONE * cell * 4.0
+	if _view.is_empty() or _view["last"].is_empty():
+		return centre
+	return centre + Vector2(0, cell * (1.8 if _center(_view["last"][1]).y < centre.y else -1.8))
+
+
+## How it ended, under the words of who won.
+func _end_reason() -> String:
+	var end: String = _view.get("end", "")
+	if end == "mate":
+		return "Xeque-mate"
+	if ENDS.has(end):
+		return ENDS[end][1]
+	if _result["reason"] == "timeout" and _winner_seat() < 0:
+		return "Tempo esgotado, sem peças para dar mate"
+	return ENDED.get(_result["reason"], "")
 
 
 ## The piece that gave mate.
@@ -216,6 +272,7 @@ func _refresh(_animate: bool) -> void:
 	_busy = false
 	_sync_pieces({}, false)
 	_redraw()
+	_ending.place(_end_at())
 
 
 func _on_table_changed() -> void:
@@ -459,6 +516,8 @@ func _takes_in_passing(from: int, to: int) -> bool:
 ## What the sheet says: the line in large, the one in small ("" for none).
 func _said() -> Array:
 	var seat: int = _view["white" if _bottom_side() == "w" else "black"]
+	if _paper_up:
+		return ["", ""]
 	var winner := "" if _busy else _winner(22.0, 150.0)
 	if not _busy and ENDS.has(_view["end"]) and _view["end"] != "mate":
 		return ENDS[_view["end"]]
