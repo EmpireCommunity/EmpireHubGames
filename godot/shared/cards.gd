@@ -211,6 +211,8 @@ static func _discard(canvas: CanvasItem, colour: int, value: String, pixels: flo
 	_value(canvas, Vector2(50, 73), value, 1.0, deep, pixels)
 	colour_symbol(canvas, colour, Vector2(79, 20), 24.0, mark, ground)
 	_value(canvas, Vector2(22, 20), value, 0.42, mark, pixels)
+	# Also under the value: in a tight hand the left edge is all that shows, and the shape must show with it.
+	colour_symbol(canvas, colour, Vector2(13, 43), 15.0, mark, ground)
 	colour_symbol(canvas, colour, Vector2(50, 123), 17.0, mark, ground)
 
 
