@@ -8,6 +8,7 @@ static func run(runner: SceneTree) -> void:
 	await _end_said_once(runner)
 	await _truco_iron_card(runner)
 	await _chair_changes_hands(runner)
+	await _nothing_covers(runner)
 
 
 static func _won() -> Dictionary:
@@ -108,4 +109,30 @@ static func _chair_changes_hands(runner: SceneTree) -> void:
 	runner._check(capote._place_of(1) == "bottom" and capote._shown["cards"] == ["2h", "6c"],
 			"capote: the played card leaves from the same place: %s" % str(capote._shown["cards"]))
 	capote.queue_free()
+	await runner.process_frame
+
+
+## A call leaves out the plate under it, stays off the last trick, and the end's words stay off Duno's hands.
+static func _nothing_covers(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_update(runner._truco_update(1, runner._truco_view(), runner._truco_secret(null)))
+	var plate: Rect2 = truco._metrics["chips"]["top"]
+	runner._check(not truco._under_call(plate), "no call, the plate is drawn")
+	truco._show_raise(1, 3, true)
+	runner._check(truco._under_call(plate), "the plate under TRUCO! is left out")
+	truco.queue_free()
+
+	var capote: Node2D = load("res://capote/capote.tscn").instantiate()
+	runner.root.add_child(capote)
+	capote.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	capote.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, null))
+	capote._shown["cards"] = []
+	capote._shown["trick"] = [{"seat": 1, "card": "Ks"}]
+	runner._check(capote._call_spot() == capote._metrics["hand"], "the call leaves the last trick in sight")
+	capote.queue_free()
+
+	var duno: Node2D = runner._discard_scene()[0]
+	duno.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"])))
+	runner._check(duno._hands_top() >= duno._design_size().y / 2.0 + 40.0, "the hands start below the end's words")
+	duno.queue_free()
 	await runner.process_frame

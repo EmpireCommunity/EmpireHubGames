@@ -632,6 +632,12 @@ func _reveal_top() -> float:
 	return _metrics["top"].y + CardView.size_of(_metrics["top_card"]).y / 2.0 + 22.0
 
 
+## Where the hands start: under the line that says how it ended, and clear of the end effect's words, which stand in
+## the middle of the table (effects.gd).
+func _hands_top() -> float:
+	return maxf(_reveal_top() + 22.0, _design_size().y / 2.0 + 40.0)
+
+
 ## When the match ends, what each one held, the winner first and marked; in a tie, those who tied.
 func _draw_reveal(canvas: Node2D) -> void:
 	var rows: Array = _shown["reveal"].duplicate()
@@ -643,7 +649,7 @@ func _draw_reveal(canvas: Node2D) -> void:
 	var tied: Array = _result.get("seats", []).filter(func(entry: Dictionary) -> bool: return entry["outcome"] == "draw") \
 			.map(func(entry: Dictionary) -> int: return int(entry["seat"]))
 	var design := _design_size()
-	var top := _reveal_top() + 22.0
+	var top := _hands_top()
 	var high := minf(72.0, (design.y - top - 16.0) / rows.size())
 	var mini := (high - 6.0) / 1.4
 	var width := minf(design.x - 16.0, 520.0)

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Card games: the end's words no longer cover Duno's winner row, capote's call stays off the last trick, and truco
+  leaves out the plate that lies under a call.
 - Pool on a phone: with the controls gone the table takes the middle. Domino: the turn line and the sentence stay
   clear of the raised tiles.
 - Ludo: the pawns that arrived stay inside their own colour's triangle, and the board keeps a margin on a phone.
