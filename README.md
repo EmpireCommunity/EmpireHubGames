@@ -34,6 +34,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/main.gd` | Carregador: troca de cena a cada `load` |
 | `godot/baked.gd` | O que não se mexe (mesa, tabuleiro) desenhado uma vez numa textura e redesenhado só ao mudar de tamanho. O projeto usa `low_processor_mode`: um quadro só é desenhado quando algo muda |
 | `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente, texto e relógios), o tabuleiro 8x8 de damas e xadrez (`board.gd`, `board_geometry.gd`), os sons (`sounds.gd`) e a paleta |
+| `godot/shared/effects.gd` | Os efeitos comuns às mesas (vez, captura, ponto, vitória, derrota, empate), com o som de cada um: `play(momento, onde, opções)`. A linguagem está em [`DESIGN.md`](DESIGN.md) |
 | `godot/shared/cards.gd`, `card_view.gd` | As cartas de baralho e do jogo de descarte, desenhadas em código e guardadas em textura uma vez por tamanho |
 | `godot/truco/` | Cena do truco, 1 x 1 e duplas: mão, vira e manilha, vazas, valor da mão, pedidos de aumento, mão de onze e de ferro, carta coberta. A base das mesas de cartas (lugares, cartas em movimento, botões, chamada) está em `shared/card_table.gd` |
 | `godot/capote/` | Cena do capote, de 2 a 6 lugares: palpites de 0 a 3 vazas, a vaza no meio, o que cada lugar fez contra o que disse e os erros. |
