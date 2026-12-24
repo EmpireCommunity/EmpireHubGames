@@ -24,7 +24,7 @@ export type PoolIntent =
  * What the other seat sees while a move is prepared. `power` 0 is an aim before the cue is pulled; `cue` is the spot
  * where the cue ball is being placed with ball in hand.
  */
-export type PoolPreview = Shot & { cue?: { x: number; y: number } };
+export type PoolPreview = Shot & { calledPocket?: number; cue?: { x: number; y: number } };
 
 export interface Track {
   n: number;
@@ -46,8 +46,13 @@ export type FoulCode =
   | "rebreak";
 
 export type PoolEvent =
-  | { type: "shot"; seat: Seat; durationMs: number; tracks: Track[] }
-  | { type: "foul"; seat: Seat; code: FoulCode };
+  | { type: "shot"; seat: Seat; durationMs: number; tracks: Track[]; calledPocket?: number }
+  | { type: "foul"; seat: Seat; code: FoulCode }
+  /** Regra brasileira: a tie after the last ball; `seat` was drawn to play the black. */
+  | { type: "tiebreak"; seat: Seat };
+
+/** How a match was won at the table; see the README. Resignation and timeout are only in the result's `reason`. */
+export type Ended = "eight_early" | "eight_wrong_pocket" | "eight_with_foul" | "third_foul" | "points" | "cleared";
 
 export type Group = "solids" | "stripes";
 /** "kitchen" is behind the head string; "d" is the half circle of Regra brasileira. */
@@ -77,6 +82,9 @@ export interface PoolState {
   /** Bola 8 only; null while the table is open. */
   groups: { seat: Seat; group: Group }[] | null;
   result: MatchResult | null;
+  ended?: Ended;
+  /** Regra brasileira: the black is back after a tie; the first pot of it or the first foul ends the match. */
+  decider?: boolean;
   /** Bola 9: consecutive fouls of each seat. */
   fouls?: { seat: Seat; count: number }[];
   /** Regra brasileira. */
@@ -92,6 +100,8 @@ export interface PoolPublicView {
   breaking: boolean;
   ballInHand: BallInHand;
   groups: PoolState["groups"];
+  /** Absent while the match goes on, and after a resignation or a timeout. */
+  ended?: Ended;
   /** Bola 8: balls of its own group each seat has off the table. Regra brasileira: points. Bola 9: always 0. */
   scores: SeatScore[];
   /** Bola 9 and Regra brasileira: the lowest ball on the table. */

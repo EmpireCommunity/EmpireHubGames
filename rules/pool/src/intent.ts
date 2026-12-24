@@ -10,6 +10,9 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const hasOnly = (value: Record<string, unknown>, keys: readonly string[]): boolean =>
   Object.keys(value).every((key) => keys.includes(key));
 
+/** One of the six pockets. */
+const isPocket = (value: unknown): value is number => within(value, 0, 5) && Number.isInteger(value);
+
 const onTable = (x: unknown, y: unknown): boolean => within(x, 0, TABLE_WIDTH) && within(y, 0, TABLE_HEIGHT);
 
 /** Angle, power and spin rebuilt from untrusted values; null when a range is wrong. Power may be 0 here. */
@@ -22,10 +25,12 @@ function parseAim(angle: unknown, power: unknown, spin: unknown): Shot | null {
 
 /** Strict parse of an untrusted preview, shape and ranges only; where the cue ball may go depends on the state. */
 export function parsePreview(raw: unknown): PoolPreview | null {
-  if (!isObject(raw) || !hasOnly(raw, ["angle", "power", "spin", "cue"])) return null;
-  const aim = parseAim(raw.angle, raw.power, raw.spin);
-  const { cue } = raw;
-  if (!aim || cue === undefined) return aim;
+  if (!isObject(raw) || !hasOnly(raw, ["angle", "power", "spin", "calledPocket", "cue"])) return null;
+  const parsed = parseAim(raw.angle, raw.power, raw.spin);
+  const { calledPocket, cue } = raw;
+  if (!parsed || (calledPocket !== undefined && !isPocket(calledPocket))) return null;
+  const aim = calledPocket === undefined ? parsed : { ...parsed, calledPocket };
+  if (cue === undefined) return aim;
   if (!isObject(cue) || !hasOnly(cue, ["x", "y"]) || !onTable(cue.x, cue.y)) return null;
   return { ...aim, cue: { x: cue.x as number, y: cue.y as number } };
 }
@@ -45,5 +50,5 @@ export function parseIntent(raw: unknown): PoolIntent | null {
   if (!aim || aim.power === 0) return null;
   const shot = { type, ...aim } as const;
   if (calledPocket === undefined) return shot;
-  return within(calledPocket, 0, 5) && Number.isInteger(calledPocket) ? { ...shot, calledPocket } : null;
+  return isPocket(calledPocket) ? { ...shot, calledPocket } : null;
 }

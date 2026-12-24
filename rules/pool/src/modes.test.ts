@@ -135,6 +135,15 @@ describe("bola 9", () => {
     const after = play(state, strike(toCorner, 0.5));
     expect(rules.result(after.state)?.reason).toBe("normal");
     expect(outcomes(after.state)).toEqual(["win", "loss"]);
+    expect(rules.publicView(after.state).ended).toBe("cleared");
+  });
+
+  it("loses on a third foul that also drops the 9, which is spotted", () => {
+    const twice = { fouls: [{ seat: 0, count: 2 }, { seat: 1, count: 0 }] };
+    const after = play(position("bola-9", [cueInLine, inLine(9), ball(1, 300, 300)], twice), strike(toCorner));
+    expect(outcomes(after.state)).toEqual(["loss", "win"]);
+    expect(find(after.state, 9)).toMatchObject({ x: 1500, y: 500 });
+    expect(rules.publicView(after.state).ended).toBe("third_foul");
   });
 
   it("spots the 9 potted on a foul, with the ball in hand for the opponent", () => {
@@ -166,7 +175,9 @@ describe("bola 9", () => {
     expect(once).toMatchObject({ turn: 1, ballInHand: "anywhere" });
     expect(once.fouls?.[0]).toEqual({ seat: 0, count: 1 });
     const state = position("bola-9", balls, { fouls: [{ seat: 0, count: 2 }, { seat: 1, count: 0 }] });
-    expect(rules.result(rules.timeout(state, 0, ctx).state)?.reason).toBe("timeout");
+    const out = rules.timeout(state, 0, ctx).state;
+    expect(rules.result(out)?.reason).toBe("timeout");
+    expect(rules.publicView(out)).not.toHaveProperty("ended");
   });
 });
 
@@ -284,16 +295,68 @@ describe("regra brasileira", () => {
   ])("%s", (_name, before, expected) => {
     const after = play(position("regra-brasileira", black, { points: before }), strike(toCorner));
     expect(outcomes(after.state)).toEqual(expected);
+    expect(rules.publicView(after.state).ended).toBe("cleared");
   });
 
   it("goes to the black alone on a tie, drawn by lot", () => {
     const after = play(position("regra-brasileira", black, { points: points(3, 10) }), strike(toCorner));
     expect(rules.result(after.state)).toBeNull();
-    expect(after.state).toMatchObject({ breaking: true, ballInHand: "d", stage: "start" });
+    expect(after.state).toMatchObject({ breaking: false, decider: true, ballInHand: "d", stage: "start" });
+    expect(after.events.at(-1)).toEqual({ type: "tiebreak", seat: after.state.turn });
+    expect(rules.publicView(after.state)).not.toHaveProperty("ended");
     expect(after.state.balls.map((entry) => entry.n).sort()).toEqual([0, 7]);
     expect(find(after.state, 7)).toEqual({ n: 7, ...SPOTS[7] });
     expect(inD(find(after.state, 0)!)).toBe(true);
     expect([0, 1]).toContain(after.state.turn);
+  });
+
+  // Regression: the decider was judged as a break, so potting the black was undone as a "rebreak".
+  it("ends the decider on the first legal pot of the black", () => {
+    const tie = play(position("regra-brasileira", black, { points: points(3, 10) }), strike(toCorner));
+    const after = play({ ...tie.state, balls: black }, strike(toCorner));
+    expect(fouls(after.events)).toEqual([]);
+    expect(rules.result(after.state)?.seats.map((entry) => entry.score).sort()).toEqual([10, 17]);
+    expect(outcomes(after.state)![tie.state.turn]).toBe("win");
+    expect(rules.publicView(after.state).ended).toBe("cleared");
+  });
+
+  const decider = (balls: Ball[]) => position("regra-brasileira", balls, { decider: true, points: points(10, 10) });
+
+  it.each([
+    ["no contact", "no_contact", Math.PI, 0.1, 0],
+    // Follow takes the cue ball in after the black.
+    ["a scratch with the black down", "scratch", toCorner, 0.8, 1],
+  ] as const)("gives the decider to the opponent on a foul: %s", (_name, code, angle, power, follow) => {
+    const after = play(decider(black), { ...strike(angle, power), spin: { x: 0, y: follow } });
+    expect(fouls(after.events)).toEqual([code]);
+    expect(scores(after.state)).toEqual([10, 17]);
+    expect(outcomes(after.state)).toEqual(["loss", "win"]);
+  });
+
+  it("passes the turn in the decider on a plain miss", () => {
+    const after = play(decider([ball(0, 900, 500), ball(7, 1000, 500)]), strike(0, 0.1));
+    expect(fouls(after.events)).toEqual([]);
+    expect(after.events.map((event) => event.type)).toEqual(["shot"]);
+    expect(rules.result(after.state)).toBeNull();
+    expect(after.state).toMatchObject({ turn: 1, decider: true });
+  });
+
+  it.each([
+    [7, [7], 7],
+    [6, [6, 7], 27],
+    [5, [5, 6, 7], 46],
+  ])("goes on while the lead with the %s on is exactly the limit", (_on, numbers, limit) => {
+    // The one behind fouls with 3 points, and the 7 points leave the lead at the limit.
+    const balls = [ball(0, 900, 500), ...numbers.map(far)];
+    const state = position("regra-brasileira", balls, { turn: 1, points: points(3 + limit - 7, 3) });
+    const after = play(state, strike(Math.PI, 0.05));
+    expect(scores(after.state)).toEqual([3 + limit, 3]);
+    expect(rules.result(after.state)).toBeNull();
+  });
+
+  it("gives the other player a fresh break on timeout after retakes", () => {
+    const state = position("regra-brasileira", black, { breaking: true, ballInHand: "d", retakes: 2 });
+    expect(rules.timeout(state, 0, ctx).state).toMatchObject({ turn: 1, breaking: true, ballInHand: "d", retakes: 0 });
   });
 
   it.each([
@@ -307,6 +370,7 @@ describe("regra brasileira", () => {
     const after = play(state, strike(Math.PI, 0.05));
     expect(outcomes(after.state)).toEqual(["win", "loss"]);
     expect(rules.result(after.state)!.seats.map((entry) => entry.score)).toEqual([ahead + 7, behind]);
+    expect(rules.publicView(after.state).ended).toBe("points");
   });
 
   it("passes the turn with the cue ball in the D on timeout", () => {

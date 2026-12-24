@@ -4,9 +4,10 @@
 
 ### Added
 
+- Pool rules: the called pocket in the preview and in the shot event, a `tiebreak` event, and `ended` in the view
+  to say how the match was decided.
 - One family of table sounds for the eight games: new names for dealing, card, piece, last seconds, call,
   refused, button, end of round, win, loss and tie, levelled per file, with priorities when all voices are busy.
-
 - Capote table (`godot/capote`), 2 to 6 seats: bids of 0 to 3, the trick in the middle, each seat's tricks against its
   bid and its errors, and the word at the end of a hand and of who is out.
 - Capote rules (`rules/capote`): bid your tricks and pay the difference, with the truco deck, 2 to 6 seats, with a
@@ -15,13 +16,14 @@
 ### Changed
 
 - Captures and points no longer sound like casino chips.
-
 - The discard game has its name, "Duno - Last Card", in place of the working title.
 - Chess and checkers on a narrow canvas: a thin frame and squares of 44 px on a 360 px phone.
 - Truco and the discard game: a long name in a side plate takes two lines.
 
 ### Fixed
 
+- Pool, Regra brasileira: the black of a tie is no longer judged as a break; its first legal pot or the first foul
+  ends the match.
 - Pool and truco say who won when the match ends.
 - No text on any table is under 12 px, the winner's name is no longer cut beside empty room, and the line that names them
   stays clear of the board.
