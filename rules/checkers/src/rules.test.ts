@@ -307,3 +307,20 @@ describe("a whole match", () => {
     }
   });
 });
+
+describe("who opens", () => {
+  it.each(["brasileira", "relampago", "perde-ganha"] as const)("gives white to `first` in %s", (mode) => {
+    const { state } = rules.init({ mode, seats: [3, 1], first: 3 }, ctx);
+    expect(rules.publicView(state)).toMatchObject({ white: 3, black: 1 });
+    expect(rules.toAct(state)).toEqual([3]);
+  });
+
+  it("is the lowest chair without `first`", () => {
+    const { state } = rules.init({ mode: "brasileira", seats: [3, 1] }, ctx);
+    expect(rules.publicView(state)).toMatchObject({ white: 1, black: 3 });
+  });
+
+  it("refuses a `first` that is not seated", () => {
+    expect(() => rules.init({ mode: "brasileira", seats: [0, 1], first: 2 }, ctx)).toThrow("invalid checkers setup");
+  });
+});

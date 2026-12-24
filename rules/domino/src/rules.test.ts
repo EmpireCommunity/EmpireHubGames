@@ -270,3 +270,16 @@ describe("timeout", () => {
     expect(rules.timeout(state, 1, ctx)).toEqual({ state, events: [] });
   });
 });
+
+describe("`first` of a series", () => {
+  it("changes nothing: the tiles decide who opens", () => {
+    for (const first of [0, 1]) {
+      const plain = rules.init({ mode: "block", seats: [0, 1] }, seeded(11));
+      expect(rules.init({ mode: "block", seats: [0, 1], first }, seeded(11))).toEqual(plain);
+    }
+  });
+
+  it("is refused when not seated", () => {
+    expect(() => rules.init({ mode: "block", seats: [0, 1], first: 2 }, seeded(11))).toThrow("invalid domino setup");
+  });
+});
