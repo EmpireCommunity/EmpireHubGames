@@ -684,7 +684,7 @@ func _end_at() -> Vector2:
 
 
 func _row_step() -> float:
-	return 40.0 if _pairs() else 52.0
+	return 36.0 if _pairs() else 52.0
 
 
 func _reveal_panel() -> Rect2:
@@ -730,7 +730,7 @@ func _build_reveal() -> void:
 			var node := TileView.new(_art)
 			node.set_values(held[j])
 			node.position = Vector2(row.position.x + names + step * (j + 0.5), row.get_center().y)
-			node.rest_width = minf(step - 2.0, 20.0 if not _pairs() else 18.0)
+			node.rest_width = minf(step - 2.0, 20.0 if not _pairs() else 15.0)
 			node.scale = TileView.scale_for(node.rest_width)
 			_overlay.add_child(node)
 			_reveal_nodes.append(node)
