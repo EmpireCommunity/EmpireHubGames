@@ -51,11 +51,8 @@ static func size_of(card_width: float) -> Vector2:
 func _draw() -> void:
 	var size := size_of(width)
 	var corner := -size / 2.0
-	var drop := Vector2(1.5, 2.5).lerp(Vector2(6, 11), lift).rotated(-rotation)
+	art.shadow(self, Rect2(corner, size), lift, rotation)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(Palette.INK, lerpf(0.45, 0.3, lift))
-	box.set_corner_radius_all(maxi(1, roundi(width * Cards.RADIUS / Cards.SIZE.x)))
-	draw_style_box(box, Rect2(corner + drop, size))
 	var baked: Dictionary = art.face(card, width)
 	art_key = baked["key"]
 	# On whole pixels of the canvas, or the face is blurred between them.
