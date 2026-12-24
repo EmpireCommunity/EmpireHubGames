@@ -2,7 +2,7 @@ import type { GameRules, MatchResult, ModeSpec, Seat, Transition } from "@empire
 
 import { isKing, legalMoves, playMove, START } from "./board.ts";
 import type { BoardMove } from "./board.ts";
-import { holdsDiagonal, isDraw } from "./draws.ts";
+import { drawReason, holdsDiagonal } from "./draws.ts";
 import { parseIntent } from "./intent.ts";
 import type { CheckersEvent, CheckersPublicView, CheckersState, Color, Mode, Move, Path } from "./types.ts";
 
@@ -67,14 +67,20 @@ function perform(state: CheckersState, seat: Seat, move: BoardMove): Step {
     diagonalPlies: !materialChanged && holdsDiagonal(board) ? state.diagonalPlies + 1 : 0,
   };
 
+  const events: CheckersEvent[] = [{ type: "move", ...copyMove(lastMove) }];
+
   // A side with no piece has no move either. In perde-ganha, being that side wins.
   if (legalMoves(board, turn).length === 0) {
     const winner = state.mode === "perde-ganha" ? seatOf(next, turn) : seat;
     next.result = finished(next, "normal", winner);
-  } else if (isDraw(next)) {
-    next.result = finished(next, "draw", null);
+  } else {
+    const reason = drawReason(next);
+    if (reason) {
+      next.result = finished(next, "draw", null);
+      events.push({ type: "draw", reason });
+    }
   }
-  return { state: next, events: [{ type: "move", ...copyMove(lastMove) }] };
+  return { state: next, events };
 }
 
 export const rules: GameRules<CheckersState, CheckersPublicView, null, CheckersEvent, Path[]> = {

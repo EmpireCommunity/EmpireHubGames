@@ -4,6 +4,8 @@
 
 ### Added
 
+- Checkers: the move that draws a match says which rule did it, in a `draw` event (`repetition`, `king_moves`,
+  `material` or `endgame`).
 - Pool rules: the called pocket in the preview and in the shot event, a `tiebreak` event, and `ended` in the view
   to say how the match was decided.
 - One family of table sounds for the eight games: new names for dealing, card, piece, last seconds, call,
@@ -22,6 +24,7 @@
 
 ### Fixed
 
+- Dominoes in Duplas: the next hand starts with a full clock, also when whoever closed the last one opens it.
 - Pool, Regra brasileira: the black of a tie is no longer judged as a break; its first legal pot or the first foul
   ends the match.
 - Pool and truco say who won when the match ends.

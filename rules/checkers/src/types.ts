@@ -21,7 +21,10 @@ export interface Move {
   promoted: boolean;
 }
 
-export type CheckersEvent = { type: "move" } & Move;
+/** The article that drew it: see the package README. */
+export type DrawReason = "repetition" | "king_moves" | "material" | "endgame";
+
+export type CheckersEvent = ({ type: "move" } & Move) | { type: "draw"; reason: DrawReason };
 
 export interface CheckersState {
   mode: Mode;

@@ -8,7 +8,11 @@ Capote para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.
 - Depois da terceira vaza, cada um soma a diferença entre o palpite e o que fez. Com 4 erros, capotou e sai. Vence quem sobrar; se todos saírem na mesma mão, vence quem tiver menos erros, e empate em menos erros é empate.
 - A pontuação do resultado são os erros: menor é melhor.
 - Quem abandona sai e perde; a mão nunca é mostrada, e o palpite e a carta na mesa deixam de valer.
-- Tempo esgotado: palpite 0 para quem não disse; na vez de jogar, a carta mais fraca.
+- Tempo esgotado: palpite 0 para quem não disse; na vez de jogar, a carta mais fraca (entre duas de mesma força, a primeira distribuída). Três vezes seguidas sem jogar liberam o lugar, o que conta como abandono; um palpite perdido no tempo também conta.
+- Quem capotou continua sentado, assistindo, e já está derrotado. Entre os derrotados, a ordem é a dos erros, não a de quem saiu primeiro.
+- A abertura passa a cada mão para o lugar seguinte ainda na partida. Se quem abre sair, começa o seguinte; se o líder sair no meio da vaza, a liderança passa a quem jogou a primeira carta que resta, e um empate a mantém com essa pessoa.
+- No empate com 3 ou mais, só os que têm menos erros empatam; os outros perdem.
+- Com `spoken`, se alguém sair, o palpite dele deixa de valer, a soma pode voltar a 3 e os palpites já ditos não se reabrem.
 
 ## Ajustes
 

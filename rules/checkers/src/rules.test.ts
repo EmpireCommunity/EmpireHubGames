@@ -187,6 +187,21 @@ describe("winning", () => {
     expect(outcomes(after.state)).toEqual(expected);
   });
 
+  it.each([
+    ["brasileira", ["win", "loss"]],
+    ["perde-ganha", ["loss", "win"]],
+  ] as const)("in %s, by the move played at the end of the time", (mode, expected) => {
+    expect(outcomes(rules.timeout(position({ w: "c3", b: "d4" }, { mode }), 0, ctx).state)).toEqual(expected);
+  });
+
+  it("counts before a draw limit reached on the same move", () => {
+    // The fifteenth king-only move also leaves h2 without a move.
+    const positions = Array.from({ length: 30 }, (_, i) => `earlier ${i}`);
+    const after = applied(position({ W: "a1", w: "g1", b: "h2" }, { positions }), "a1 b2");
+    expect(outcomes(after.state)).toEqual(["win", "loss"]);
+    expect(after.events).toHaveLength(1);
+  });
+
   it.each(["brasileira", "relampago", "perde-ganha"] as const)("goes to the player who stays in %s", (mode) => {
     const state = position({ w: "c3", b: "f6" }, { mode });
     const left = rules.forfeit(state, 0, ctx);
@@ -252,7 +267,9 @@ describe("draws", () => {
     ["three kings against one, 15 moves", { W: "c1 e1 g1", B: "f8" }, 30, 0],
     ["three kings against one on the long diagonal, 5 moves", { W: "c1 e1 g1", B: "h8" }, 30, 10],
     ["four pieces with kings on both sides, 30 moves", mixed, 60, 0],
+    ["five pieces with kings on both sides, 30 moves", { ...mixed, w: "h2 h4" }, 60, 0],
     ["six pieces with kings on both sides, 60 moves", { ...mixed, w: "h2 h4", b: "a7 a5" }, 120, 0],
+    ["seven pieces with kings on both sides, 60 moves", { ...mixed, w: "h2 h4", b: "a7 a5 b8" }, 120, 0],
   ])("draws %s", (_name, pieces, limit, diagonal) => {
     // One of the two counters is about to reach its limit; the other stays well short of its own.
     const at = (short: number) =>
@@ -270,12 +287,61 @@ describe("draws", () => {
   it("does not apply the lone king endings in perde-ganha", () => {
     const state = position({ W: "c1 e1", B: "f8" }, { mode: "perde-ganha", quietPlies: 20 });
     expect(rules.result(applied(state, "c1 d2").state)).toBeNull();
+    const three = position({ W: "c1 e1 g1", B: "h8" }, { mode: "perde-ganha", quietPlies: 29, diagonalPlies: 9 });
+    expect(rules.result(applied(three, "c1 d2").state)).toBeNull();
+  });
+
+  it("counts the long diagonal move by move", () => {
+    let state = position({ W: "c1 e1 g1", B: "h8" });
+    const moves = ["c1 d2", "h8 g7", "e1 f2", "g7 h8", "g1 h2", "h8 g7", "d2 c1", "g7 h8", "f2 e1", "h8 g7"];
+    for (const [ply, names] of moves.entries()) {
+      expect(rules.result(state)).toBeNull();
+      state = freeze(applied(state, names, ply % 2).state);
+    }
+    expect(rules.result(state)?.reason).toBe("draw");
+  });
+
+  it("starts the long diagonal count again when the lone king leaves it", () => {
+    const state = position({ W: "c1 e1 g1", B: "d4" }, { turn: "b", diagonalPlies: 9 });
+    const after = applied(state, "d4 c5", 1).state;
+    expect(after.diagonalPlies).toBe(0);
+    expect(rules.result(after)).toBeNull();
   });
 
   it("starts the material count again after a capture or a crowning", () => {
     const crowned = applied(position({ W: "a1", w: "c7", B: "h6" }, { quietPlies: 9 }), "c7 d8").state;
     expect(crowned.quietPlies).toBe(0);
     expect(rules.result(crowned)).toBeNull();
+  });
+});
+
+describe("why a match was drawn", () => {
+  const drawEvents = (state: CheckersState) => applied(state, "c1 d2").events.slice(1);
+  const current = `${boardOf({ W: "d2", B: "f8" })}b`;
+  const kingsOnly = Array.from({ length: 30 }, (_, i) => `earlier ${i}`);
+
+  it.each([
+    ["repetition", position({ W: "c1", B: "f8" }, { positions: [current, current] })],
+    ["king_moves", position({ W: "c1", w: "h2", B: "f8", b: "a7" }, { positions: kingsOnly })],
+    ["material", position({ W: "c1", w: "h2", B: "f8", b: "a7" }, { quietPlies: 59 })],
+    ["endgame", position({ W: "c1 e1", B: "f8" }, { quietPlies: 9 })],
+  ])("says %s after the last move", (reason, state) => {
+    expect(drawEvents(state)).toEqual([{ type: "draw", reason }]);
+  });
+
+  it.each([
+    ["repetition", { positions: [current, current] }],
+    ["king_moves", { positions: kingsOnly }],
+    ["material", { quietPlies: 59 }],
+  ])("keeps the %s draw in perde-ganha", (reason, counters) => {
+    const pieces: Pieces = reason === "repetition" ? { W: "c1", B: "f8" } : { W: "c1", w: "h2", B: "f8", b: "a7" };
+    expect(drawEvents(position(pieces, { mode: "perde-ganha", ...counters }))).toEqual([{ type: "draw", reason }]);
+  });
+
+  it("says nothing on a move that draws nothing, and also speaks after a timeout", () => {
+    expect(drawEvents(position({ W: "c1", B: "f8" }))).toEqual([]);
+    const state = position({ W: "c1", B: "f8" }, { quietPlies: 9 });
+    expect(rules.timeout(state, 0, ctx).events.map((event) => event.type)).toEqual(["move", "draw"]);
   });
 });
 

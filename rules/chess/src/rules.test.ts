@@ -173,6 +173,9 @@ describe("the end", () => {
     expect(rules.toAct(after.state)).toEqual([]);
     expect(rules.legalIntents(after.state, 0)).toBeNull();
     expect(rules.apply(after.state, 0, { type: "move", move: "a2a3" }, ctx)).toEqual({ ok: false, error: "illegal_move" });
+    // A late timer or a leave must not rewrite it.
+    expect(rules.timeout(after.state, 0, ctx)).toEqual({ state: after.state, events: [] });
+    expect(rules.forfeit(after.state, 1, ctx)).toEqual({ state: after.state, events: [] });
   });
 
   it.each([
@@ -199,6 +202,15 @@ describe("the end", () => {
     expect(rules.result(thrice)?.reason).toBe("draw");
   });
 
+  it("counts a position right after a double step that nobody can take en passant", () => {
+    const shuffle = "g1f3 g8f6 f3g1 f6g8";
+    expect(play(start(), `e2e4 e7e5 ${shuffle} ${shuffle}`).state.end).toBe("repetition");
+  });
+
+  it("starts the fifty moves again on a capture at the last moment", () => {
+    expect(play(position("7k/8/8/8/8/8/R5r1/K7 w - - 99 80"), "a2g2").state.end).toBeNull();
+  });
+
   it("forgets the positions after a capture or a pawn move", () => {
     const after = play(start(), "g1f3 g8f6 e2e4");
     expect(after.state.positions).toHaveLength(1);
@@ -223,11 +235,22 @@ describe("flag, leaving", () => {
     ["has a lone bishop against a pawn", "7k/7p/8/8/8/8/8/KB6 b - - 0 1", true],
     ["has two knights", "7k/8/8/8/8/8/8/KNN5 b - - 0 1", true],
     ["has both bishops", "7k/8/8/8/8/8/8/KBB5 b - - 0 1", true],
+    ["has a lone bishop against one of the other colour", "5b1k/8/8/8/8/8/8/KB6 b - - 0 1", true],
+    ["has a lone bishop against one of its own colour", "6bk/8/8/8/8/8/8/KB6 b - - 0 1", false],
   ])("black's time runs out and white %s", (_name, fen, wins) => {
     const state = position(fen);
     const after = rules.timeout(state, 1, ctx).state;
     expect(rules.result(after)?.reason).toBe("timeout");
     expect(outcomes(after)).toEqual(wins ? ["win", "loss"] : ["draw", "draw"]);
+  });
+
+  it("gives black with a lone knight the win over a white pawn when white's time runs out", () => {
+    const after = rules.timeout(position("7K/7P/8/8/8/8/8/kn6 w - - 0 1"), 0, ctx).state;
+    expect(outcomes(after)).toEqual(["loss", "win"]);
+  });
+
+  it("gives the game to a bare king when the other side leaves", () => {
+    expect(outcomes(rules.forfeit(position("7k/8/8/8/8/8/8/KQ6 w - - 0 1"), 0, ctx).state)).toEqual(["loss", "win"]);
   });
 
   it("ignores the time of the seat that is not to move", () => {
