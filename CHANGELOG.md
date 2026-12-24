@@ -4,6 +4,7 @@
 
 ### Added
 
+- Ludo rules (`rules/ludo`), `ludo` and `ludo-rapido`, with a recorded match for the table.
 - The web build carries `index.wasm.br` (Brotli 11): the hub server sends the engine at about 6.8 MB.
 
 ### Fixed
