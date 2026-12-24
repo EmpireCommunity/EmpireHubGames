@@ -304,7 +304,8 @@ export const rules: GameRules<TrucoState, TrucoPublicView, TrucoSeatView, TrucoE
     if (state.phase === "eleven") return perform(state, seat, { type: "decide", play: false }, ctx);
     const manilha = manilhaOf(state.vira);
     const strengths = cardsOf(state, seat)!.map((card) => strength(card, manilha));
-    const index = strengths.indexOf(Math.min(...strengths)) as Index;
+    // In the iron hand nobody sees their cards, so waiting must not pick a better one than playing would.
+    const index = isIron(state) ? 0 : (strengths.indexOf(Math.min(...strengths)) as Index);
     return perform(state, seat, { type: "play", index }, ctx);
   },
 

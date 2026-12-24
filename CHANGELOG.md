@@ -5,6 +5,7 @@
 ### Added
 
 - Truco Paulista rules (`rules/truco`), 1 x 1 and duplas, with a recorded match for the table.
+- Ludo rules (`rules/ludo`), `ludo` and `ludo-rapido`, with a recorded match for the table.
 - The web build carries `index.wasm.br` (Brotli 11): the hub server sends the engine at about 6.8 MB.
 
 ### Fixed

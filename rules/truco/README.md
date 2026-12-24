@@ -7,7 +7,7 @@ Truco Paulista para o contrato `GameRules` (`docs/specs/002-playable-activity/co
 - Mão de onze: joga por 3 ou corre e dá 1; só então os parceiros veem as cartas um do outro. Mão de ferro (11 a 11): ninguém vê as próprias cartas.
 - Carta coberta a partir da segunda vaza: não vence nada e nunca é revelada (o estado nem a guarda).
 - Partida até 12 pontos. Quem abandona leva o seu lado à derrota.
-- Tempo esgotado: joga a carta mais fraca aberta, corre do truco, corre na mão de onze.
+- Tempo esgotado: joga a carta mais fraca aberta (na mão de ferro, a primeira, qualquer que seja), corre do truco, corre na mão de onze.
 
 ## Privacidade
 

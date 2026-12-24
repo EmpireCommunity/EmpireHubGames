@@ -177,6 +177,35 @@ describe("tricks", () => {
     expect(state.points).toEqual([1, 0]);
   });
 
+  it.each([
+    ["the second", [["3s", "2s", "4s"], ["2h", "2d", "6h"]], 2],
+    ["the third", [["3s", "4s", "Ks"], ["2h", "6h", "Kh"]], 3],
+  ])("gives the hand to the winner of the first when %s ties", (_, hands, tricks) => {
+    let state = position(hands);
+    const events: TrucoEvent[] = [];
+    for (let trick = 0; trick < tricks; trick++) {
+      const leader = state.leader;
+      const step = act(state, [leader, play(0)], [leader === 0 ? 1 : 0, play(0)]);
+      state = step.state;
+      events.push(...step.events);
+    }
+    expect(events.filter((event) => event.type === "trick").at(-1)).toMatchObject({ winner: null });
+    expect(events.find((event) => event.type === "hand_end")).toEqual({ type: "hand_end", winner: 0, points: 1 });
+  });
+
+  it("ties when a partner and an opponent share the best rank", () => {
+    const hands = [["3s", "4s", "6s"], ["3h", "4h", "6h"], ["3c", "4c", "6c"], ["2d", "4d", "6d"]];
+    const { events } = act(position(hands), [0, play(0)], [1, play(0)], [2, play(0)], [3, play(0)]);
+    expect(events.at(-1)).toEqual({ type: "trick", winner: null, seat: null });
+  });
+
+  it("ties a trick with every card covered", () => {
+    const state = position([["7d", "4c"], ["Ks", "6d"]], { tricks: [0] });
+    const { events } = act(state, [0, play(0, true)], [1, play(0, true)]);
+    expect(events[2]).toEqual({ type: "trick", winner: null, seat: null });
+    expect(events[3]).toEqual({ type: "hand_end", winner: 0, points: 1 });
+  });
+
   it("scores nobody when all three tie", () => {
     const hands = [["3s", "2s", "As"], ["3h", "2h", "Ah"]];
     const moves: [Seat, TrucoIntent][] = [0, 1, 2].flatMap((): [Seat, TrucoIntent][] => [
@@ -291,6 +320,13 @@ describe("eleven", () => {
     expect(state.phase).toBe("eleven");
   });
 
+  it("leads to the iron hand when the side at eleven runs from ten", () => {
+    const { state } = act(position(HANDS, { points: [11, 10], phase: "eleven" }), [0, decide(false)]);
+    expect([state.points, state.phase, state.hand]).toEqual([[11, 11], "play", 2]);
+    expect(rules.publicView(state).iron).toBe(true);
+    expect(rules.seatView(state, 1)).toEqual({ hand: [null, null, null] });
+  });
+
   it("is asked when a side reaches eleven", () => {
     const { state } = act(position(HANDS, { points: [10, 2], raise: { by: 0, to: 3 }, phase: "raise" }), [1, run]);
     expect([state.points, state.phase, rules.toAct(state)]).toEqual([[11, 2], "eleven", [0]]);
@@ -326,6 +362,7 @@ describe("iron hand", () => {
     let state = iron(hands);
     for (let trick = 0; trick < 3; trick++) state = act(state, [0, play(0)], [1, play(0)]).state;
     expect([state.hand, state.phase, state.points]).toEqual([2, "play", [11, 11]]);
+    expect([state.leader, state.turn]).toEqual([1, 1]);
     expect(rules.seatView(state, 0)).toEqual({ hand: [null, null, null] });
   });
 });
@@ -371,6 +408,11 @@ describe("timeout", () => {
     const step = rules.timeout(position(HANDS), 0, ctx);
     expect(step.events).toEqual([{ type: "play", seat: 0, card: "4c" }]);
     expect(step.newTurn).toEqual({ delayMs: 0 });
+  });
+
+  it("plays the first card in the iron hand, whatever it is", () => {
+    const step = rules.timeout(position(HANDS, { points: [11, 11] }), 0, ctx);
+    expect(step.events).toEqual([{ type: "play", seat: 0, card: "3s" }]);
   });
 
   it("runs from a raise", () => {
@@ -488,7 +530,10 @@ describe("whole seeded matches", () => {
         for (const other of seats) {
           const seen = cardsIn(rules.seatView(state, other));
           const allowed = state.hands
-            .filter((hand) => hand.seat === other || (view.phase === "eleven" && hand.seat % 2 === other % 2))
+            .filter((hand) => {
+              const atEleven = view.phase === "eleven" && view.sides[other % 2]!.points === 11;
+              return hand.seat === other || (atEleven && hand.seat % 2 === other % 2);
+            })
             .flatMap((hand) => hand.cards);
           expect(seen.filter((card) => !allowed.includes(card))).toEqual([]);
           if (view.iron) expect(seen).toEqual([]);
