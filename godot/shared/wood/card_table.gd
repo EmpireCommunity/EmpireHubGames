@@ -33,6 +33,18 @@ func _ready() -> void:
 	add_child(_end_paper)
 
 
+## A sentence on one line, or broken near its middle when it does not fit.
+func _two_lines(said: String, size: float, room: float) -> PackedStringArray:
+	if _text_width(said, size) <= room:
+		return PackedStringArray([said])
+	var cut := said.rfind(" ", said.length() / 2 + 4)
+	if cut <= 0:
+		cut = said.find(" ")
+	if cut <= 0:
+		return PackedStringArray([said])
+	return PackedStringArray([said.left(cut), said.substr(cut + 1)])
+
+
 ## Where the paper at your side lies; each game says.
 func _sheet_box() -> Rect2:
 	var design := _design_size()
@@ -60,6 +72,20 @@ func before_update(message: Dictionary) -> void:
 
 func _put_paper_away() -> void:
 	_paper_words = {}
+	_end_paper.queue_redraw()
+
+
+## The canvas changed (a phone turned): the paper of the end is laid again where the new layout has it, at rest.
+func _set_visible_area(area: Rect2) -> void:
+	super(area)
+	if not _paper_words.is_empty():
+		_lay_paper()
+
+
+func _lay_paper() -> void:
+	_end_paper.position = _end_at()
+	_end_paper.rotation = -0.05
+	_end_paper.scale = Vector2.ONE
 	_end_paper.queue_redraw()
 
 
@@ -94,22 +120,19 @@ func _throw_paper(motion: bool) -> void:
 	_paper_words = {"title": _end_words(outcome), "why": ENDED.get(_result.get("reason", ""), ""),
 			"ink": CHOICE if moment == "win" else INK_WOOD}
 	var at := _end_at()
-	_end_paper.position = at
-	_end_paper.rotation = -0.05
-	_end_paper.scale = Vector2.ONE
-	_end_paper.queue_redraw()
+	_lay_paper()
 	_over.queue_redraw()
 	if not motion:
 		return
 	var card := _end_piece()
 	if card:
 		card.scale = Vector2.ONE * 1.35
-		card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_CUBIC) \
+		_feedback_tween(card).tween_property(card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_CUBIC) \
 				.set_ease(Tween.EASE_IN)
 		for other: Node2D in _end_neighbours(): # they give way to it
 			if other != card:
 				var aside := signf(other.position.x - card.position.x + 0.5) * 18.0
-				other.create_tween().tween_property(other, "position:x", other.position.x + aside, 0.16) \
+				_feedback_tween(other).tween_property(other, "position:x", other.position.x + aside, 0.16) \
 						.set_delay(0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_end_paper.position = at + Vector2(0, 90)
 	_end_paper.scale = Vector2.ONE * 1.25
@@ -168,7 +191,12 @@ func _status_pill(canvas: CanvasItem, _at: Vector2, text: String, _mine: bool, _
 	var box := _sheet_rect()
 	Wood.slip(canvas, box)
 	var at := Vector2(box.position.x + 14.0, box.position.y + (box.size.y / 2.0 if _buttons.is_empty() else 25.0))
-	_text(canvas, at, said, _fit_size(said, 22.0, box.size.x - 24.0, 15.0), INK_WOOD, -1)
+	var room := box.size.x - 24.0
+	var size := _fit_size(said, 22.0, room, 17.0)
+	var lines := _two_lines(said, size, room)
+	for i in lines.size():
+		_text(canvas, at + Vector2(0, (i - (lines.size() - 1) / 2.0) * size * 1.15), lines[i],
+				_fit_size(lines[i], size, room, 13.0), INK_WOOD, -1)
 
 
 func _draw_buttons(canvas: Node2D) -> void:
