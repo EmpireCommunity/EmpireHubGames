@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Chess: the four choices of a promotion stand on violet blocks for white, so that pale pieces can be told apart.
 - Truco on the wood: moves wait for the new hand to be face up, the TRUCO! paper keeps off the score slips, and the
   wide sheet and score have room for the three answers and the names.
 - Card tables: a tap on a card that no move takes (too early, out of turn, a card that does not fit) shakes it
