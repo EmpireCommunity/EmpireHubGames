@@ -42,11 +42,11 @@ const play = (tile: Tile, end: "left" | "right" = "left"): DominoIntent => ({ ty
 const key = ([a, b]: Tile) => `${Math.min(a, b)}-${Math.max(a, b)}`;
 const hidden = (state: DominoState): Tile[] => [...state.round.players.flatMap((p) => p.hand), ...state.round.boneyard];
 
-/** Every tile-shaped value in what everyone receives. `ends` is a pair of values, not a tile. */
+/** Every tile-shaped value in what everyone receives. `ends` is a pair of values and `passed` of seats, not tiles. */
 function tilesIn(value: unknown): Tile[] {
   if (Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === "number")) return [value as Tile];
   if (typeof value !== "object" || value === null) return [];
-  return Object.entries(value).flatMap(([name, child]) => (name === "ends" ? [] : tilesIn(child)));
+  return Object.entries(value).flatMap(([name, child]) => (name === "ends" || name === "passed" ? [] : tilesIn(child)));
 }
 
 function expectNothingHidden(state: DominoState, events: DominoEvent[]): void {
@@ -198,6 +198,44 @@ describe("drawing and blocking", () => {
     expect(result.reason).toBe("blocked");
     expect(result.seats.map((s) => s.outcome)).toEqual(outcomes);
     expect(applied.events.at(-1)).toMatchObject({ type: "round_end", reason: "blocked" });
+  });
+});
+
+describe("who has passed", () => {
+  const passed = (state: DominoState) => rules.publicView(state).passed;
+  const act = (state: DominoState, seat: number, intent: DominoIntent) => {
+    const applied = rules.apply(state, seat, intent, ctx);
+    if (!applied.ok) throw new Error(applied.error);
+    return applied.state;
+  };
+
+  it("is public in Bloqueio from the pass until that seat plays", () => {
+    // Seat 1 has nothing for 2 or 3; seat 0 then opens a value they hold.
+    let state = position({ hands: [[[4, 6], [2, 2]], [[6, 6], [0, 0]], [[3, 4], [1, 1]]], chain: [[2, 3]], turn: 1 });
+    expect(passed(state)).toEqual([]);
+    state = act(state, 1, { type: "pass" });
+    expect(passed(state)).toEqual([1]);
+    state = act(state, 2, play([3, 4], "right"));
+    expect(passed(state)).toEqual([1]);
+    state = act(state, 0, play([2, 2]));
+    state = act(state, 1, { type: "pass" });
+    expect(passed(state)).toEqual([1]);
+  });
+
+  it("forgets a seat that plays and everyone when the hand ends", () => {
+    let state = position({ hands: [[[4, 5], [0, 1]], [[3, 4], [6, 6]]], chain: [[2, 3]] });
+    state = freeze({ ...state, round: { ...state.round, passed: [0, 1], turn: 1 } });
+    state = act(state, 1, play([3, 4], "right"));
+    expect(passed(state)).toEqual([0]);
+    const last = position({ hands: [[[3, 3]], [[0, 0]]], chain: [[2, 3]] });
+    const over = act(freeze({ ...last, round: { ...last.round, passed: [1] } }), 0, play([3, 3], "right"));
+    expect(rules.result(over)).not.toBeNull();
+    expect(passed(over)).toEqual([]);
+  });
+
+  it.each(["draw", "duplas"] as const)("is not published in %s", (mode) => {
+    const { state } = rules.init({ mode, seats: [0, 1, 2, 3] }, seeded(3));
+    expect(rules.publicView(state)).not.toHaveProperty("passed");
   });
 });
 

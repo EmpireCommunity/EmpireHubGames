@@ -27,6 +27,8 @@ export interface Round {
   free?: boolean;
   /** Duplas: the last seat of each team to have played a tile, by team. */
   last?: (Seat | null)[];
+  /** Bloqueio: the seats that passed and have not played since. */
+  passed?: Seat[];
 }
 
 export interface Score {
@@ -49,6 +51,8 @@ export interface DominoPublicView {
   ends: [number, number] | null;
   players: { seat: Seat; tiles: number; out: boolean }[];
   boneyard: number;
+  /** Bloqueio only: who passed and has not played since. Everyone saw them pass, and it tells what they lack. */
+  passed?: Seat[];
   scores: Score[];
   /** Duplas only. */
   teams?: { team: number; seats: Seat[]; score: number }[];

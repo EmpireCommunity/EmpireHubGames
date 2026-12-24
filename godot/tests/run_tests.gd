@@ -84,22 +84,15 @@ func _test_mode_looks() -> void:
 	table = load("res://domino/domino.tscn").instantiate()
 	root.add_child(table)
 	var domino := {"mode": "block", "round": 1, "chain": [[6, 6]], "ends": [6, 6], "boneyard": 14, "scores": [],
-		"players": [{"seat": 0, "tiles": 7, "out": false}, {"seat": 1, "tiles": 6, "out": false}]}
-	var update := {"v": 1, "type": "update", "seq": 1, "view": domino, "animate": false, "secret": null,
-		"events": [{"type": "pass", "seat": 1}]}
+		"players": [{"seat": 0, "tiles": 7, "out": false}, {"seat": 1, "tiles": 6, "out": false}], "passed": [1]}
+	# A table that was just loaded: nothing to remember, the view says it.
+	var update := {"v": 1, "type": "update", "seq": 1, "view": domino, "animate": false, "secret": null, "events": []}
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._sat_out.keys() == [1], "who passed is remembered")
-	update.merge({"seq": 2, "events": [{"type": "play", "seat": 0, "tile": [6, 1], "end": "right"}]}, true)
+	_check(table._view["passed"] == [1], "who passed comes with the view")
+	domino.erase("passed")
+	update.merge({"seq": 2}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._sat_out.keys() == [1], "and stays while others play")
-	update.merge({"seq": 3, "events": [{"type": "play", "seat": 1, "tile": [6, 2], "end": "left"}]}, true)
-	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._sat_out.is_empty(), "until they play")
-	update.merge({"seq": 4, "events": [{"type": "pass", "seat": 1}]}, true)
-	table.apply_update(Messages.parse(JSON.stringify(update)))
-	update.merge({"seq": 5, "events": [], "view": domino.merged({"round": 2, "chain": []}, true)}, true)
-	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._sat_out.is_empty(), "a new hand starts clean")
+	_check(table._seq == 2 and table._view["passed"] == [], "a view without the field still draws")
 	await create_timer(0.3).timeout
 	table.queue_free()
 	await create_timer(0.3).timeout
