@@ -520,7 +520,7 @@ func _draw_slips() -> void:
 	var mine := _clock_said(near)
 	var beat := _pulse if _your_seat != null and near == _your_seat else 1.0
 	Wood.slip(_underlay, sheet)
-	if _turn_seats.has(near):
+	if _turn_seats.has(near) and near != _match_seat: # your own says "Sua vez"
 		_underlay.draw_rect(sheet.grow(1.0), Wood.CHOICE, false, 3.0)
 	var left := sheet.position.x + 12.0
 	var small: String = lines[1]
