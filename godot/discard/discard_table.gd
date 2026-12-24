@@ -555,6 +555,10 @@ func _build_buttons(offer: Dictionary) -> void:
 
 # --- input --------------------------------------------------------------------
 
+func _hand_ids() -> Array:
+	return range(_shown.get("hand", []).size()).map(_hand_id)
+
+
 func _press_at(at: Vector2) -> void:
 	super(at)
 	if not _pressed.is_empty() or not _can_act() or not _picking.is_empty():
