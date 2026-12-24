@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Pool: the other seat's held cue ball is seen also when moved by keys; a fallen cue ball is heard; no points pop on the
+  match's last shot; reduced motion rings what dropped; only your own call is yellow; the ball-in-hand ring stops pulsing;
+  a match lost by a foul in Regra brasileira says the foul; the turn line no longer crosses the players' strip.
 - Pool: after a rematch, a shot no longer replays the win or loss of the match before.
 - Pool on dense screens: the small-canvas panel and the 44 px touch areas are counted in the page's pixels, so the strip's
   names no longer lie over the balls on a phone lying down.

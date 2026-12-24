@@ -49,8 +49,8 @@ static func metrics(wide: bool) -> Dictionary:
 ## Below this many pixels to a design unit a landscape panel is too small to read at the drawing's own sizes: the hub's
 ## frame on a phone lying down.
 const SMALL_UNIT := 0.75
-const PANEL_PIXELS := 12.0 # its text then
-const INLINE_FONT := 17.0 # the most the rows of WIDE hold, in design units
+const PANEL_PIXELS := 13.0 # its text then
+const INLINE_FONT := 19.0 # the most the rows of WIDE hold, in design units
 
 
 ## The metrics for a canvas of this size: metrics(), and on a small landscape one also "font", the panel's text in design

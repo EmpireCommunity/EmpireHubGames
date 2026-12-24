@@ -35,6 +35,7 @@ const FACE_UP_SECONDS := 0.35
 const RESPOT_SECONDS := 0.35 # a ball put back fades in where it goes
 const KEY_STEP := 10.0 # sim units a press of an arrow moves the cue ball in hand
 const KEY_SPIN := 0.1
+const PULSE_MS := 2000
 const GOLD_SOFT := Color("f0d77a") # who won: the turn's yellow is for who plays now
 
 var _view := {}
@@ -68,6 +69,7 @@ var _nag := false # a shot was tried with no pocket called
 var _refused := false # the server refused the last shot
 var _had_turn := false
 var _gain := {} # {at, text}: Regra brasileira points of the shot being shown
+var _hand_since := 0 # ticks at which the ball in hand was offered: its ring pulses for a while
 
 @onready var _cloth: Node2D = $Cloth
 @onready var _under: Node2D = $Under
@@ -112,7 +114,7 @@ func _process(delta: float) -> void:
 		if at < 0.0 or _play["cue"]:
 			_play["cue"] = at < 0.0
 			_over.queue_redraw()
-	elif _can_place() and not _reduced:
+	elif _can_place() and not _reduced and Time.get_ticks_msec() - _hand_since < PULSE_MS + 100:
 		_over.queue_redraw() # the ring round the cue ball pulses
 
 
@@ -248,6 +250,8 @@ func apply_update(message: Dictionary) -> void:
 	if not _legal.is_empty() and (not was_mine or _cue_at_rest() != cue_was or not shot.is_empty()):
 		_angle = Aim.first_aim(_view["balls"], legal["targets"])
 	_held = _cue_at_rest()
+	if not _legal.is_empty() and _legal[0]["place"]:
+		_hand_since = Time.get_ticks_msec()
 	if not message["events"].is_empty():
 		_again = mine and not _legal.is_empty() and _legal[0]["shot"] and _foul.is_empty() and not _potted.is_empty()
 	_gain = _points_gained(shot)
@@ -259,8 +263,13 @@ func apply_update(message: Dictionary) -> void:
 		return
 	if not shot.is_empty() and message["animate"]:
 		_sounds.play("strike") # reduced motion: the shot is heard once, and what dropped
-		if not _potted.is_empty():
-			_sounds.play("pocket", STRIKE_MS / 1000.0)
+		for track: Dictionary in shot["tracks"]:
+			if track["pocket"] < 0:
+				continue
+			if track["n"] == 0:
+				_sounds.play("pocket", STRIKE_MS / 1000.0)
+			else:
+				_ring(track["n"], track["pocket"])
 		_show_gain()
 	_rest_balls()
 	for n: int in _balls:
@@ -296,7 +305,7 @@ func _points_gained(shot: Dictionary) -> Dictionary:
 
 
 func _show_gain() -> void:
-	if not _gain.is_empty():
+	if not _gain.is_empty() and not _turn_seats.is_empty(): # the last shot ends the match, which has its own
 		_effects.play("points", _gain["at"], {"text": _gain["text"]})
 		_gain = {}
 
@@ -340,7 +349,7 @@ func _place_remote_cue() -> void:
 
 func _preview_now() -> Dictionary:
 	var cue := Vector2.INF
-	if _drag == "place" and Aim.spot_is_free(_held, _view["balls"], _view["ball_in_hand"]):
+	if (_drag == "place" or _placing) and Aim.spot_is_free(_held, _view["balls"], _view["ball_in_hand"]):
 		cue = _held
 	return LiveAim.preview(_angle, _power, _spin, cue, _pocket if _must_call() else -1)
 
@@ -415,6 +424,9 @@ func _start_play(shot: Dictionary, mine: bool) -> void:
 		if entry["sound"] == "pocket":
 			continue # a dropped ball is a capture, heard with its ring
 		_sounds.play(entry["sound"], blow + entry["at"] / 1000.0, entry["strength"])
+	if tracks.has(0) and tracks[0]["pocket"] >= 0: # no ring rings for the cue ball
+		var keys: PackedVector3Array = tracks[0]["keys"]
+		_sounds.play("pocket", blow + keys[keys.size() - 1].x / 1000.0)
 
 
 func _move_balls(at: float) -> void:
@@ -431,8 +443,7 @@ func _move_balls(at: float) -> void:
 			spot = spot.lerp(_cloth.transform * Table.POCKET_SPOTS[track["pocket"]], sunk)
 		if sunk > 0.0 and n != 0 and not _play["dropped"].has(n):
 			_play["dropped"][n] = true
-			_effects.play("capture", _cloth.transform * Table.POCKET_SPOTS[track["pocket"]],
-					{"colour": Modes.look(_view["mode"], n)["colour"], "radius": POCKET_RING * _cloth.scale.x})
+			_ring(n, track["pocket"])
 		if sunk >= 1.0:
 			down += 1
 		if ball.visible:
@@ -444,6 +455,12 @@ func _move_balls(at: float) -> void:
 	if down != _hud_down:
 		_hud_down = down
 		_fill_hud()
+
+
+## A dropped ball rings its pocket in its own colour.
+func _ring(n: int, pocket: int) -> void:
+	_effects.play("capture", _cloth.transform * Table.POCKET_SPOTS[pocket],
+			{"colour": Modes.look(_view["mode"], n)["colour"], "radius": POCKET_RING * _cloth.scale.x})
 
 
 func _finish_play() -> void:
@@ -611,7 +628,7 @@ func _shoot() -> void:
 func _say_turn() -> void:
 	var has := _my_turn() and not _finished
 	if has and not _had_turn:
-		var at := Vector2(190, 527) if not _wide else Vector2(400, float(_metrics.get("note_y", 490.0)) + 12.0)
+		var at := Vector2(400, 400) if _wide else Vector2(136, 482) # the lower rail
 		_effects.play("turn", at, {"radius": 90.0})
 	_had_turn = has
 
@@ -885,8 +902,9 @@ func _draw_under() -> void:
 func _draw_called(pocket: int) -> void:
 	var spot: Vector2 = _cloth.transform * Table.POCKET_SPOTS[pocket]
 	var radius: float = POCKET_RING * _cloth.scale.x
-	_under.draw_circle(spot, radius, Color(Palette.TURN, 0.3), true, -1.0, true)
-	_under.draw_arc(spot, radius, 0.0, TAU, 40, Palette.TURN, 3.0, true)
+	var colour := Palette.TURN if _my_turn() else Palette.TEXT # yellow is for who plays now
+	_under.draw_circle(spot, radius, Color(colour, 0.3), true, -1.0, true)
+	_under.draw_arc(spot, radius, 0.0, TAU, 40, colour, 3.0, true)
 
 
 ## Ball in hand behind the head string: the area is shaded, as the D is.
@@ -934,7 +952,8 @@ func _draw_over() -> void:
 				_over.draw_line(cue - arm, cue + arm, INVALID, 3.0, true)
 				_over.draw_line(cue + arm * Vector2(1, -1), cue - arm * Vector2(1, -1), INVALID, 3.0, true)
 			else:
-				var beat := 0.0 if _reduced else (sin(Time.get_ticks_msec() / 160.0) + 1.0) * 2.0
+				var still: bool = _reduced or Time.get_ticks_msec() - _hand_since >= PULSE_MS
+				var beat := 0.0 if still else (sin(Time.get_ticks_msec() / 160.0) + 1.0) * 2.0
 				_over.draw_arc(cue, radius + 4.0 + beat, 0.0, TAU, 32, Palette.TURN, 2.5, true)
 		if _refused:
 			_over.draw_arc(cue, radius + 9.0, 0.0, TAU, 32, INVALID, 3.0, true)
@@ -1093,7 +1112,14 @@ func _news() -> String:
 		return ""
 	if _finished:
 		var why: String = ENDED.get(_result.get("reason", ""), "")
-		return why if why != "" else Modes.ending(_view)
+		if why == "":
+			why = Modes.ending(_view)
+		# Regra brasileira is lost on points by a foul too: the foul is part of why.
+		if _view["mode"] == Modes.BRASILEIRA and not _foul.is_empty():
+			var foul := Modes.foul_line(_foul["code"],
+					"" if _is_you(_foul["seat"]) else _player_name(_foul["seat"], 110.0, 14.0))
+			return foul if why == "" else "%s. %s" % [foul, why]
+		return why
 	if _tie >= 0:
 		var who := "você sai" if _is_you(_tie) else "%s sai" % _player_name(_tie, 110.0, 14.0)
 		return "Empate: a bola 7 decide. Sorteio: %s" % who
