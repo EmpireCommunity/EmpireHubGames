@@ -461,6 +461,36 @@ func _test_pool_moments() -> void:
 	_check(not table._finished and table._foul.is_empty(), "a rematch starts clean")
 	await process_frame
 	table.queue_free()
+	await _test_punished()
+
+
+## Regra brasileira: the colours that cost a foul are marked for whoever shoots, and only until the shot.
+func _test_punished() -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "regra-brasileira", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500},
+		{"n": 5, "x": 1000, "y": 500}], "ballInHand": null, "scores": [], "ballOn": 2}
+	var legal := {"shot": true, "place": false, "targets": [2, 5], "punished": [5], "mustCallPocket": false}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "animate": false, "events": [],
+		"secret": {"seq": 1, "view": null, "legal": legal}}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._risky() == [5], "the punished colour is marked")
+	var theirs := update.duplicate()
+	theirs.merge({"seq": 2, "secret": null}, true)
+	table.apply_update(Messages.parse(JSON.stringify(theirs)))
+	_check(table._risky().is_empty(), "not while the other seat plays")
+	update["seq"] = 3
+	update["secret"]["seq"] = 3
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table.apply_result({"result": {}})
+	_check(table._risky().is_empty(), "nor after the result")
+	legal.erase("punished")
+	_check(PoolModel.secret({"legal": legal})["legal"]["punished"] == [], "the other modes send none")
+	legal["punished"] = ["5"]
+	_check(PoolModel.secret({"legal": legal}).is_empty(), "a punished list that is not of balls is refused")
+	await process_frame
+	table.queue_free()
 
 
 
