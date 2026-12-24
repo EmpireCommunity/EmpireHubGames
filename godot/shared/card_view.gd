@@ -27,6 +27,11 @@ var dim := false:
 		if value != dim:
 			dim = value
 			queue_redraw()
+var face_up := 1.0: # -1 shows the back, 1 the face; on the way the card turns over, edge on at 0
+	set(value):
+		if value != face_up:
+			face_up = value
+			queue_redraw()
 var lift := 0.0: # 0 rests on the table, 1 is held above it: a longer shadow
 	set(value):
 		if value != lift:
@@ -51,12 +56,11 @@ static func size_of(card_width: float) -> Vector2:
 func _draw() -> void:
 	var size := size_of(width)
 	var corner := -size / 2.0
-	var drop := Vector2(1.5, 2.5).lerp(Vector2(6, 11), lift).rotated(-rotation)
+	var under := Transform2D(Vector2(absf(face_up), 0), Vector2(0, 1), Vector2.ZERO) # narrower while it turns
+	draw_set_transform_matrix(under)
+	art.shadow(self, Rect2(corner, size), lift, rotation, under)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(Palette.INK, lerpf(0.45, 0.3, lift))
-	box.set_corner_radius_all(maxi(1, roundi(width * Cards.RADIUS / Cards.SIZE.x)))
-	draw_style_box(box, Rect2(corner + drop, size))
-	var baked: Dictionary = art.face(card, width)
+	var baked: Dictionary = art.face(card if face_up > 0.0 else "", width)
 	art_key = baked["key"]
 	# On whole pixels of the canvas, or the face is blurred between them.
 	if is_zero_approx(global_rotation):

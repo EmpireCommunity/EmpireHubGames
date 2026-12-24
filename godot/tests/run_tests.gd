@@ -37,6 +37,7 @@ const CardsTests := preload("res://tests/cards_tests.gd")
 const DiscardTests := preload("res://tests/discard_tests.gd")
 const CapoteTests := preload("res://tests/capote_tests.gd")
 const EffectsTests := preload("res://tests/effects_tests.gd")
+const WoodEndingTests := preload("res://tests/wood_ending_tests.gd")
 const PoolEndTests := preload("res://tests/pool_end_tests.gd")
 
 var _failures := 0
@@ -85,6 +86,8 @@ func _run() -> void:
 	await LoadTests.run(root, _check)
 	SoundTests.run(root, _check)
 	PoolEndTests.run(root, _check)
+	for failure in WoodEndingTests.run(root):
+		_check(false, failure)
 	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
@@ -451,8 +454,8 @@ func _test_truco_review() -> void:
 	var dealt := _truco_view({"hand": 2, "vira": "5c", "manilha": "6"})
 	table.apply_update(_truco_update(2, dealt, _truco_secret(offer, ["Kh", "6h", "Jh"]),
 			[{"type": "deal", "hand": 2, "vira": "5c", "first": 0}], true))
-	await create_timer(1.0).timeout
-	_check(starred == ["6h"], "a dealt manilha is marked once it lands: %s" % str(starred))
+	await create_timer(1.8).timeout
+	_check(starred == ["6h"], "a dealt manilha is marked once it lands and turns: %s" % str(starred))
 
 	table.apply_update(_truco_update(3, _truco_view({"sides": [{"side": 0, "seats": [0], "points": 11},
 		{"side": 1, "seats": [1], "points": 4}]}), _truco_secret(offer)))

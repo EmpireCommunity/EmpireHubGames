@@ -100,10 +100,25 @@ func _bake(card: String, pixels: float) -> SubViewport:
 	var paper := Node2D.new()
 	paper.scale = Vector2(view.size) / SIZE
 	paper.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the figures are far larger than a card
-	paper.draw.connect(func() -> void: paint(paper, card, pixels))
+	paper.draw.connect(func() -> void: _paint(paper, card, pixels))
 	view.add_child(paper)
 	add_child(view)
 	return view
+
+
+## What a baked face shows. A table with a skin of its own overrides it, and the shadow below.
+func _paint(canvas: CanvasItem, card: String, pixels: float) -> void:
+	paint(canvas, card, pixels)
+
+
+## The shadow under a card as it is drawn on the table: `lift` 0 rests on it, 1 is held above it, a longer one.
+## `turned` is the card's own rotation, as the light does not turn with it.
+func shadow(canvas: CanvasItem, rect: Rect2, lift: float, turned: float, _under := Transform2D.IDENTITY) -> void:
+	var drop := Vector2(1.5, 2.5).lerp(Vector2(6, 11), lift).rotated(-turned)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(INK, lerpf(0.45, 0.3, lift))
+	box.set_corner_radius_all(maxi(1, roundi(rect.size.x * RADIUS / SIZE.x)))
+	canvas.draw_style_box(box, Rect2(rect.position + drop, rect.size))
 
 
 # --- the cards ----------------------------------------------------------------
