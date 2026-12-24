@@ -208,12 +208,10 @@ func _throw_end(round_id: int, motion: bool) -> void:
 		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
 	var cell: float = _metrics["cell"]
 	var piece := _end_piece()
-	var others := []
 	if piece != null:
 		piece.z_index = 9
-		others = _nodes.values().filter(func(node: Node2D) -> bool:
-			return node != piece and node.position.distance_to(piece.position) < cell * 1.5)
-	var options := {"piece": piece, "others": others, "small": _end_reason(), "motion": motion,
+	# No "others": a neighbour pushed off its square would change the position that decided the match.
+	var options := {"piece": piece, "small": _end_reason(), "motion": motion,
 			"room": _design_size().x - 40.0, "reach": Vector2(0.45, 0.7) * cell}
 	if not _replayed:
 		options["sound"] = _sounds.play
