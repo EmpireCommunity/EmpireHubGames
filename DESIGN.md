@@ -74,6 +74,8 @@ A curva é `cubic-bezier(.16, 1, .3, 1)`: chega rápido e assenta devagar. Traje
 1. O efeito começa quando a última jogada parou. A mesa segura `animated` por `delay + LIFE[momento]`. O fim leva 1,2 s de
    alvo e 2 s no máximo, contados do repouso da última jogada, não da chegada da atualização: uma captura dupla ou uma
    caminhada no ludo pode demorar mais.
+   Só o dominó passa dos 2 s: segura `animated` por cerca de 2,8 s, para as últimas mãos ficarem 1,5 s à vista antes da
+   janela do hub.
 2. Quem dispara é o `result`, nunca a `view`: desistência e tempo esgotado não têm evento próprio. Nesses casos `animated`
    já foi enviado, e o efeito cabe no 1,2 s que o hub espera.
 3. O momento sai do `outcome` do lugar `_match_seat`: `win`, `loss`, ou `draw`, que é `tie`. Nunca de `_winner_seat()`, que
