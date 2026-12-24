@@ -519,11 +519,11 @@ func _press_at(at: Vector2) -> void:
 		_angle = Aim.fine(_angle, -1)
 	elif _metrics["right"].has_point(at):
 		_angle = Aim.fine(_angle, 1)
+	elif _must_call() and _pocket_under(at) >= 0 and not _metrics["bar"].has_point(at):
+		_pocket = _pocket_under(at)
 	elif _metrics["bar"].grow(6.0).has_point(at):
 		_drag = "power"
 		_power = 0.0
-	elif _must_call() and _pocket_under(at) >= 0:
-		_pocket = _pocket_under(at)
 	elif _can_place() and at.distance_to(_to_design * _cue_at_rest()) <= maxf(
 			Table.ball_radius(_wide) * 2.0, 22.0 * DisplayServer.screen_get_scale() / scale.x):
 		_drag = "place"
@@ -832,7 +832,7 @@ func _draw_controls() -> void:
 	if _wide:
 		var label := "Força: %d%%. Puxe e solte para tacar" % percent
 		if _must_call() and _pocket < 0:
-			label = "Toque na caçapa antes de tacar"
+			label = "Toque na caçapa antes de tacar" if _foul.is_empty() else "Toque na caçapa" # room for the foul
 		elif not _foul.is_empty():
 			label = "Força: %d%%" % percent # the foul needs the room
 		_text(_over, Vector2(bar.position.x, 490), label, 15, Palette.TEXT, -1)
@@ -850,10 +850,13 @@ func _draw_status() -> void:
 		line = Modes.foul_line(_foul["code"], who)
 		colour = INVALID
 	if not _wide:
-		if _my_turn() and _must_call() and _pocket < 0:
-			line = "Toque na caçapa antes de tacar"
-			colour = Palette.TEXT
-		_text(_over, Vector2(190, 514), line, 14, colour)
+		var asks := _my_turn() and _must_call() and _pocket < 0
+		var both := asks and not line.is_empty()
+		var size := 13 if both else 14
+		if not line.is_empty():
+			_text(_over, Vector2(190, 504 if both else 514), line, size, colour)
+		if asks:
+			_text(_over, Vector2(190, 519 if both else 514), "Toque na caçapa antes de tacar", size, Palette.TEXT)
 	elif _my_turn():
 		_text(_over, Vector2(796, 490), line, 14, colour, 1)
 	else:

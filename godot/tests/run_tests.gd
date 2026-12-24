@@ -434,6 +434,7 @@ func _test_pool_moments() -> void:
 		"secret": {"seq": 1, "view": null, "legal": {"shot": true, "place": false, "targets": [3], "mustCallPocket": true}}}
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(table._foul == {"seat": 1, "code": "scratch"}, "the foul is kept to be told")
+	table.scale = Vector2.ONE # the headless window is tiny, and the finger reach would swallow the whole ring
 	var cloth: Node2D = table.get_node("Cloth")
 	var pocket: Vector2 = cloth.transform * PoolTable.POCKET_SPOTS[5]
 	var in_ring: Vector2 = Vector2(-1, -1).normalized() * table.POCKET_RING * cloth.scale.x
@@ -441,6 +442,14 @@ func _test_pool_moments() -> void:
 	var angle: float = table._angle
 	table._press_at(pocket + in_ring)
 	_check(table._pocket == 5 and table._angle == angle, "and does not turn the cue")
+	_check(table._wide, "the headless table is the landscape one")
+	table._press_at(cloth.transform * PoolTable.POCKET_SPOTS[4] + Vector2(0, table.POCKET_RING * cloth.scale.x - 0.5))
+	_check(table._pocket == 4 and table._drag != "power", "the foot of the middle ring is not the power bar")
+	update["secret"]["legal"]["place"] = true
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._press_at(pocket)
+	_check(table._pocket == 5 and table._drag != "place", "with ball in hand a pocket is still called")
+	update["secret"]["legal"]["place"] = false
 	update.merge({"seq": 2, "events": []}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(not table._foul.is_empty(), "an update without a shot keeps the foul in sight")
