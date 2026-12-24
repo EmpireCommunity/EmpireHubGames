@@ -303,7 +303,9 @@ func _show_hand_end(errors: Dictionary, last: bool) -> void:
 ## Calls stand over the status line, clear of the plates that show what the hand cost. In the tall composition with
 ## five or six seats the plates reach down to it, so what ends a hand is said over the spent hand.
 func _call_spot() -> Vector2:
-	if _metrics == TALL and _shown["players"].size() >= 5 and _shown["phase"] != "bid":
+	# The last trick stays for the end: with it on the table, the spent hand is the free place.
+	var held: bool = not _shown["trick"].is_empty() and _shown["cards"].is_empty()
+	if _shown["phase"] != "bid" and (held or _metrics == TALL and _shown["players"].size() >= 5):
 		return _metrics["hand"]
 	return _metrics["status"] - Vector2(0, 42)
 

@@ -529,6 +529,8 @@ func _draw_under(canvas: Node2D) -> void:
 		var side := _side_of(seat, seats)
 		if side == "bottom" and _match_seat != null:
 			continue # your own cards say it
+		if _under_call(_metrics["chips"][side]):
+			continue # a plate half under the call reads through it
 		_draw_chip(canvas, seat, player["cards"], _metrics["chips"][side], side)
 
 

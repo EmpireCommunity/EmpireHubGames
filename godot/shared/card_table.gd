@@ -442,6 +442,7 @@ func _show_call(title: String, sub: String, color: Color, at: Vector2, size: flo
 	_call.scale = Vector2.ONE
 	_call.modulate.a = 1.0
 	_call.queue_redraw()
+	_under.queue_redraw()
 	if motion:
 		_call.scale = Vector2.ONE * 2.2
 		_call.modulate.a = 0.0
@@ -456,6 +457,15 @@ func _hide_call() -> void:
 		_call_tween = null
 	_call_text = {}
 	_call.queue_redraw()
+	_under.queue_redraw()
+
+
+## Whether the call on the table lies over this place: what is there is left out while it does.
+func _under_call(box: Rect2) -> bool:
+	if _call_text.is_empty():
+		return false
+	var rect: Rect2 = _call_box()["rect"]
+	return Rect2(_call.position + rect.position, rect.size).intersects(box)
 
 
 ## The words of the call as drawn: {rect, size, small}, the rect about the call's own position.
