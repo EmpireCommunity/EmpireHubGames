@@ -23,6 +23,7 @@ const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
 const Cards := preload("res://shared/cards.gd")
+const CardView := preload("res://shared/card_view.gd")
 const TrucoModel := preload("res://truco/model.gd")
 const DiscardModel := preload("res://discard/model.gd")
 const DiscardHand := preload("res://discard/hand_layout.gd")
@@ -81,8 +82,70 @@ func _run() -> void:
 	await _test_ludo_table()
 	await _test_newcomer_after_the_match()
 	await _test_reading()
+	await _test_capote_table()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
+
+
+static func _capote_update(seq: int, phase: String, said: Array, secret_bid: Variant, legal: Variant,
+		events: Array = []) -> Dictionary:
+	var players: Array = []
+	for seat in 3:
+		players.append({"seat": seat, "cards": 3, "bidIn": said.has(seat), "bid": 1 if phase == "play" else null,
+				"taken": 0, "errors": 0, "out": false})
+	return Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": seq, "animate": false, "events": events,
+		"view": {"mode": "capote", "hand": 1, "vira": "6h", "manilha": "7", "bidding": "together", "phase": phase,
+			"opener": 0, "leader": 0, "turn": 0 if phase == "play" else null, "limit": 4, "trick": [], "players": players},
+		"secret": {"seq": seq, "view": {"hand": ["2h", "5h", "6c"], "bid": secret_bid}, "legal": legal}}))
+
+
+func _test_capote_table() -> void:
+	var table: Node2D = load("res://capote/capote.tscn").instantiate()
+	root.add_child(table)
+	var sent: Array = []
+	table.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move))
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [0, 1, 2],
+		"seats": [{"seat": 0, "name": "Leo", "connected": true}, {"seat": 1, "name": "Bia", "connected": true},
+			{"seat": 2, "name": "Caio", "connected": true}]})))
+	var open := {"bids": [0, 1, 2, 3], "play": []}
+	table.apply_update(_capote_update(1, "bid", [], null, open))
+	_check(table._buttons.size() == 4, "a button for each bid offered")
+	table._press_at(_button_centre(table, "bid2"))
+	table.apply_update(_capote_update(2, "bid", [1], null, open, [{"type": "bid", "seat": 1}]))
+	table._release_at(_button_centre(table, "bid2"), false)
+	_check(sent == [{"type": "bid", "tricks": 2}], "another's bid does not eat the tap: %s" % str(sent))
+	table.apply_update(_capote_update(3, "bid", [1, 2], null, open, [{"type": "bid", "seat": 2}]))
+	_check(table._buttons.is_empty(), "nor offers a second one while the first is on its way")
+	table.apply_rejected({"seq": 2}) # the seq it was sent with
+	_check(table._buttons.size() == 4, "a refusal brings the bids back, though later bids moved the seq on")
+
+	table.apply_update(_capote_update(4, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h", "5h", "6c"]}))
+	sent.clear()
+	_tap_at(table, table._rests["5h"])
+	_tap_at(table, table._rests["6c"])
+	_check(sent == [{"type": "play", "card": "5h"}], "one tap plays one card: %s" % str(sent))
+	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "draw",
+		"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}, {"seat": 2, "outcome": "loss"}]}})))
+	_check(table._status()[0] == "Empate: Você e Bia", "a shared win is named: " + table._status()[0])
+	table.queue_free()
+
+	var constants: Dictionary = load("res://capote/capote_table.gd").get_script_constant_map()
+	for shape: String in ["WIDE", "TALL", "SQUARE"]:
+		var layout: Dictionary = constants[shape]
+		var card: Vector2 = CardView.size_of(layout["card"])
+		for others: int in constants["PLACES"]:
+			var places: Array = constants["PLACES"][others]
+			var boxes: Array = [layout["mine"], layout["vira"], layout["info"]] + layout["bids"]
+			boxes.append_array(places.map(func(place: String) -> Rect2: return layout["chips"][place]))
+			for place: String in places + ["bottom"]:
+				boxes.append(Rect2(layout["slots"][place] - card / 2.0, card))
+			for i in boxes.size():
+				_check(Rect2(Vector2.ZERO, layout["size"]).encloses(boxes[i]), "%s: inside the frame %s" % [shape, boxes[i]])
+				for j in i:
+					# This person's plate and the bids never share the frame with each other's place when watching.
+					_check(not boxes[i].intersects(boxes[j]), "%s, %d others: %s over %s" % [shape, others, boxes[i], boxes[j]])
+	await process_frame
 
 
 ## What a player must be able to read and touch on a small frame, and how a match ended on the tables that did not say.

@@ -4,8 +4,10 @@
 
 ### Added
 
+- Capote table (`godot/capote`), 2 to 6 seats: bids of 0 to 3, the trick in the middle, each seat's tricks against its
+  bid and its errors, and the word at the end of a hand and of who is out.
 - Capote rules (`rules/capote`): bid your tricks and pay the difference, with the truco deck, 2 to 6 seats, with a
-  recorded match for the development page. No table yet. `rules/truco` now exports its deck and card order.
+  recorded match for the development page. `rules/truco` now exports its deck and card order.
 
 ### Changed
 
