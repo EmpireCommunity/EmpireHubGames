@@ -7,7 +7,7 @@ Os jogos do EmpireHub: dominó, damas e sinuca. No workspace do Hub, este reposi
 
 ## Projeto Godot
 
-`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas de dominó, de damas e de sinuca, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret` e envia intenções, sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem ou fonte; os únicos arquivos são os sons. O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
+`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas de dominó, de damas e de sinuca, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem ou fonte; os únicos arquivos são os sons. O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
 
 ```bash
 mkdir -p build/web
@@ -21,7 +21,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 |---|---|
 | `godot/main.gd` | Carregador: troca de cena a cada `load` |
 | `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente e texto), os sons (`sounds.gd`) e a paleta |
-| `godot/pool/` | Cena da sinuca: mira, guia, força, efeito, caçapa indicada, bola na mão, lupa, a reprodução dos trajetos do servidor, a faixa das bolas encaçapadas e a mira do outro jogador (`preview`). As bolas são um shader (`ball.gdshader`). A guia é só desenho: o cliente não simula física |
+| `godot/pool/` | Cena da sinuca: mira, guia, força, efeito, caçapa indicada, bola na mão, lupa, a reprodução dos trajetos do servidor, a faixa das bolas (e, na Bola 9 e na brasileira, faltas ou pontos e a bola da vez), o aviso de falta e a mira do outro jogador (`preview`). As bolas são um shader (`ball.gdshader`). A guia é só desenho: o cliente não simula física |
 | `godot/bridge/` | Cliente da ponte e leitura das mensagens; mensagem malformada é ignorada |
 | `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações; no modo Duplas, o placar de cada dupla e o fim de cada mão (`duplas.gd`; os lugares em `seats.gd`, parceiro à frente). Peças (`tile_view.gd`) e mesa (`board.gd`) são desenhadas em código |
 | `godot/checkers/` | Cena das damas, para os três modos: tabuleiro virado para quem joga, escolha do caminho, capturadas, animações. A moldura é desenhada em código e as peças são um shader (`disc.gdshader`) |
@@ -33,7 +33,7 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 
 ## Regras
 
-`rules/<jogo>/` guarda as regras em TypeScript puro, executadas só no `EmpireServer` (contrato: `docs/specs/002-playable-activity/contracts.md` do EmpireHub). Cada pasta é um pacote `@empirehub/rules-<jogo>` do workspace do EmpireHub e exporta `rules` por `src/index.ts`; lint, tipos e testes rodam a partir de `source/` do Hub.
+`rules/<jogo>/` guarda as regras em TypeScript puro, executadas só no `EmpireServer` (contrato: `docs/specs/002-playable-activity/contracts.md` do EmpireHub). Cada pasta é um pacote `@empirehub/rules-<jogo>` do workspace do EmpireHub e exporta `rules` por `src/index.ts`. Numa série, `init` recebe `first`, o lugar que abre a partida; lint, tipos e testes rodam a partir de `source/` do Hub.
 
 - `rules/domino`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares, e Duplas (`duplas`), 2 contra 2 até 6 pontos ([fontes e pontuação](rules/domino/README.md)).
 - `rules/checkers`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](rules/checkers/README.md)).

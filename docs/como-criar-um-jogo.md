@@ -8,6 +8,7 @@ Um jogo novo muda o contrato do Hub (`GameId` é uma lista fechada). Combine ant
 
 - Copie `package.json` e `tsconfig.json` de `rules/checkers` (pacote `@empirehub/rules-<jogo>`).
 - `src/index.ts` exporta `rules`, um `GameRules` de `@empirehub/shared-types`: `modes`, `init`, `apply`, `legalIntents`, `publicView`, `seatView`, `toAct`, `timeout`, `forfeit`, `result` e, se os outros devem ver a jogada sendo preparada, `preview`.
+- `init` recebe `mode`, `seats` e, numa série, `first`: o lugar que abre a partida. Sem `first`, a regra escolhe; um `first` que não está em `seats` é um erro, como uma lista de lugares ruim.
 - `apply` recebe a intenção crua do cliente: valide tudo antes de usar.
 - `publicView` é o que um observador pode ver. O segredo de um lugar (a mão, por exemplo) sai só por `seatView`.
 - Sorteio vem de `ctx.randomInt`, nunca de `Math.random`, para os testes repetirem a partida.
@@ -16,6 +17,7 @@ Um jogo novo muda o contrato do Hub (`GameId` é uma lista fechada). Combine ant
 ## 2. Mesa: `godot/<jogo>/`
 
 - `<jogo>.tscn` com a raiz `Node2D` e um script que estende `res://shared/game_table.gd`. Chame `super()` no `_ready`.
+- A ponte (`contracts.md` seção 8) traz `load`, `table`, `update`, `preview`, `result` e `settings`; a mesa responde `intent` e `preview`. O `ready`, o `animated` e o `error` saem da ponte e da base; a cena só emite `failed`.
 - `model.gd`: lê `view`, `events` e `secret` e devolve `{}` quando algo está malformado. Funções puras, fáceis de testar.
 - Na cena, implemente:
 
@@ -31,6 +33,8 @@ Um jogo novo muda o contrato do Hub (`GameId` é uma lista fechada). Combine ant
 
 - Texto e painéis: `_text` e `_panel`. Nome de jogador é entrada de usuário: desenhe como texto, nunca BBCode.
 - Som: `_sounds.play("nome", atraso)`, com os nomes de `shared/sounds.gd`, e só quando `message["animate"]`.
+- O projeto usa `low_processor_mode`: um quadro só é desenhado quando algo muda. Nada pode contar com um quadro por ciclo: anime com `Tween` ou chame `queue_redraw` a cada mudança.
+- O que não se mexe (tabuleiro, mesa) vai por `res://baked.gd`, que desenha uma vez numa textura e redesenha quando o tamanho muda.
 - Respeite `_reduced` (menos movimento) e teste as duas composições: 390×844 e 844×390 na tela.
 - Registre a cena em `SCENES`, no `godot/main.gd`.
 
