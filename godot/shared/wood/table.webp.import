@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2u52som3852f"
-path="res://.godot/imported/card.png-7cbff36205d0653973de7a97f5242437.ctex"
+uid="uid://dpd6c7eusl640"
+path="res://.godot/imported/table.webp-27e2191d4bfec3c956a9964222fb72dd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/card.png"
-dest_files=["res://.godot/imported/card.png-7cbff36205d0653973de7a97f5242437.ctex"]
+source_file="res://shared/wood/table.webp"
+dest_files=["res://.godot/imported/table.webp-27e2191d4bfec3c956a9964222fb72dd.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.8

@@ -3,11 +3,11 @@ extends "res://shared/cards.gd"
 ## halves and a lattice back. Pictures from res://art/wood (README.md and CREDITS.md there).
 
 const Wood := preload("res://shared/wood/wood.gd")
-const CARD := preload("res://art/wood/card.png")
-const SUIT_STRIP := preload("res://art/wood/suits.png") # d s h c, white
-const FIGURES_SHEET := preload("res://art/wood/figures.png") # J Q K, one bust each
+const CARD := preload("res://shared/wood/card.png")
+const SUIT_STRIP := preload("res://shared/wood/suits.png") # d s h c, white
+const FIGURES_SHEET := preload("res://shared/wood/figures.png") # J Q K, one bust each
 
-const RED_INK := Color("e03a30") # already lit (art/wood/README.md)
+const RED_INK := Color("e03a30") # already lit (shared/wood/README.md)
 const BLACK_INK := Color("352e3d")
 const BACK_VIOLET := Color("5a469a")
 const BACK_LINE := Color("faf6ea")
@@ -17,7 +17,7 @@ const ORDER := "dshc"
 const PIPS := {2: [[1, 0], [1, 1]], 3: [[1, 0], [1, 0.5], [1, 1]], 4: [[0, 0], [2, 0], [0, 1], [2, 1]],
 		5: [[0, 0], [2, 0], [1, 0.5], [0, 1], [2, 1]], 6: [[0, 0], [2, 0], [0, 0.5], [2, 0.5], [0, 1], [2, 1]],
 		7: [[0, 0], [2, 0], [1, 0.25], [0, 0.5], [2, 0.5], [0, 1], [2, 1]]}
-# The court figure's panel and its one large suit, in card units (art/wood/README.md).
+# The court figure's panel and its one large suit, in card units (shared/wood/README.md).
 const PANEL_AT := Rect2(26.0 * FRACTION, 208.0 * FRACTION, 428.0 * FRACTION, 438.0 * FRACTION)
 const BIG_SUIT := Vector2(380.0 * FRACTION, 118.0 * FRACTION)
 const PAPER_UNIT := 12.0 / 36.0 * 100.0 / 130.0 # card units per pixel of card.png: 12 units of margin on 130
@@ -26,6 +26,9 @@ const PAPER_UNIT := 12.0 / 36.0 * 100.0 / 130.0 # card units per pixel of card.p
 func _paint(canvas: CanvasItem, card: String, pixels: float) -> void:
 	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var what := parse(card)
+	if what["kind"] in ["discard", "wild"]: # that game's cards are its own: colour, sign and value
+		paint(canvas, card, pixels)
+		return
 	if what["kind"] != "french":
 		_back_of(canvas)
 		return
@@ -80,7 +83,7 @@ func _figure(canvas: CanvasItem, rank: String) -> void:
 	canvas.draw_style_box(line, PANEL_AT)
 
 
-## A violet lattice on the paper (art/wood/README.md, "The back").
+## A violet lattice on the paper (shared/wood/README.md, "The back").
 func _back_of(canvas: CanvasItem) -> void:
 	Wood.nine(canvas, CARD, Rect2(Vector2.ZERO, SIZE), PAPER_UNIT, 36.0)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * FRACTION)
