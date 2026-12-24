@@ -5,73 +5,65 @@ extends Node2D
 const Table := preload("res://pool/geometry.gd")
 const Modes := preload("res://pool/modes.gd")
 
-const WOOD := Color("6b4a32")
-const WOOD_LIGHT := Color("9a7048")
-const WOOD_DARK := Color("46301f")
-const CUSHION := Color("3a2761")
-const FELT := Color("4b3483")
-const GOLD := Color("d4af37")
-const LINE := Color(0.957, 0.937, 0.98, 0.35)
-const SHADE := Color(0, 0, 0, 0.38)
+const LINEN := preload("res://pool/cloth.webp")
+const WALNUT := preload("res://shared/wood/walnut.webp")
+const REPEAT := 256.0 # table units one tile of the linen or the walnut covers
+const RAIL := Color(0.85, 0.85, 0.85)
+const CUSHION := Color(0.82, 0.82, 0.82) # over the linen
+const DOT := Color("f1e6cf")
+const POCKET := Color("1a1210")
+const LIP := Color("3a2618")
+const LINE := Color(0.957, 0.937, 0.9, 0.4)
+const SHADE := Color(0, 0, 0, 0.34)
 
 var mode := ""
-var _glow := GradientTexture2D.new() # the lamp over the cloth
-
-
-func _init() -> void:
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(1, 0.96, 1, 0.13), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.22)])
-	gradient.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
-	_glow.gradient = gradient
-	_glow.fill = GradientTexture2D.FILL_RADIAL
-	_glow.fill_from = Vector2(0.45, 0.42)
-	_glow.fill_to = Vector2(1.08, 0.9)
-	_glow.width = 128
-	_glow.height = 72
+var turn := 0.0 # how the table is turned on screen: the light stays upper left
 
 
 func _draw() -> void:
-	# The table stands above the floor.
-	_box(Rect2(Vector2(10, 18), Table.TABLE), Color(0, 0, 0, 0.28), 44)
-	_box(Rect2(Vector2(3, 9), Table.TABLE), Color("170f26"), 42)
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	# The table stands above the floor, its shadow to the right and down of the screen.
+	var away := Vector2(8, 14).rotated(-turn)
+	_box(Rect2(away, Table.TABLE), Color(0, 0, 0, 0.3), 44)
 	_wood()
-	draw_rect(Rect2(38, 38, 924, 480), FELT)
-	draw_texture_rect(_glow, Rect2(38, 38, 924, 480), false)
+	_textured(PackedVector2Array([Vector2(38, 38), Vector2(962, 38), Vector2(962, 518), Vector2(38, 518)]), LINEN,
+			Color.WHITE)
 	_draw_cushions()
 	for k in [1, 2, 3, 5, 6, 7]:
-		_diamond(Vector2(56 + 111.0 * k, 19))
-		_diamond(Vector2(56 + 111.0 * k, 537))
+		_dot(Vector2(56 + 111.0 * k, 19))
+		_dot(Vector2(56 + 111.0 * k, 537))
 	for k in [1, 2, 3]:
-		_diamond(Vector2(19, 56 + 111.0 * k))
-		_diamond(Vector2(981, 56 + 111.0 * k))
+		_dot(Vector2(19, 56 + 111.0 * k))
+		_dot(Vector2(981, 56 + 111.0 * k))
 	_draw_lines()
 	for spot: Vector2 in Table.POCKET_SPOTS:
 		_pocket(spot)
 
 
-## A rounded slab, pale at the top left, with a bevel outside and one down to the cloth.
+## A polygon of a seamless picture, one repeat every REPEAT units; `across` turns the grain to run up and down.
+func _textured(points: PackedVector2Array, picture: Texture2D, tint: Color, across := false) -> void:
+	var uvs := PackedVector2Array()
+	for point in points:
+		uvs.append((Vector2(point.y, point.x) if across else point) / REPEAT)
+	draw_colored_polygon(points, tint, uvs, picture)
+
+
+## The walnut rail, the grain along each side, mitred at the corners, with a line of light and one of shade.
 func _wood() -> void:
 	var outline := _rounded(Rect2(Vector2.ZERO, Table.TABLE), 40)
-	var colours := PackedColorArray()
-	for point in outline:
-		var t := (point.x / Table.TABLE.x + point.y / Table.TABLE.y) / 2.0
-		colours.append(WOOD_LIGHT.lerp(WOOD_DARK, t))
-	draw_polygon(outline, colours)
-	for i in 5: # grain
-		var y := 8.0 + i * 5.5
-		draw_line(Vector2(60, y), Vector2(940, y + 2), Color(WOOD, 0.35), 1.0, true)
-		draw_line(Vector2(60, Table.TABLE.y - y), Vector2(940, Table.TABLE.y - y - 2), Color(WOOD, 0.35), 1.0, true)
+	_textured(outline, WALNUT, RAIL)
+	for side: float in [0.0, 1.0]:
+		var x0 := side * (Table.TABLE.x - 38.0)
+		_textured(PackedVector2Array([Vector2(x0, 38), Vector2(x0 + 38, 38), Vector2(x0 + 38, 518), Vector2(x0, 518)]),
+				WALNUT, RAIL, true)
+	var light := Vector2(-1, -1).rotated(-turn)
 	for i in outline.size():
 		var a := outline[i]
 		var b := outline[(i + 1) % outline.size()]
 		var out := ((a + b) / 2.0 - Table.TABLE / 2.0) / (Table.TABLE / 2.0)
-		var facing := clampf(-(out.x + out.y), -1.0, 1.0)
-		draw_line(a, b, Color(1, 1, 1, 0.35 * facing) if facing > 0.0 else Color(0, 0, 0, -0.45 * facing), 4.0, true)
-	# The lip round the bed: in shadow under the top and left sides, lit under the others.
-	draw_line(Vector2(36, 36), Vector2(964, 36), Color(0, 0, 0, 0.55), 5.0, true)
-	draw_line(Vector2(36, 36), Vector2(36, 520), Color(0, 0, 0, 0.55), 5.0, true)
-	draw_line(Vector2(36, 520), Vector2(964, 520), Color(1, 0.9, 0.75, 0.35), 4.0, true)
-	draw_line(Vector2(964, 36), Vector2(964, 520), Color(1, 0.9, 0.75, 0.35), 4.0, true)
+		var facing := clampf(out.dot(light), -1.0, 1.0)
+		draw_line(a, b, Color(1, 0.92, 0.8, 0.45 * facing) if facing > 0.0 else Color(0, 0, 0, -0.4 * facing), 4.0, true)
+	draw_rect(Rect2(36, 36, 928, 484), Color(0, 0, 0, 0.35), false, 4.0) # the bed sits under the rail
 
 
 static func _rounded(rect: Rect2, corner: float) -> PackedVector2Array:
@@ -112,22 +104,17 @@ func _cushion(a: Vector2, b: Vector2, c: Vector2, d: Vector2, towards: Vector2) 
 		draw_polygon(PackedVector2Array([a, b, b + reach + Vector2(6, 6), a + reach + Vector2(6, 6)]),
 				PackedColorArray([SHADE, SHADE, Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
 	# The rubber rises from the rail to the nose: its face is dark where it turns from the light.
-	var top := CUSHION.lightened(0.04)
-	var face := CUSHION.lightened(0.26) if not casts else CUSHION.lightened(0.14)
-	draw_polygon(PackedVector2Array([a, b, c, d]), PackedColorArray([face, face, top.darkened(0.25), top.darkened(0.25)]))
-	draw_line(a, b, Color(1, 0.95, 1, 0.55 if not casts else 0.3), 2.0, true)
+	_textured(PackedVector2Array([a, b, c, d]), LINEN, CUSHION)
+	draw_line(a, b, Color(1, 0.97, 0.92, 0.5 if not casts else 0.25), 2.0, true)
 
 
-## A leather collar round a hole: the far wall catches the light, the near one is in shadow.
+## A hole with a dark leather lip, the light on the edge that faces the window: lower right of the screen.
 func _pocket(spot: Vector2) -> void:
-	draw_circle(spot, 32, Color("24170f"), true, -1.0, true)
-	draw_circle(spot, 30, Color("5a3d28"), true, -1.0, true)
-	draw_arc(spot, 28.5, PI, PI * 1.5, 24, Color(1, 0.88, 0.7, 0.45), 2.5, true)
-	draw_arc(spot, 28.5, 0.0, PI * 0.5, 24, Color(0, 0, 0, 0.4), 2.5, true)
-	draw_circle(spot, 25, Color("191222"), true, -1.0, true)
-	draw_arc(spot, 22.5, -PI * 0.1, PI * 0.6, 24, Color(0.55, 0.45, 0.62, 0.45), 3.0, true)
-	draw_circle(spot + Vector2(-2.5, -2.5), 20, Color("0a0711"), true, -1.0, true)
-	draw_circle(spot + Vector2(-4, -4), 13, Color("040308"), true, -1.0, true)
+	draw_circle(spot, 31, LIP, true, -1.0, true)
+	var lit := PI / 4.0 - turn
+	draw_arc(spot, 29.0, lit - 0.9, lit + 0.9, 24, Color(1, 0.86, 0.66, 0.4), 2.5, true)
+	draw_circle(spot, 25, POCKET, true, -1.0, true)
+	draw_circle(spot - Vector2(3, 3).rotated(-turn), 17, Color(0, 0, 0, 0.55), true, -1.0, true)
 
 
 ## The head string, or the D of regra brasileira.
@@ -142,11 +129,10 @@ func _draw_lines() -> void:
 		draw_line(Vector2(x, Table.CLOTH.position.y), Vector2(x, Table.CLOTH.end.y), LINE, 2.0, true)
 
 
-func _diamond(at: Vector2) -> void:
-	var points := PackedVector2Array([at + Vector2(0, -8), at + Vector2(5, 0), at + Vector2(0, 8), at + Vector2(-5, 0)])
-	draw_colored_polygon(Transform2D(0.0, Vector2(1.0, 2.0)) * points, Color(0, 0, 0, 0.35))
-	draw_colored_polygon(points, GOLD)
-	draw_line(points[3], points[0], Color(1, 0.96, 0.75, 0.9), 1.0, true)
+## A plain ivory dot set in the rail.
+func _dot(at: Vector2) -> void:
+	draw_circle(at + Vector2(1, 1.5).rotated(-turn), 5.0, Color(0, 0, 0, 0.3), true, -1.0, true)
+	draw_circle(at, 4.6, DOT, true, -1.0, true)
 
 
 func _box(rect: Rect2, fill: Color, corner: int) -> void:

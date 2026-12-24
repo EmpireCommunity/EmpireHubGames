@@ -19,10 +19,9 @@ static func run(root: Node, check: Callable) -> void:
 			{"v": 1, "type": "update", "seq": 2, "view": view, "events": [shot], "secret": null, "animate": true})))
 	table.apply_result({"result": {"reason": "score", "seats": [{"seat": 0, "outcome": "win"}]}})
 	check.call(not table._play.is_empty(), "the shot is rolling")
-	check.call(table._effects._shown.is_empty() and table._ended_line() == "", "and nobody has won yet")
+	check.call(table._ending._moment == "" and table._ended_line() == "", "and nobody has won yet")
 	table._finish_play()
-	check.call(table._effects._shown.map(func(entry: Dictionary) -> String: return entry["moment"]) == ["win"],
-			"the win is told as the balls stop")
+	check.call(table._ending._moment == "win", "the win is told as the balls stop")
 	check.call(told.is_empty(), "and \"animated\" waits for the effect")
 
 	# A rematch: the next shot must not bring the old end back.
@@ -31,5 +30,5 @@ static func run(root: Node, check: Callable) -> void:
 	table.apply_update(Messages.parse(JSON.stringify(
 			{"v": 1, "type": "update", "seq": 3, "view": view, "events": [shot], "secret": null, "animate": true})))
 	table._finish_play()
-	check.call(table._effects._shown.is_empty(), "no old win after a shot of the rematch")
+	check.call(table._ending._moment == "", "no old win after a shot of the rematch")
 	table.queue_free()

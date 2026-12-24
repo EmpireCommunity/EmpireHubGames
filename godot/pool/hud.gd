@@ -4,8 +4,8 @@ extends Node2D
 const Ball := preload("res://pool/ball.gd")
 const Modes := preload("res://pool/modes.gd")
 
-const PANEL := Color("0d0a14", 0.85)
-const SOCKET := Color("040308")
+const Wood := preload("res://shared/wood/wood.gd")
+const SOCKET := Color("3a2618")
 const RING := Color("8a6242")
 const RISK := Color("ff8080")
 const RADIUS := 10.0
@@ -83,17 +83,14 @@ func _draw_marks() -> void:
 func _draw() -> void:
 	for row: Dictionary in _rows:
 		var rect: Rect2 = row["rect"]
-		var box := StyleBoxFlat.new()
-		box.bg_color = PANEL
-		box.border_color = row["border"]
-		box.set_border_width_all(2 if row["border"].a > 0.0 else 0)
-		box.set_corner_radius_all(8)
-		draw_style_box(box, rect)
+		Wood.slip(self, rect)
+		if row["border"].a > 0.0: # whose turn, with the sentence that says it
+			draw_rect(rect.grow(1.0), row["border"], false, 3.0)
 		for socket: Array in row["sockets"]:
 			draw_circle(socket[0], socket[1], SOCKET, true, -1.0, true)
 			draw_arc(socket[0], socket[1], 0.0, TAU, 24, RING, 1.6, true)
 		for mark: Array in row["marked"]:
-			draw_arc(mark[0], mark[1] + 1.8, 0.0, TAU, 24, Color("ffcc00"), 2.0, true)
+			draw_arc(mark[0], mark[1] + 1.8, 0.0, TAU, 24, Wood.CHOICE, 2.0, true)
 		var middle := rect.get_center().y
 		var left := rect.position.x + 8.0
 		var title := maxf(14.0, _font)
@@ -101,11 +98,11 @@ func _draw() -> void:
 		var up := middle - (_font * 0.52 if _font > 0.0 else 8.0)
 		var down := middle + (_font * 0.52 if _font > 0.0 else 9.0)
 		if row.get("keyed", false):
-			_text.call(self, Vector2(left, up), row["label"], title, Color("f4effa"), -1)
+			_text.call(self, Vector2(left, up), row["label"], title, Wood.INK, -1)
 			risk_mark(self, Vector2(left + 6.0, down), 5.5)
-			_text.call(self, Vector2(left + 16.0, down), row["note"], small, Color("f4effa", 0.8), -1)
+			_text.call(self, Vector2(left + 16.0, down), row["note"], small, Wood.SOFT_INK, -1)
 		elif row["note"].is_empty():
-			_text.call(self, Vector2(left, middle), row["label"], title, Color("f4effa"), -1)
+			_text.call(self, Vector2(left, middle), row["label"], title, Wood.INK, -1)
 		else:
-			_text.call(self, Vector2(left, up), row["label"], title, Color("f4effa"), -1)
-			_text.call(self, Vector2(left, down), row["note"], small, Color("f4effa", 0.8), -1)
+			_text.call(self, Vector2(left, up), row["label"], title, Wood.INK, -1)
+			_text.call(self, Vector2(left, down), row["note"], small, Wood.SOFT_INK, -1)
