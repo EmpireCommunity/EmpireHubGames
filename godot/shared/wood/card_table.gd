@@ -17,6 +17,7 @@ const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
 var _ending := Ending.new() # how the match ends on screen
 var _paper_words := {} # {title, why} the end has said; {} while the match goes
 var _heavy := FontVariation.new()
+var _ending_due := false # the result is in and the paper not yet down: nothing else says it first
 
 
 func _init() -> void:
@@ -71,6 +72,7 @@ func before_update(message: Dictionary) -> void:
 
 ## Before the next update lays the nodes: the end lets go of them.
 func _put_paper_away() -> void:
+	_ending_due = false
 	_paper_words = {}
 	_ending.stop()
 
@@ -100,6 +102,8 @@ func _turn_spot() -> Vector2:
 
 ## The end is a paper thrown on the table, with the deciding card slapped down under it; no shared effect.
 func _play_end() -> void:
+	_ending_due = true
+	_over.queue_redraw()
 	if _replayed:
 		_throw_paper(false)
 	else:
@@ -210,7 +214,7 @@ func _sheet_rect() -> Rect2:
 ## The sentence a card table says goes on the paper at your side, not where the felt's pill stood; once the paper of
 ## the end is down it says nothing.
 func _status_pill(canvas: CanvasItem, _at: Vector2, text: String, _mine: bool, _won := false) -> void:
-	var said := "" if not _paper_words.is_empty() else text
+	var said := "" if _ending_due or not _paper_words.is_empty() else text
 	if said.is_empty() and _buttons.is_empty():
 		return
 	var box := _sheet_rect()

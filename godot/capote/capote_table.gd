@@ -68,6 +68,7 @@ var _gains := {} # seat -> errors the hand just ended added
 var _pending_bid := -1
 var _hand_hold := HAND_HOLD
 var _out_hold := OUT_HOLD
+var _decider := -1 # the seat whose card took the last trick of the match
 var _animated := false # the last update came to be watched, not to restore a table
 var _new_hand := false # the update deals one: the trick goes back into the deck, not to who took it
 var _dealing := 0.0 # seconds the deck takes to have it back
@@ -189,6 +190,7 @@ func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
 	# The last trick stays on the table, under the paper of the end.
 	if state["phase"] == "over" and _animated and not _shown.is_empty():
 		state["trick"] = _shown["trick"]
+		_decider = _won
 	_shown = state
 	_won = -1
 	_tied = false
@@ -439,10 +441,10 @@ func _slot(seat: int) -> Vector2:
 	return trick(_metrics, _shown["players"].size())["slots"][_place_of(seat)]
 
 
-## The card left from the last trick hops with the win, when its owner won.
+## The card that took the last trick decided the match, whoever held it: it is the one slapped down.
 func _end_piece() -> Node2D:
 	for entry: Dictionary in _shown.get("trick", []):
-		if _result.get("reason") == "normal" and _winners().has(entry["seat"]):
+		if _result.get("reason") == "normal" and entry["seat"] == _decider:
 			return _nodes.get(entry["card"])
 	return null
 

@@ -149,6 +149,7 @@ static func _paper_says_it(runner: SceneTree) -> void:
 			runner._truco_secret(null)))
 	runner._check(truco._paper_words.is_empty(), "no paper before the result")
 	truco.apply_result(_won())
+	runner._check(truco._ending_due, "the sheet stays silent from the result on")
 	runner._check(truco._paper_words.get("title") == "Você venceu!", "the paper says it: %s" % str(truco._paper_words))
 	truco.apply_update(runner._truco_update(2, runner._truco_view(), runner._truco_secret(null)))
 	runner._check(truco._paper_words.is_empty(), "and goes with the next match")
