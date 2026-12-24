@@ -88,6 +88,16 @@ describe("setup", () => {
   });
 });
 
+describe("settings", () => {
+  it.each([[7, 6], [20, 2], [0, 6], [2.5, 6]])("refuses hands of %s for up to %i seats, which the deck cannot deal", (handSize, maxSeats) => {
+    expect(() => createRules({ handSize, maxSeats })).toThrow("invalid capote settings");
+  });
+
+  it("takes the largest hand that still leaves the vira", () => {
+    expect(() => createRules({ handSize: 6, maxSeats: 6 })).not.toThrow();
+  });
+});
+
 describe("secret bids", () => {
   const start = () => position([["3s", "7d", "4c"], ["2h", "Ks", "6d"], ["As", "Qd", "Jc"]]);
 
@@ -127,6 +137,13 @@ describe("secret bids", () => {
 
 describe("spoken bids", () => {
   const start = () => position([["3s", "7d", "4c"], ["2h", "Ks", "6d"], ["As", "Qd", "Jc"]]);
+
+  it("never times out into a bid the seat could not make", () => {
+    // The last of three may not say 3 after two zeros, and 3 is what the time-out would say.
+    const eager = createRules({ bidding: "spoken", timeoutBid: 3 });
+    const { state } = act(start(), [[0, bid(0)], [1, bid(0)]], eager);
+    expect(eager.timeout(state, 2, ctx).state.players[2]!.bid).toBe(2);
+  });
 
   it("goes in turn, shows each, and forbids the last to close the sum", () => {
     expect(spoken.toAct(start())).toEqual([0]);

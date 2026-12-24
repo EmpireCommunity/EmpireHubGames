@@ -1,4 +1,4 @@
-import { manilhaOf, shuffledDeck, strength } from "@empirehub/rules-truco";
+import { DECK_SIZE, manilhaOf, shuffledDeck, strength } from "@empirehub/rules-truco";
 import type { GameRules, MatchResult, RulesContext, Seat, Transition } from "@empirehub/shared-types";
 
 import { parseIntent } from "./intent.ts";
@@ -54,6 +54,11 @@ export function createRules(
   changes: Partial<Settings> = {},
 ): GameRules<CapoteState, CapotePublicView, CapoteSeatView, CapoteEvent, CapoteLegal> {
   const settings: Settings = { ...SETTINGS, ...changes };
+  // Every seat gets a whole hand and one card is left for the vira.
+  const { handSize, maxSeats } = settings;
+  if (!Number.isInteger(handSize) || handSize < 1 || handSize * maxSeats + 1 > DECK_SIZE) {
+    throw new Error("invalid capote settings");
+  }
   const secret = settings.bidding === "together";
 
   /** Mutates the working copy. The rest of the deck is not kept: nothing may read it. */
@@ -279,7 +284,8 @@ export function createRules(
       const events: CapoteEvent[] = [];
       for (const late of toAct(state)) {
         const { bids } = legalIntents(step.state, late)!;
-        const tricks = bids.includes(settings.timeoutBid) ? settings.timeoutBid : settings.timeoutBid + 1;
+        // The set bid, or the next one up when the sum forbids it, or else the highest still open.
+        const tricks = bids.find((open) => open >= settings.timeoutBid) ?? bids[bids.length - 1]!;
         step = perform(step.state, late, { type: "bid", tricks }, ctx);
         events.push(...step.events);
       }

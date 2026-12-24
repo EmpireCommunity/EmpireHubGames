@@ -16,4 +16,7 @@ Capote para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.
 
 ## Privacidade
 
-`publicView` e os eventos levam só a quantidade de cartas e, antes de todos dizerem, só quem já disse. A mão e o próprio palpite vão apenas em `seatView`.
+`publicView` e os eventos levam só a quantidade de cartas; a mão vai apenas em `seatView`. O palpite depende de `bidding`:
+
+- `together` (padrão): antes de todos dizerem, o público vê só quem já disse, e o próprio palpite vai apenas em `seatView`; quando o último diz, todos são revelados juntos.
+- `spoken`: cada palpite é público assim que é dito, no `publicView` e no evento, porque é falado na mesa.
