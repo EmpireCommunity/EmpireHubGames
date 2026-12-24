@@ -4,6 +4,8 @@
 
 ### Added
 
+- Chess rules (`rules/chess`): `xadrez` and `xadrez-relampago`, with recorded matches for the table on the development
+  page, which now also replays a whole match.
 - The web build carries `index.wasm.br` (Brotli 11): the hub server sends the engine at about 6.8 MB.
 
 ### Fixed
