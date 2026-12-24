@@ -3,6 +3,7 @@ extends Node2D
 ## screen whatever the rotation, the light comes from the top left, and `lift` raises it while it moves.
 
 const Palette := preload("res://domino/palette.gd")
+const Wood := preload("res://shared/wood/wood.gd")
 const BASE := 80.0 # drawn at this short side, then scaled
 const CORNER := 12.0
 const THICK := 9.0 # the side of the slab
@@ -86,18 +87,11 @@ func _draw() -> void:
 		draw_style_box(line, rect.merge(Rect2(rect.position + Vector2(0, THICK).rotated(-rotation), face)).grow(7))
 
 
-## The soft shadow of a tile centred on the origin; it stays on the table while the tile goes up.
-static func draw_shadow(canvas: CanvasItem, turn: float, raised := 0.0, fade := 1.0) -> void:
+## The shadow of a tile centred on the origin, to the right and down as the window is upper left; it grows and
+## slides away as the tile goes up. In the tile's own units.
+static func draw_shadow(canvas: CanvasItem, turn: float, raised := 0.0, _fade := 1.0) -> void:
 	var size := Vector2(BASE, BASE * 2.0) * (1.0 + NEAR * raised)
-	var away := (Vector2(5, 6) + Vector2(10, 16) * raised).rotated(-turn)
-	var side := Vector2(0, THICK).rotated(-turn)
-	var shadow := Color(Palette.SHADOW, (0.62 - 0.2 * raised) * fade)
-	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(int(CORNER))
-	box.bg_color = shadow
-	box.shadow_color = shadow
-	box.shadow_size = int(5.0 + 6.0 * raised)
-	canvas.draw_style_box(box, Rect2(-size / 2.0 + side + away, size).grow(-3.0))
+	Wood.shadow(canvas, Rect2(-size / 2.0, size), 6.0 + 30.0 * raised, turn)
 
 
 ## The slab itself, resting and centred on the origin: side, face, bevel and what is on the face.
@@ -165,9 +159,9 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
 				canvas.draw_circle(at + down, 8.8, Color.WHITE, true, -1.0, true)
 				canvas.draw_circle(at, 8.6, Palette.TILE_INK, true, -1.0, true)
 		# The brass pin of the middle.
-		canvas.draw_circle(down, 6.0, Color(0, 0, 0, 0.3), true, -1.0, true)
-		canvas.draw_circle(Vector2.ZERO, 5.5, Palette.GOLD.darkened(0.2), true, -1.0, true)
-		canvas.draw_circle(-down, 2.6, Color(1, 0.95, 0.7), true, -1.0, true)
+		canvas.draw_circle(down, 6.0, Color(0, 0, 0, 0.25), true, -1.0, true)
+		canvas.draw_circle(Vector2.ZERO, 5.5, Palette.PIN, true, -1.0, true)
+		canvas.draw_circle(-down, 2.6, Color(1, 0.93, 0.72), true, -1.0, true)
 
 
 static func _rounded(rect: Rect2, corner: float) -> PackedVector2Array:
