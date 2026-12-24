@@ -39,3 +39,20 @@ static func run(root: Node, check: Callable) -> void:
 	table._match_seat = null
 	check.call(table._status()[0] == "Bia e Duda venceram", "a watcher reads the names")
 	table.queue_free()
+
+	# Reduced motion and mute: the hand is simply there, and nothing is heard.
+	var still: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(still)
+	var heard: Array[String] = []
+	still._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+	still.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	still.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": seats})
+	still.apply_update({
+		"v": 1, "type": "update", "seq": 1, "events": [], "animate": true,
+		"view": {"mode": "block", "round": 1, "chain": [], "boneyard": 14,
+				"players": [0, 1].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 7, "out": false})},
+		"secret": {"seq": 1, "view": {"hand": [[1, 2], [6, 6]]}, "legal": [{"type": "play", "tile": [6, 6], "end": "right"}]},
+	})
+	check.call(still._nodes.values().all(func(node: Node2D) -> bool: return node.visible), "nothing flies in")
+	check.call(heard.is_empty(), "muted, the deal is silent")
+	still.queue_free()
