@@ -394,9 +394,8 @@ func _show_reveal(id: int, moving := false, live := false) -> void:
 	if id != _reveal_id or _reveal.is_empty():
 		return
 	_reveal_shown = true
-	_clear_reveal()
-	_build_reveal()
-	_ending.place(_end_at())
+	# Lays the tiles where they rest before the paper takes them: a pose must never become the resting place.
+	_refresh(false)
 	_overlay.queue_redraw()
 	if moving and _reveal_closes: # the last one stands whole at once, ahead of the hub's window
 		_pop_reveal()
@@ -771,7 +770,17 @@ func _play_end() -> void:
 		_throw_end(_settle_round)
 
 
-func _throw_end(round_id: int) -> void:
+## A new shape: the end is laid again for it, at rest and silent, so that the paper is never wider than the table.
+func _resize() -> void:
+	var ended: bool = _ending._moment != ""
+	_ending.stop()
+	super()
+	if ended:
+		_throw_end(_settle_round, true)
+
+
+## again: the end was already seen and heard; show only how it lies.
+func _throw_end(round_id: int, again := false) -> void:
 	if round_id != _settle_round or _result.is_empty():
 		return
 	var outcome := ""
@@ -783,12 +792,12 @@ func _throw_end(round_id: int) -> void:
 		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
 	var piece: Node2D = _nodes.get(_last_play)
 	var options := {"small": ENDED.get(_result.get("reason", ""), ""), "room": _metrics["size"].x - 40.0,
-			"motion": not _reduced and not _replayed}
+			"motion": not _reduced and not _replayed and not again}
 	if piece:
 		options["piece"] = piece
 		options["others"] = _beside(piece)
 		options["reach"] = Vector2.ONE * piece.rest_width
-	if not _replayed:
+	if not _replayed and not again:
 		options["sound"] = _sounds.play
 	_ending.play(moment, _end_words(outcome), _end_at(), options)
 	_overlay.queue_redraw()
