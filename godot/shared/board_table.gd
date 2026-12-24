@@ -137,7 +137,7 @@ func _throw_end(round_id: int, motion: bool, heard := true) -> void:
 		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
 	var piece := _end_piece()
 	if piece != null:
-		piece.z_index = 9
+		piece.z_index = _end_depth()
 	# No "others": a neighbour pushed off its square would change the position that decided the match.
 	var options := {"piece": piece, "small": _end_reason(), "motion": motion, "room": _design_size().x - 40.0,
 			"reach": Vector2(0.45, 0.7) * float(_metrics["cell"])}
@@ -155,6 +155,11 @@ func _end_at() -> Vector2:
 	if not decided.is_finite():
 		return centre
 	return centre + Vector2(0, cell * (1.8 if decided.y < centre.y else -1.8))
+
+
+## The depth at which the deciding piece is slapped down: over its neighbours.
+func _end_depth() -> int:
+	return 9
 
 
 ## Where the deciding move landed; INF when the board does not show one.
