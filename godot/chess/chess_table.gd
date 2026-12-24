@@ -558,6 +558,49 @@ func _choice_rect(index: int) -> Rect2:
 	return Rect2(Vector2(left + index * (side + gap), centre.y - side / 2.0), Vector2.ONE * side)
 
 
+# --- keyboard -----------------------------------------------------------------
+
+## The pieces that can move, then the squares of the one chosen; while a pawn is promoted, the four pieces.
+func _key_targets() -> Array:
+	if not _can_act() or _busy:
+		return []
+	if not _promoting.is_empty():
+		return range(_promoting.size()).map(func(i: int) -> Dictionary:
+			return {"id": "promotion%d" % i, "rect": _choice_rect(i)})
+	var squares := _offered()
+	if _selected < 0:
+		for move: Dictionary in _legal:
+			if not squares.has(move["from"]):
+				squares.append(move["from"])
+	return squares.map(func(square: int) -> Dictionary: return {"id": square, "rect": _square_rect(square, 0.0)})
+
+
+func _key_choose(id: Variant) -> void:
+	if id is String:
+		_choose_promotion(_choice_rect(id.to_int()).get_center())
+	elif _selected < 0:
+		_selected = id
+		_redraw()
+	else:
+		_move(_selected, id, false)
+
+
+func _key_give_up() -> void:
+	if not _promoting.is_empty():
+		_choose_promotion(Vector2(-1000, -1000)) # outside the four pieces: the move is given up
+		return
+	_selected = -1
+	_redraw()
+
+
+func _key_words() -> String:
+	return "" if _selected < 0 else "Enter confirma, Esc desiste"
+
+
+func _notice_canvas() -> CanvasItem:
+	return _overlay
+
+
 # --- input --------------------------------------------------------------------
 
 func _press_at(at: Vector2) -> void:

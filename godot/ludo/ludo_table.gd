@@ -588,6 +588,8 @@ func _draw_last(layout: Dictionary) -> void:
 
 ## The pawns that can move, where each would land, and how many stand on one cell.
 func _draw_overlay() -> void:
+	if not _metrics.is_empty():
+		_draw_notice(_overlay, _metrics["origin"] + Vector2.ONE * _metrics["cell"] * 7.5)
 	if _view.is_empty() or _busy:
 		return
 	var cell: float = _metrics["cell"]
@@ -656,6 +658,48 @@ func _offers() -> Array:
 	return found
 
 
+# --- keyboard -----------------------------------------------------------------
+
+## The die, or the pawns that can move with the number rolled.
+func _key_targets() -> Array:
+	if not _can_act() or _busy:
+		return []
+	if _legal.has("roll"):
+		var side: float = _metrics["side"]
+		return [{"id": "die", "rect": Rect2(_metrics["die"] - Vector2.ONE * side / 2.0, Vector2.ONE * side)}]
+	var places: Dictionary = _layout()["pawns"]
+	return _offers().map(func(offer: Dictionary) -> Dictionary:
+		var place: Dictionary = places[offer["key"]]
+		var half: Vector2 = Vector2.ONE * place["radius"]
+		return {"id": offer["pawn"], "rect": Rect2(place["at"] - half, half * 2.0)})
+
+
+func _key_choose(id: Variant) -> void:
+	if id is String:
+		_roll()
+	else:
+		_move_pawn(id)
+
+
+func _key_words() -> String:
+	return "Enter joga o dado" if _legal.has("roll") else ""
+
+
+func _notice_canvas() -> CanvasItem:
+	return _overlay
+
+
+func _roll() -> void:
+	_emit_intent({"type": "roll"})
+	_redraw()
+
+
+func _move_pawn(pawn: int) -> void:
+	_sent_pawn = pawn
+	_emit_intent({"type": "move", "pawn": pawn})
+	_redraw()
+
+
 # --- input --------------------------------------------------------------------
 
 ## The die rolls; a pawn, or the place it would reach, moves it.
@@ -665,14 +709,11 @@ func _press_at(at: Vector2) -> void:
 	var side: float = _metrics["side"]
 	if _legal.has("roll"):
 		if Rect2(_metrics["die"], Vector2.ZERO).grow(maxf(side * 0.85, 36.0)).has_point(at):
-			_emit_intent({"type": "roll"})
-			_redraw()
+			_roll()
 		return
 	var best := _pawn_at(at)
 	if best >= 0:
-		_sent_pawn = best
-		_emit_intent({"type": "move", "pawn": best})
-		_redraw()
+		_move_pawn(best)
 		return
 	# One of this person's pawns that cannot move answers too.
 	var places: Dictionary = _layout()["pawns"]

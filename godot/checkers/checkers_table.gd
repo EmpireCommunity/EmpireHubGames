@@ -549,6 +549,41 @@ func _draw_overlay() -> void:
 		_text(_overlay, at, "·".join(numbers[square]), cell * 0.34, Palette.TEXT)
 
 
+# --- keyboard -----------------------------------------------------------------
+
+## The pieces that can move; with one chosen, the squares that tell its paths apart, or where the one left ends.
+func _key_targets() -> Array:
+	if not _can_act() or _busy:
+		return []
+	var squares := PathChoice.starts(_legal)
+	if not _prefix.is_empty():
+		var offered := PathChoice.options(_legal, _prefix)
+		squares = offered["forks"] if not offered["forks"].is_empty() else offered["way"].slice(-1)
+	return squares.map(func(square: int) -> Dictionary: return {"id": square, "rect": _square_rect(square, 0.0)})
+
+
+func _key_choose(square: Variant) -> void:
+	if _prefix.is_empty():
+		_prefix = [square]
+		_redraw()
+	else:
+		_choose(PathChoice.tap(_legal, _prefix, square))
+
+
+func _key_give_up() -> void:
+	_prefix = []
+	_auto_select()
+	_redraw()
+
+
+func _key_words() -> String:
+	return "" if _prefix.is_empty() else "Enter confirma, Esc desiste"
+
+
+func _notice_canvas() -> CanvasItem:
+	return _overlay
+
+
 # --- input --------------------------------------------------------------------
 
 func _press_at(at: Vector2) -> void:
