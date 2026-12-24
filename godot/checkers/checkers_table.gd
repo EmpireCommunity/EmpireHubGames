@@ -481,7 +481,9 @@ func _draw_underlay() -> void:
 		if shown > 0:
 			_text(_underlay, _pile_spot(side, shown - 1) + beside, str(shown), 18.0, Palette.TEXT)
 		elif _wide:
-			_text(_underlay, _pile_spot(side, 0), "Sem capturas", 13.0, Palette.TEXT)
+			# The tray stands upright and is narrower than the words: they go past its closed end.
+			var past := Vector2(0, -34 if side == _bottom_side() else 32)
+			_text(_underlay, _pile_spot(side, 0) + past, "Sem capturas", 13.0, Palette.TEXT)
 		else:
 			# An empty tray says what it counts, from its left end.
 			var from := _pile_spot(side, 0) - Vector2(_metrics["radius"], 0)
