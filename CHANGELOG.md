@@ -37,6 +37,9 @@
 
 ### Fixed
 
+- Discard: the end of a match reports how long it takes to watch, so the next game of a series and the update notice
+  wait for it; the hands are up before the hub's result window, also after a wild4, and stay on the final board; a play
+  that says several things no longer costs the next one their time.
 - Chess and checkers: the clock of a seat nobody holds, as after a resignation, shows a dash instead of "! 0:00".
 - Pool: on a phone lying down, in the hub's frame, the panel's text is at least 12 px: the foul and each player's
   strip take the height the table leaves free. The table and the controls stay where they were.

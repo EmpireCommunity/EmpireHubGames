@@ -233,6 +233,15 @@ describe("effects", () => {
     expect(rules.legalIntents(after.state, 1)).toBeNull();
   });
 
+  // What the table shows: the card (300), each thing said (750), cards drawn (120 each) and the rest (240).
+  it.each([
+    ["a plain card", ["0-1 2-6 2-7", "1-1", "1-2"], "0-1", 540],
+    ["a reverse, a skip and the last card with two", ["0-reverse 2-6", "1-1"], "0-reverse", 2_790],
+    ["two cards to draw, which say who is skipped", ["0-draw2 2-6 2-7", "1-1", "1-2"], "0-draw2", 1_530],
+  ])("leaves the next turn until %s is shown", (_case, hands, card, delayMs) => {
+    expect(playCard(position(hands), card).newTurn).toEqual({ delayMs });
+  });
+
   it("announces the last card", () => {
     expect(playCard(position(["0-1 2-6", "1-1"]), "0-1").events).toContainEqual({ type: "last_card", seat: 0 });
     expect(types(playCard(position(["0-1 2-6 2-7", "1-1"]), "0-1").events)).toEqual(["play"]);
@@ -262,6 +271,8 @@ describe("the end", () => {
     expect(rules.toAct(after.state)).toEqual([]);
     expect(rules.legalIntents(after.state, 1)).toBeNull();
     expect(rules.apply(after.state, 1, { type: "draw" }, ctx)).toEqual({ ok: false, error: "illegal_move" });
+    // The room counts the next game of a series and the update notice from it.
+    expect(after.newTurn).toEqual({ delayMs: 2_040 });
   });
 
   it("counts what the last card made the next one draw", () => {
@@ -290,7 +301,7 @@ describe("timeout", () => {
     const after = rules.timeout(state, 0, ctx);
     expect(types(after.events)).toEqual(["shuffle", "draw", "pass"]);
     expect(after.state.drawn).toBeNull();
-    expect(after.newTurn?.delayMs).toBe(1_500);
+    expect(after.newTurn?.delayMs).toBe(1_800);
   });
 
   it("only passes after a draw, and ignores a seat that is not in turn", () => {
@@ -331,6 +342,7 @@ describe("leaving", () => {
   it("leaves the last one as winner, showing no hand", () => {
     const after = rules.forfeit(position(["0-1 0-2", "1-1"]), 0, ctx);
     expect(after.events).toEqual([{ type: "eliminated", seat: 0 }]);
+    expect(after.newTurn).toEqual({ delayMs: 0 });
     expect(rules.result(after.state)).toEqual({
       reason: "forfeit",
       seats: [

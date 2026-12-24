@@ -17,10 +17,28 @@ import type {
 type Step = Transition<DiscardState, DiscardEvent>;
 
 const HAND = 7;
-// What the table animates before the next one can act.
-const PLAY_MS = 600;
-const DRAW_MS = 900;
-const SHUFFLE_MS = 600;
+// What the table shows before the next one can act: the stages of godot/discard (`discard_table.gd`, `_stage`).
+const PLAY_MS = 300;
+const CARD_MS = 120; // each card drawn, one after the other
+const MOVE_MS = 240; // the last one coming to rest
+const SAY_MS = 750; // the words: cards to draw, skip, reverse, last card, shuffle, out
+const PASS_MS = 450;
+const END_MS = 1_500; // every hand, after the winning card
+
+function shownMs(events: DiscardEvent[]): number {
+  // At the end only the winning card and the hands are shown: the hub's window comes right after.
+  if (events.some((event) => event.type === "end")) return PLAY_MS + END_MS + MOVE_MS;
+  let ms = MOVE_MS;
+  let forced = false;
+  for (const event of events) {
+    if (event.type === "play") ms += PLAY_MS;
+    else if (event.type === "draw") ms += CARD_MS * event.count + (event.forced ? SAY_MS : MOVE_MS);
+    else if (event.type === "pass") ms += PASS_MS;
+    else if (event.type !== "skip" || !forced) ms += SAY_MS; // the cards to draw already said who is skipped
+    forced = event.type === "draw" && event.forced === true;
+  }
+  return ms;
+}
 
 const modes: readonly (ModeSpec & { id: Mode })[] = [
   { id: "descarte", minSeats: 2, maxSeats: 4, teams: false, clock: { kind: "turn", turnMs: 45_000 } },
@@ -70,11 +88,10 @@ function take(state: DiscardState, player: Player, count: number, ctx: RulesCont
 }
 
 /** Hands the turn on. */
-function pass(state: DiscardState, to: Seat, events: DiscardEvent[], delayMs = PLAY_MS): Step {
+function pass(state: DiscardState, to: Seat, events: DiscardEvent[]): Step {
   state.turn = to;
   state.drawn = null;
-  const shuffles = events.filter((event) => event.type === "shuffle").length;
-  return { state, events, newTurn: { delayMs: delayMs + shuffles * SHUFFLE_MS } };
+  return { state, events, newTurn: { delayMs: shownMs(events) } };
 }
 
 function finish(state: DiscardState, winner: Seat, events: DiscardEvent[]): Step {
@@ -88,7 +105,8 @@ function finish(state: DiscardState, winner: Seat, events: DiscardEvent[]): Step
     })),
   };
   events.push({ type: "end", winner, hands: active(state).map(({ seat, hand }) => ({ seat, cards: [...hand] })) });
-  return { state, events };
+  // Also with no next turn: the room counts the next game of a series from it.
+  return { state, events, newTurn: { delayMs: shownMs(events) } };
 }
 
 function play(state: DiscardState, player: Player, card: Card, colour: number | undefined, ctx: RulesContext): Step {
@@ -101,7 +119,6 @@ function play(state: DiscardState, player: Player, card: Card, colour: number | 
   if (player.hand.length === 1) events.push({ type: "last_card", seat });
 
   let next = after(state, seat);
-  let delayMs = PLAY_MS;
   const value = valueOf(card);
   let skips = value === "skip";
   if (value === "reverse") {
@@ -114,7 +131,6 @@ function play(state: DiscardState, player: Player, card: Card, colour: number | 
   if (value === "draw2" || value === "wild4") {
     const count = take(state, playerAt(state, next)!, value === "draw2" ? 2 : 4, ctx, events).length;
     events.push({ type: "draw", seat: next, count, forced: true });
-    delayMs += DRAW_MS;
     skips = true;
   }
   if (skips) {
@@ -122,7 +138,7 @@ function play(state: DiscardState, player: Player, card: Card, colour: number | 
     next = after(state, next);
   }
   // The effect of the last card still counts: it is in the hands that are scored.
-  return player.hand.length === 0 ? finish(state, seat, events) : pass(state, next, events, delayMs);
+  return player.hand.length === 0 ? finish(state, seat, events) : pass(state, next, events);
 }
 
 /** Applies an intent already known to be legal. */
@@ -226,12 +242,8 @@ export const rules: GameRules<DiscardState, DiscardPublicView, DiscardSeatView, 
     const drawn = perform(state, seat, { type: "draw" }, ctx);
     if (drawn.state.drawn === null) return drawn;
     const passed = perform(drawn.state, seat, { type: "pass" }, ctx);
-    const shuffles = drawn.events.filter((event) => event.type === "shuffle").length;
-    return {
-      ...passed,
-      events: [...drawn.events, ...passed.events],
-      newTurn: { delayMs: DRAW_MS + shuffles * SHUFFLE_MS },
-    };
+    const events = [...drawn.events, ...passed.events];
+    return { ...passed, events, newTurn: { delayMs: shownMs(events) } };
   },
 
   forfeit(previous, seat, ctx) {
@@ -256,7 +268,7 @@ export const rules: GameRules<DiscardState, DiscardPublicView, DiscardSeatView, 
         })),
       };
       player.hand = [];
-      return { state, events };
+      return { state, events, newTurn: { delayMs: 0 } }; // nothing to watch: no `end`
     }
     // Shuffled, so that whoever left does not know the order of the cards they will see come back.
     state.pile.unshift(...shuffled(player.hand, ctx));

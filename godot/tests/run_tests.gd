@@ -61,6 +61,7 @@ func _run() -> void:
 	await _test_discard_moments()
 	await _test_discard_review()
 	await _test_discard_crowded()
+	await _test_discard_end()
 	await _test_duplas_table()
 	_test_trays()
 	_test_ball_at_rest()
@@ -867,6 +868,30 @@ func _test_discard_crowded() -> void:
 			if chosen != hit["index"] or sent.size() != 1:
 				wrong.append([height, slot])
 	_check(wrong.is_empty(), "two taps play the card tapped: %d wrong, first %s" % [wrong.size(), str(wrong.slice(0, 4))])
+	table.queue_free()
+	await create_timer(0.2).timeout
+
+
+## The hands are up before the hub's window (1.5 s), also after cards to draw, and stay until another match.
+func _test_discard_end() -> void:
+	var made := _discard_scene()
+	var table: Node2D = made[0]
+	table.apply_update(_truco_update(1, _discard_view({"turn": 2}), _discard_secret(["0-5"])))
+	var over := _discard_view({"top": "wild4", "players": [{"seat": 0, "cards": 5, "out": false},
+		{"seat": 1, "cards": 0, "out": false}, {"seat": 2, "cards": 3, "out": false}]})
+	var hands := [{"seat": 0, "cards": ["0-5", "0-1", "1-1", "2-2", "3-3"]}]
+	table.apply_update(_truco_update(2, over, _discard_secret(hands[0]["cards"]),
+			[{"type": "play", "seat": 1, "card": "wild4", "colour": 1},
+				{"type": "draw", "seat": 0, "count": 4, "forced": true}, {"type": "skip", "seat": 0},
+				{"type": "end", "winner": 1, "hands": hands}], true))
+	await create_timer(0.5).timeout
+	_check(table._shown["reveal"].size() == 1 and table._shown["hand"].size() == 5,
+			"the hands show well before the window: %s" % str(table._shown["reveal"]))
+	table.apply_update(_truco_update(2, over, _discard_secret(hands[0]["cards"])))
+	_check(table._shown["reveal"].size() == 1 and table._call_text.get("title") == "p1 venceu!",
+			"and stay when the board is sent again")
+	table.apply_update(_truco_update(3, _discard_view(), _discard_secret(["1-3"])))
+	_check(table._shown["reveal"].is_empty() and table._call_text.is_empty(), "the next match starts clean")
 	table.queue_free()
 	await create_timer(0.2).timeout
 
