@@ -7,6 +7,7 @@ static func run(runner: SceneTree) -> void:
 	await _truco_end(runner)
 	await _end_said_once(runner)
 	await _truco_iron_card(runner)
+	await _chair_changes_hands(runner)
 
 
 static func _won() -> Dictionary:
@@ -78,7 +79,33 @@ static func _end_said_once(runner: SceneTree) -> void:
 		truco.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
 		truco.before_update({"animate": live})
 		truco.apply_result(_won())
-		var quiet: bool = Time.get_ticks_msec() < truco._quiet_until
+		var quiet: bool = truco._quiet
 		runner._check(quiet == live, "the pill is quiet %s while the effect runs, not %s" % [live, quiet])
 		truco.queue_free()
+	await runner.process_frame
+
+
+## The queue takes the loser's chair with the last update: the table stays where it was and the card leaves the hand.
+static func _chair_changes_hands(runner: SceneTree) -> void:
+	var queued := {"yourSeat": null, "turnSeats": [], "seats": [{"seat": 0, "name": "Caio", "connected": true},
+			{"seat": 1, "name": "Bia", "connected": true}]}
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_update(runner._truco_update(1, runner._truco_view(),
+			runner._truco_secret(runner._truco_legal({"play": [0, 1, 2]}))))
+	truco.apply_table(queued)
+	runner._check(truco._side_of(1, truco._seat_list()) == "top", "truco: the table does not turn round")
+	truco._show_play(0, "6h")
+	runner._check(truco._shown["hand"] == ["Ah", "2d"], "truco: the played card leaves: %s" % str(truco._shown["hand"]))
+	truco.queue_free()
+
+	var capote: Node2D = load("res://capote/capote.tscn").instantiate()
+	runner.root.add_child(capote)
+	capote.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	capote.apply_table({"yourSeat": 1, "turnSeats": [1], "seats": queued["seats"]})
+	capote.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h"]}))
+	capote.apply_table(queued)
+	capote._show_play(1, "5h")
+	runner._check(capote._place_of(1) == "bottom" and capote._shown["cards"] == ["2h", "6c"],
+			"capote: the played card leaves from the same place: %s" % str(capote._shown["cards"]))
+	capote.queue_free()
 	await runner.process_frame

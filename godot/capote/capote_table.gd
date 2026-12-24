@@ -50,8 +50,9 @@ const SEE_HOLD := 0.3
 const TRICK_HOLD := 0.65
 const BIDS_HOLD := 0.8
 const HAND_HOLD := 2.4 # the server holds 4 s after a hand: the errors are read before the next deal
-const LAST_HOLD := 1.7 # the last hand, before the end effect
+const LAST_HOLD := 0.6 # the last hand, before the end effect
 const OUT_HOLD := 1.2
+const SEEN_HOLD := 1.2 # the least the errors of a hand are on screen before who went out is said
 
 var _metrics: Dictionary = WIDE
 var _view := {} # the latest the server said
@@ -65,6 +66,8 @@ var _won := -1 # the seat whose card takes the trick being shown
 var _tied := false
 var _gains := {} # seat -> errors the hand just ended added
 var _pending_bid := -1
+var _hand_hold := HAND_HOLD
+var _out_hold := OUT_HOLD
 
 
 # --- messages -----------------------------------------------------------------
@@ -100,7 +103,6 @@ func apply_update(message: Dictionary) -> void:
 	_sounds.hush()
 	if not message["animate"] or _shown.is_empty():
 		_arrive(after, legal, false)
-		_cue_turn(not _legal.is_empty(), false)
 		_settle_after(0.0, _seq)
 		return
 	if same:
@@ -112,16 +114,16 @@ func apply_update(message: Dictionary) -> void:
 	var at := 0.0
 	var events := Model.events(message["events"])
 	var fallen := _all_fall(events)
+	_share_hold(1 if fallen else events.filter(func(event: Dictionary) -> bool: return event["type"] == "out").size(),
+			after["phase"] == "over")
 	for event in events:
 		if fallen and event["type"] == "out":
 			continue
 		at = _stage(event, at, after)
 	if fallen:
 		_later(at, _show_all_out)
-		at += OUT_HOLD
-	_later(at, func() -> void:
-		_arrive(after, legal, not _reduced)
-		_cue_turn(not _legal.is_empty(), true))
+		at += _out_hold
+	_later(at, _arrive.bind(after, legal, not _reduced))
 	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
 
 
@@ -130,13 +132,12 @@ func _bid_goes_on(after: Dictionary, legal: Dictionary, events: Array[Dictionary
 	var said: Array = _shown["players"].filter(func(player: Dictionary) -> bool: return player["bidIn"]) \
 			.map(func(player: Dictionary) -> int: return player["seat"])
 	_arrive(after, legal, not _reduced)
-	_cue_turn(not _legal.is_empty(), true)
 	if _shown["players"].any(func(player: Dictionary) -> bool:
 			return player["bidIn"] and not said.has(player["seat"]) and not _is_you(player["seat"])):
 		_sounds.play("button")
 	var gone: Array = events.filter(func(event: Dictionary) -> bool: return event["type"] == "out")
 	for event: Dictionary in gone:
-		_show_out(event["seat"])
+		_show_out(event["seat"], OUT_HOLD)
 	_settle_after(OUT_HOLD if not gone.is_empty() else 0.0 if _reduced else MOVE, _seq)
 
 
@@ -145,6 +146,13 @@ func _all_fall(events: Array[Dictionary]) -> bool:
 	var standing: Array = _shown["players"].filter(func(player: Dictionary) -> bool: return not player["out"])
 	var outs: Array = events.filter(func(event: Dictionary) -> bool: return event["type"] == "out")
 	return standing.size() > 1 and outs.size() == standing.size()
+
+
+## What says who went out takes its time from the hand's hold: the server gives 4 s after a hand, and what goes
+## past them is bid time. The last hand has no bid after it.
+func _share_hold(calls: int, last: bool) -> void:
+	_out_hold = OUT_HOLD if calls == 0 or last else minf(OUT_HOLD, (HAND_HOLD - SEEN_HOLD) / calls)
+	_hand_hold = HAND_HOLD if last else HAND_HOLD - _out_hold * calls
 
 
 ## Whether the update is one more bid of the round already on the table.
@@ -197,10 +205,10 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 		"hand_end":
 			var last: bool = after["phase"] == "over"
 			_later(at, _show_hand_end.bind(event["errors"], last))
-			return at + (LAST_HOLD if last else HAND_HOLD)
+			return at + (LAST_HOLD if last else _hand_hold)
 		"out":
-			_later(at, _show_out.bind(event["seat"]))
-			return at + OUT_HOLD
+			_later(at, _show_out.bind(event["seat"], _out_hold))
+			return at + _out_hold
 		"deal":
 			_later(at, _show_deal.bind(after))
 			return at + MOVE + DEAL_STEP * 2.0
@@ -233,7 +241,7 @@ func _show_play(seat: int, card: String) -> void:
 	if not player.is_empty():
 		player["cards"] = maxi(0, player["cards"] - 1)
 	var from := {}
-	if seat == _your_seat:
+	if _is_you(seat):
 		var cards: Array = _shown["cards"].duplicate()
 		if _rests.has(card):
 			from[card] = _rests[card]
@@ -282,13 +290,16 @@ func _show_hand_end(errors: Dictionary, last: bool) -> void:
 		player["errors"] = errors[seat]
 	if not last:
 		_show_call("Fim da mão", sub, GOLD_SOFT, _call_spot(), 34.0, not _reduced)
-		_later(HAND_HOLD - 0.05, _hide_call)
+		_later(_hand_hold - 0.05, _hide_call)
 		_sounds.play("round")
 	_refresh(false)
 
 
-## Calls stand over the status line, clear of the plates that show what the hand cost.
+## Calls stand over the status line, clear of the plates that show what the hand cost. In the tall composition with
+## five or six seats the plates reach down to it, so what ends a hand is said over the spent hand.
 func _call_spot() -> Vector2:
+	if _metrics == TALL and _shown["players"].size() >= 5 and _shown["phase"] != "bid":
+		return _metrics["hand"]
 	return _metrics["status"] - Vector2(0, 42)
 
 
@@ -297,25 +308,25 @@ func _capoted(player: Dictionary) -> bool:
 	return player["errors"] >= _view["limit"]
 
 
-func _show_out(seat: int) -> void:
+func _show_out(seat: int, hold: float) -> void:
 	var player := _player(seat)
 	if player.is_empty():
 		return
 	player["out"] = true
 	var who := "Você" if _is_you(seat) else _name_of(seat, 34.0, 200.0)
 	_fell("%s %s" % [who, "capotou!" if _capoted(player) else "saiu"], "",
-			MUTED if not _capoted(player) else DANGER.lightened(0.45) if _is_you(seat) else GOLD_SOFT)
+			MUTED if not _capoted(player) else DANGER.lightened(0.45) if _is_you(seat) else GOLD_SOFT, hold)
 
 
 func _show_all_out() -> void:
 	for player: Dictionary in _shown["players"]:
 		player["out"] = true
-	_fell("Todos capotaram", "vence quem errou menos", GOLD_SOFT)
+	_fell("Todos capotaram", "vence quem errou menos", GOLD_SOFT, _out_hold)
 
 
-func _fell(title: String, sub: String, color: Color) -> void:
+func _fell(title: String, sub: String, color: Color, hold: float) -> void:
 	_show_call(title, sub, color, _call_spot(), 34.0, not _reduced)
-	_later(OUT_HOLD - 0.05, _hide_call)
+	_later(hold - 0.05, _hide_call)
 	_sounds.play("call")
 	_refresh(false)
 
@@ -346,6 +357,10 @@ func _design_size() -> Vector2:
 
 func _heart() -> Vector2:
 	return _metrics["heart"]
+
+
+func _turn_spot() -> Vector2:
+	return _above(_metrics["hand"], _metrics["hand_card"])
 
 
 func _on_table_changed() -> void:
@@ -394,7 +409,7 @@ func _seat_spot(seat: int) -> Vector2:
 	var place := _place_of(seat)
 	if place != "bottom":
 		return _metrics["chips"][place].get_center()
-	return _metrics["hand"] if _your_seat != null else _metrics["mine"].get_center()
+	return _metrics["hand"] if _match_seat != null else _metrics["mine"].get_center()
 
 
 func _vira_spot() -> Vector2:
@@ -635,11 +650,11 @@ func _draw_mine(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 ## The word before the marks: what else the plate has to say of the seat.
 func _errors_label(player: Dictionary) -> Array:
 	if not _connected(player["seat"]):
-		return ["caiu", Palette.WARNING]
-	if _shown["phase"] == "bid" and _shown["opener"] == player["seat"]:
-		return ["abre", GOLD_SOFT]
+		return ["sem conexão", Palette.WARNING]
 	if not player["out"] and player["errors"] == _view["limit"] - 1:
 		return ["última", Palette.WARNING]
+	if _shown["phase"] == "bid" and _shown["opener"] == player["seat"]:
+		return ["abre", GOLD_SOFT]
 	return ["erros", MUTED]
 
 
@@ -649,6 +664,9 @@ func _draw_errors(canvas: Node2D, at: Vector2, player: Dictionary, alpha: float)
 	var errors: int = player["errors"]
 	var said := _errors_label(player)
 	var label := _text_width(said[0], 14.0)
+	if not _connected(player["seat"]): # the words do not fit beside the marks: they take the row until the return
+		_text(canvas, at, said[0], 14.0, Color(said[1], alpha))
+		return
 	var left := at.x - (label + 6.0 + limit * 14.0) / 2.0
 	_text(canvas, Vector2(left, at.y), said[0], 14.0, Color(said[1], alpha), -1)
 	for i in limit:

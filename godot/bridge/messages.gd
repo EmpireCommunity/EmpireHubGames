@@ -133,5 +133,5 @@ static func _settings(data: Dictionary) -> Dictionary:
 		return {}
 	return {
 		"type": "settings", "sfxVolume": float(data["sfxVolume"]), "musicVolume": float(data["musicVolume"]),
-		"reducedMotion": data["reducedMotion"],
+		"reducedMotion": data["reducedMotion"], "light": data.get("quality") == "light", # absent means high
 	}

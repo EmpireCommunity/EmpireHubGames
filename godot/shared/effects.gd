@@ -8,6 +8,7 @@ extends Node2D
 ## Nothing is drawn, nor any frame asked for, at rest.
 
 const Palette := preload("res://shared/palette.gd")
+const EMBLEM := preload("res://art/victory.png")
 const GOLD := Color("d4af37")
 const GOLD_SOFT := Color("f0d77a")
 
@@ -18,7 +19,10 @@ const FADE := 0.25 # the last part of a life, as a share of it
 const ENDS := ["win", "loss", "tie"]
 const FLECKS := 12
 const HOP := 0.45 # seconds of the winning piece in the air
-const LEAST_PIXELS := 13
+const LEAST_PIXELS := 13 # of the page, not of the canvas: a phone has two or three of the canvas for each
+
+## The hub's light quality, for a weak phone: the lamp and the flying diamonds are not drawn.
+static var light := false
 
 var _table: Node2D # a game_table.gd: its reduced motion, its sounds and its font
 var _shown: Array[Dictionary] = [] # {moment, at, age, options, rest}; below zero, an age still waits
@@ -164,13 +168,24 @@ func _draw_win(at: Vector2, options: Dictionary, entry: Dictionary) -> void:
 	var phase := _phase(entry, 0.6)
 	var area := _area()
 	var reach := minf(area.size.x, area.size.y)
-	var light := Vector2.ONE * reach * 1.4 * lerpf(0.5, 1.0, phase.x)
-	draw_texture_rect(_lamp, Rect2(at - light / 2.0, light), false, Color(1, 1, 1, phase.y))
+	var pool := Vector2.ONE * reach * 1.4 * lerpf(0.5, 1.0, phase.x)
+	if not light:
+		draw_texture_rect(_lamp, Rect2(at - pool / 2.0, pool), false, Color(1, 1, 1, phase.y))
 	draw_arc(at, reach * 0.2 * phase.x, 0.0, TAU, 64, Color(GOLD, phase.y), 4.0, true)
-	if not _table._reduced:
+	if not _table._reduced and not light:
 		_flecks(at, entry["age"], reach, phase.y)
 		_flecks(at, entry["age"] - 0.18, reach * 1.5, phase.y)
+	if not light and options.has("text"):
+		_emblem(entry["age"], phase.y)
 	_banner(options, GOLD_SOFT, phase, 1.0 if _table._reduced else lerpf(1.6, 1.0, ease_out(entry["age"] / 0.2)))
+
+
+## The brass emblem behind the words: the crown stands over them and the branches hold them. It grows into place.
+func _emblem(age: float, alpha: float) -> void:
+	var area := _area()
+	var grown := 1.0 if _table._reduced else lerpf(0.6, 1.0, ease_out(age / 0.42))
+	var size := EMBLEM.get_size() * minf(area.size.x, area.size.y) * 0.62 / EMBLEM.get_width() * grown
+	draw_texture_rect(EMBLEM, Rect2(area.get_center() - size * Vector2(0.5, 0.72), size), false, Color(1, 1, 1, alpha))
 
 
 ## One throw of brass diamonds, turning as they go.
@@ -225,9 +240,10 @@ func _banner(options: Dictionary, colour: Color, phase: Vector2, grown := 1.0) -
 func _words(at: Vector2, text: String, size: float, colour: Color, alpha: float, grown := 1.0) -> void:
 	var line := text.replace("\n", " ")
 	var unit := get_global_transform_with_canvas().get_scale().x
-	var pixels := maxi(LEAST_PIXELS, roundi(size * unit))
+	var least := ceili(LEAST_PIXELS * DisplayServer.screen_get_scale())
+	var pixels := maxi(least, roundi(size * unit))
 	var room := get_viewport_rect().size.x - 48.0
-	while pixels > LEAST_PIXELS and _width(line, pixels) > room:
+	while pixels > least and _width(line, pixels) > room:
 		pixels -= 1
 	while line.length() > 2 and _width(line, pixels) > room:
 		line = line.trim_suffix("…").left(-1) + "…"

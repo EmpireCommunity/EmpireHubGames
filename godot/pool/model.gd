@@ -41,6 +41,7 @@ static func view(value: Dictionary) -> Dictionary:
 	return {
 		"mode": mode, "balls": balls, "ball_in_hand": "" if hand == null else hand, "groups": groups,
 		"scores": _counts(value.get("scores"), "score"), "fouls": _counts(value.get("fouls"), "count"),
+		"ended": value["ended"] if value.get("ended") is String else "",
 		"ball_on": int(ball_on) if _is_ball(ball_on) else -1,
 	}
 
@@ -87,7 +88,20 @@ static func foul(events: Array) -> Dictionary:
 	return {}
 
 
-## The shot in these events as {duration_ms, tracks: [{n, keys: [ms, x, y] as Vector3, pocket: -1..5}]}, or {}.
+## Who was drawn to play the decider of a tie, or -1.
+static func tiebreak(events: Array) -> int:
+	for event: Dictionary in events:
+		if event["type"] == "tiebreak" and Messages.is_natural(event.get("seat")):
+			return int(event["seat"])
+	return -1
+
+
+## A called pocket, 0 to 5, or -1.
+static func pocket(value: Variant) -> int:
+	return int(value) if Messages.is_natural(value) and value <= 5 else -1
+
+
+## The shot in these events as {duration_ms, called (only when a pocket was), tracks: [{n, keys: [ms, x, y] as Vector3, pocket: -1..5}]}, or {}.
 static func shot(events: Array) -> Dictionary:
 	for event: Dictionary in events:
 		if event["type"] != "shot" or not event.get("tracks") is Array or not Messages.is_number(event.get("durationMs")):
@@ -98,7 +112,10 @@ static func shot(events: Array) -> Dictionary:
 			if parsed.is_empty():
 				return {}
 			tracks.append(parsed)
-		return {"duration_ms": float(event["durationMs"]), "tracks": tracks}
+		var found := {"duration_ms": float(event["durationMs"]), "tracks": tracks}
+		if pocket(event.get("calledPocket")) >= 0:
+			found["called"] = pocket(event.get("calledPocket"))
+		return found
 	return {}
 
 

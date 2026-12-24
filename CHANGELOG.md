@@ -2,11 +2,64 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The end banner shrinks before it cuts the winner's name, so a name of a dozen letters is whole on a phone.
+- The 13 px floor of table text counts the page's pixels: on a dense phone screen it was about a third of that.
+
+### Fixed
+
+- Checkers, chess and ludo say how the match ended while the end effect runs, not after it; the end plays one sound, also
+  with motion off; a long sentence beside the ludo board takes up to three lines; a ludo target that would capture is
+  crossed; the draw reasons read as in the hub.
+
+### Added
+
+- Art made for the project (`godot/art`): jack, queen and king for the cards, and the emblem of the win.
+- Light quality, when the hub asks for it (`settings`, `quality: "light"`): at most 1.5 canvas pixels for each one of the
+  page, and no lamp or flying diamonds in the win.
+- Ludo: the last move stays marked (where it left and the pawn that made it), the table says who rolls again and why,
+  who captured whom, the only move played for you and who left, and a pawn that cannot move answers a tap.
+
+### Fixed
+
+- Ludo: the die no longer shows a number the person about to play did not roll; the turn and winner outline shows on the
+  yellow yard; pawns are larger on a phone; yellow pawns are nearer orange, apart from the turn's yellow; a refused move
+  shakes the pawn, not the die; the board no longer turns when your chair is freed at the end.
+
 ### Changed
 
 - Duno - Last Card: at the end every hand is shown where yours was, the winner first and marked, and the table's own
   banner gives way to the shared effect, so a loss no longer looks like a win first. Sol is more orange, apart from
   the yellow of the turn.
+- Chess: whoever plays has their name on the yellow plate, the colour of your pieces is said when a board opens, a move
+  waiting for the server keeps its squares marked, the square under a dragged piece lights up, lost pieces are drawn
+  larger, offers and the ending wait for the move to land, and "Seu rei está em xeque" answers a piece that cannot move.
+- Chess: a stalemate rings the king that has no move; a check sounds as a call and a mate only as the end.
+
+### Added
+
+- Checkers says on the board why a match was drawn, that a capture is mandatory when a blocked piece is tapped, and which
+  pieces are yours when a new board opens. Whoever plays has their name on the yellow plate; the last five seconds of
+  your turn on a clock are heard and beat.
+
+### Changed
+
+- Checkers: the ending says why ("Fim das peças", "Sem jogada", "Empate" and its rule), an empty tray says what it
+  counts, offers wait for the opponent's move to land, and a move waiting for the server keeps its squares marked.
+
+### Fixed
+
+- A chair freed as the match ends no longer shows the next person's clock under the name that played, nor turns the
+  checkers board round.
+- "Cadeira" instead of "Lugar" for a seat with no name, on the shared text.
+
+### Changed
+
+- Pool: the table says whose turn it is and how to shoot (also on a phone), why the match ended, the tie decider and
+  what dropped when nothing moves; the called pocket is seen by everyone. A shot can be taken whole by keyboard (pocket
+  1 to 6, spin on W A S D, ball in hand with B). Respotted balls fade in, the kitchen is shaded, a dropped ball rings
+  its pocket, and a refused or pocket-less shot says so.
 - Domino: the table says whose turn it is ("Sua vez", "Vez de …", what to do when nothing fits), who won and why a tap
   did nothing; a watcher sees the name of the bottom seat. The result says who went out or why the table closed, shows
   the tiles and pips left in every mode, waits for the last tile and closes with a tap. New hands are dealt in motion,
