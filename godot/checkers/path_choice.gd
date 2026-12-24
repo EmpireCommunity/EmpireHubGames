@@ -19,6 +19,21 @@ static func matching(paths: Array, prefix: Array) -> Array:
 	return found
 
 
+## Whether what is offered takes pieces, which the rules then make mandatory: some step jumps over an occupied square.
+static func captures(paths: Array, board: String) -> bool:
+	for path: Array in paths:
+		for i in path.size() - 1:
+			var from := Vector2i(path[i] % 8, path[i] / 8)
+			var to := Vector2i(path[i + 1] % 8, path[i + 1] / 8)
+			var step := (to - from).sign()
+			var at := from + step
+			while at != to and at.x >= 0 and at.x < 8 and at.y >= 0 and at.y < 8:
+				if board[at.y * 8 + at.x] != ".":
+					return true
+				at += step
+	return false
+
+
 ## {way, forks}: `way` is the run every remaining path shares, starting with the prefix; `forks` are the squares
 ## that tell them apart, empty when a single path is left.
 static func options(paths: Array, prefix: Array) -> Dictionary:
