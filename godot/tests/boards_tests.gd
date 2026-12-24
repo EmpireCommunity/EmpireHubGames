@@ -88,6 +88,12 @@ static func _ludo_die(root: Node, check: Callable) -> void:
 	table.apply_update({"seq": 1, "view": view, "animate": false, "secret": null, "events": [
 			{"type": "pass", "seat": 1, "reason": "no_move"}]})
 	check.call(table._die.value == 0, "a turn opens with no number on the die: %d" % table._die.value)
+	for face in 6:
+		table._die.aim(face)
+		table._die.tumble(0.5, face + 1, 1.0)
+		table._die.tumble(1.0, face + 1, 1.0)
+		check.call(table._die.value == face + 1 and not table._die.is_rolling(),
+				"a throw rests on the server's face: %d" % table._die.value)
 	table.apply_update({"seq": 2, "view": view, "animate": false, "secret": null, "events": [
 			{"type": "roll", "seat": 0, "value": 6}, {"type": "move", "seat": 0, "pawn": 0, "from": -1, "to": 0}]})
 	check.call(table._die.value == 6 and table._note == "Tirou 6: jogue de novo",

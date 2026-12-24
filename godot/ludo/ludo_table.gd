@@ -58,7 +58,7 @@ func _ready() -> void:
 	add_child(_board_art)
 	move_child(_board_art, 0)
 	add_child(_die)
-	move_child(_die, _pawns.get_index())
+	_die.z_index = 20 # thrown over the discs
 	_underlay.draw.connect(_draw_underlay)
 	_overlay.draw.connect(_draw_overlay)
 	super()
@@ -182,7 +182,7 @@ func _refresh(_animate: bool) -> void:
 func _place_die() -> void:
 	_die.position = _metrics["die"]
 	_die.scale = Vector2.ONE * _die_scale()
-	_die.rotation = 0.0
+	_die.rest()
 
 
 func _on_table_changed() -> void:
@@ -335,7 +335,8 @@ func _stop_motion() -> void:
 		_motion.kill()
 		_motion = null
 	_sounds.hush()
-	_die.value = _face # a roll cut short must not leave a passing face
+	_die.value = _face # a throw cut short still lies on the server's face
+	_die.rest()
 
 
 func _die_scale() -> float:
@@ -430,8 +431,10 @@ func _play(events: Array) -> float:
 		var colour: int = player["colour"]
 		match event["type"]:
 			"roll":
+				_die.aim(_seq)
 				_motion.tween_method(_die.tumble.bind(event["value"], _die_scale()), 0.0, 1.0, Die.TUMBLE)
 				_sounds.play("dice", duration)
+				_sounds.play("piece", duration + Die.TUMBLE * Die.REST_AT) # it comes to rest
 				duration += Die.TUMBLE
 			"move":
 				duration += _walk("%d:%d" % [event["seat"], event["pawn"]], colour, event, duration)
