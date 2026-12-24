@@ -27,7 +27,7 @@ const TALL := {
 const SQUARE := {
 	"size": Vector2(500, 500), "heart": Vector2(250, 180), "card": 54.0, "hand": Vector2(250, 370), "hand_card": 84.0,
 	"slots": {"bottom": Vector2(250, 232), "right": Vector2(320, 180), "top": Vector2(250, 128), "left": Vector2(180, 180)},
-	"chips": {"top": Rect2(177, 6, 146, 70), "left": Rect2(6, 188, 100, 70), "right": Rect2(394, 188, 100, 70),
+	"chips": {"top": Rect2(177, 6, 146, 70), "left": Rect2(6, 188, 100, 88), "right": Rect2(394, 188, 100, 88),
 			"bottom": Rect2(177, 344, 146, 70)},
 	"score": Rect2(6, 6, 162, 68), "value": Rect2(332, 6, 162, 68), "status": Vector2(250, 288),
 	"deck": Vector2(56, 102), "call": Vector2(250, 180), "call_size": 72.0, "ask": Vector2(250, 40), "ask_size": 34.0, "spread": 94.0,
@@ -270,6 +270,11 @@ func _design_size() -> Vector2:
 
 func _heart() -> Vector2:
 	return _metrics["heart"]
+
+
+func apply_result(message: Dictionary) -> void:
+	super(message)
+	_on_table_changed() # the line now says who won
 
 
 func _on_table_changed() -> void:
@@ -554,12 +559,15 @@ func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 	_panel(canvas, box, Color(INK, 0.86 * alpha), TURN if turn else Color.TRANSPARENT, 3 if turn else 0)
 	var middle := box.get_center().x
 	var partner := _duplas() and _your_seat != null and _is_you(_your_seat) and side == "top"
-	_text(canvas, Vector2(middle, box.position.y + 14), _name_of(seat, 17.0, box.size.x - 10.0), 17.0,
-			Color(TEXT, alpha))
+	var width := box.size.x - 8.0
+	var lines := _name_lines(seat, 17.0, width) if side in ["left", "right"] \
+			else PackedStringArray([_name_of(seat, 17.0, width)])
+	for i in lines.size():
+		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 17.0, Color(TEXT, alpha))
 	# The cards they still hold, as backs.
 	var back := 18.0
 	var size := CardView.size_of(back)
-	var y := box.position.y + 26.0
+	var y := box.position.y + 26.0 + NAME_STEP * (lines.size() - 1)
 	var baked: Dictionary = _art.face("", back)
 	for i in cards:
 		var at := Vector2(middle + (i - (cards - 1) / 2.0) * (back + 3.0) - back / 2.0, y)
@@ -629,6 +637,8 @@ func _status() -> Array:
 	var offer := _offer()
 	var raise: Dictionary = _shown["raise"]
 	var phase: String = _shown["phase"]
+	if phase == "over" or not _result.is_empty():
+		return [_ending(), false]
 	if phase == "raise" and not raise.is_empty():
 		var call: String = CALLS[raise["to"]]
 		if not offer.is_empty() and offer["answer"]:
@@ -640,8 +650,6 @@ func _status() -> Array:
 		if not offer.is_empty() and offer["decide"]:
 			return ["Mão de onze: jogar ou correr?", true]
 		return ["Mão de onze: esperando a decisão", false]
-	if phase == "over":
-		return ["Fim de jogo", false]
 	if not offer.is_empty() and not offer["play"].is_empty():
 		if _covering:
 			return ["Toque na carta para jogar coberta", true]
@@ -654,6 +662,17 @@ func _status() -> Array:
 	if turn == _your_seat:
 		return ["Sua vez", true]
 	return ["Vez de " + _name_of(turn, 19.0, 180.0), false]
+
+
+## How the match ended, where the turn was told.
+func _ending() -> String:
+	var seat := _winner_seat()
+	if seat < 0:
+		return "Fim de jogo"
+	var who := _side_name(0 if _shown["teams"][0].has(seat) else 1, 19.0, 220.0)
+	if who == "Nós":
+		return "Nós vencemos!"
+	return "%s %s" % [who, "venceram" if who == "Eles" or " + " in who else "venceu"]
 
 
 func _draw_status(canvas: Node2D) -> void:

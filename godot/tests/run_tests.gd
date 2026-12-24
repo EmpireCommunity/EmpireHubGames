@@ -35,6 +35,8 @@ func _init() -> void:
 
 
 func _run() -> void:
+	# Headless starts at 100 x 100, where the 12 px floor of any text would cut every name. Square, as it was.
+	root.size = Vector2i(800, 800)
 	_test_messages()
 	_test_model()
 	_test_chain_layout()
@@ -78,8 +80,64 @@ func _run() -> void:
 	_test_ludo_board()
 	await _test_ludo_table()
 	await _test_newcomer_after_the_match()
+	await _test_reading()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
+
+
+## What a player must be able to read and touch on a small frame, and how a match ended on the tables that did not say.
+func _test_reading() -> void:
+	var won := Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "normal",
+		"seats": [{"seat": 0, "outcome": "win"}, {"seat": 1, "outcome": "loss"}]}}))
+
+	var made := _truco_scene()
+	var table: Node2D = made[0]
+	table.apply_update(_truco_update(1, _truco_view(), _truco_secret(null)))
+	table.apply_result(won)
+	_check(table._status()[0] == "Você venceu", "truco says who won: " + table._status()[0])
+	table.scale = Vector2.ONE * 0.5
+	_check(table._pixels(13.0) == 12 and table._pixels(40.0) == 20, "no text under 12 px")
+	table.scale = Vector2.ONE # the names as on a 390 px phone
+	var lines: PackedStringArray = table._name_lines(1, 17.0, 74.0)
+	_check(lines.size() == 1, "a short name stays on one line: %s" % str(lines))
+	table._names[1] = "Ana Carolina"
+	lines = table._name_lines(1, 17.0, 74.0)
+	_check(lines == PackedStringArray(["Ana", "Carolina"]), "a name of 12 letters is read on two lines: %s" % str(lines))
+	table._names[1] = "Ana Carolina Albuquerque"
+	lines = table._name_lines(1, 17.0, 74.0)
+	_check(lines[0] == "Ana" and lines[1].begins_with("Carol"), "and a longer one breaks at the space: %s" % str(lines))
+	table.queue_free()
+
+	table = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [], "seats": []})
+	_check(table._ended_line() == "", "pool says nothing while the match goes")
+	table._finished = false
+	table.apply_result(won)
+	_check(table._ended_line() == "Você venceu", "and who won at its end: " + table._ended_line())
+	table.scale = Vector2.ONE * 0.639 # the tall composition at its smallest
+	var finger: Rect2 = table._finger(Rect2(280, 112, 44, 44))
+	_check(finger.size.x * 0.639 >= 43.9, "a shot arrow takes a 44 px finger: %s" % str(finger))
+	table.queue_free()
+
+	made = _discard_scene()
+	table = made[0]
+	table.scale = Vector2.ONE
+	table._names[1] = "Maximiliano Bittencourt"
+	table._shown = {"winner": 1}
+	table._title_winner(false)
+	_check(table._call_text.get("title") == "Maximiliano Bittencourt venceu!",
+			"the winner's name is whole on the banner: %s" % str(table._call_text.get("title")))
+	table._shown = {}
+	_check(table._reveal_names(374.0, 30.0, 5) == 182.0 and table._reveal_names(374.0, 30.0, 20) == 90.0,
+			"revealed hands leave their room to the names")
+	table.queue_free()
+
+	for script: Script in [load("res://checkers/checkers_table.gd"), load("res://chess/chess_table.gd")]:
+		var tall: Dictionary = script.get_script_constant_map()["TALL"]
+		var unit: float = minf(360.0 / tall["size"].x, 548.0 / tall["size"].y)
+		_check(tall["cell"] * unit >= 43.9, "a square is 44 px on a 360 px phone: %f" % (tall["cell"] * unit))
+	await process_frame
 
 
 func _check(condition: bool, what: String) -> void:
