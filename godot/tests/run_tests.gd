@@ -96,6 +96,8 @@ func _run() -> void:
 	await _test_reading()
 	await _test_capote_table()
 	await CardsTests.run(self)
+	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
+	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
