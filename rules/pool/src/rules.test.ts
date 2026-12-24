@@ -300,6 +300,10 @@ describe("preview of a move", () => {
     expect(rules.preview!(position(balls), 0, aiming)).toEqual(aiming);
   });
 
+  it("shows the called pocket", () => {
+    expect(rules.preview!(inHand, 0, { ...aiming, calledPocket: 5 })).toEqual({ ...aiming, calledPocket: 5 });
+  });
+
   it.each([
     ["is not an object", "aim"],
     ["carries another key", { ...aiming, type: "shot" }],
@@ -309,6 +313,8 @@ describe("preview of a move", () => {
     ["has an extra key in the spin", { ...aiming, spin: { x: 0, y: 0, z: 0 } }],
     ["puts the cue ball on another ball", { ...aiming, cue: { x: 1010, y: 500 } }],
     ["puts the cue ball off the table", { ...aiming, cue: { x: -5, y: 500 } }],
+    ["calls a pocket that does not exist", { ...aiming, calledPocket: 6 }],
+    ["calls a pocket that is not whole", { ...aiming, calledPocket: 1.5 }],
   ])("drops one that %s", (_name, raw) => {
     expect(rules.preview!(inHand, 0, raw)).toBeNull();
   });
@@ -381,10 +387,12 @@ describe("the 8 ball", () => {
   });
 
   it.each([
-    ["wins in the called pocket", 5, ["win", "loss"]],
-    ["loses in another pocket", 0, ["loss", "win"]],
-  ])("%s", (_name, calledPocket, expected) => {
+    ["wins in the called pocket", 5, ["win", "loss"], "cleared"],
+    ["loses in another pocket", 0, ["loss", "win"], "eight_wrong_pocket"],
+  ])("%s", (_name, calledPocket, expected, ended) => {
     const after = play(ready(), strike(toCorner, 0.25, { calledPocket }));
+    expect(rules.publicView(after.state).ended).toBe(ended);
+    expect(after.events[0]).toMatchObject({ type: "shot", calledPocket });
     expect(rules.result(after.state)?.reason).toBe("normal");
     expect(outcomes(after.state)).toEqual(expected);
     expect(rules.toAct(after.state)).toEqual([]);
@@ -396,12 +404,23 @@ describe("the 8 ball", () => {
     const after = play(ready(), strike(toCorner, 0.8, follow));
     expect(fouls(after.events)).toEqual(["scratch"]);
     expect(outcomes(after.state)).toEqual(["loss", "win"]);
+    expect(rules.publicView(after.state).ended).toBe("eight_with_foul");
   });
 
   it("loses when potted before the group is gone", () => {
     const state = position([...last, ball(1, 300, 700)], { groups: GROUPS });
     const after = play(state, strike(toCorner, 0.25, { calledPocket: 5 }));
     expect(outcomes(after.state)).toEqual(["loss", "win"]);
+    expect(rules.publicView(after.state).ended).toBe("eight_early");
+  });
+
+  it("loses when it drops with the last ball of the group", () => {
+    const state = position([ball(0, 1500, 750), ball(1, 1800, 900), ball(8, 1885, 942), ball(9, 300, 300)], { groups: GROUPS });
+    const after = play(state, strike(toCorner, 0.4, { spin: { x: 0, y: 0.5 } }));
+    expect(after.state.balls.map((entry) => entry.n)).toEqual([0, 9]);
+    expect(fouls(after.events)).toEqual([]);
+    expect(outcomes(after.state)).toEqual(["loss", "win"]);
+    expect(rules.publicView(after.state).ended).toBe("eight_early");
   });
 
   it("goes to the player who stays", () => {
@@ -409,6 +428,7 @@ describe("the 8 ball", () => {
     const left = rules.forfeit(state, 0, ctx);
     expect(rules.result(left.state)?.reason).toBe("forfeit");
     expect(outcomes(left.state)).toEqual(["loss", "win"]);
+    expect(rules.publicView(left.state)).not.toHaveProperty("ended");
     expect(rules.forfeit(left.state, 1, ctx)).toEqual({ state: left.state, events: [] });
     expect(rules.forfeit(state, 9, ctx)).toEqual({ state, events: [] });
   });

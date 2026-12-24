@@ -4,14 +4,16 @@
   "commit": "d7eac0e29611df76aa8973da6a22b72ac976623d",
   "dirty": false
  },
- "created": "2026-12-24T06:36:05+00:00",
+ "created": "2026-12-24T17:13:18+00:00",
  "options": {
   "profile": null,
   "with_": "",
   "without": "",
   "include": [
    "audio/sfx/kenney/casino-audio",
-   "audio/sfx/kenney/impact-sounds"
+   "audio/sfx/kenney/impact-sounds",
+   "audio/ui/kenney/interface-sounds",
+   "audio/music/kenney/music-jingles"
   ],
   "exclude": [],
   "allow_attribution": false,
@@ -24,6 +26,18 @@
  },
  "modules": [],
  "kits": [
+  {
+   "id": "audio/music/kenney/music-jingles",
+   "name": "Music Jingles",
+   "status": "ok",
+   "author": "Kenney",
+   "license": "CC0-1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": null,
+   "digest": "a224f7ecaee8b5c8b00b0293e6644a0e76117e2d",
+   "files": 86,
+   "omitted_files": 1
+  },
   {
    "id": "audio/sfx/kenney/casino-audio",
    "name": "Casino Audio",
@@ -46,6 +60,18 @@
    "attribution": null,
    "digest": "e7d1a69117576d2587c0779d7c7c5956d64d8c17",
    "files": 131,
+   "omitted_files": 1
+  },
+  {
+   "id": "audio/ui/kenney/interface-sounds",
+   "name": "Interface Sounds",
+   "status": "ok",
+   "author": "Kenney",
+   "license": "CC0-1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": null,
+   "digest": "b52d673b80826d5ed4bc7d6c639fb327d0c18286",
+   "files": 101,
    "omitted_files": 1
   }
  ]
