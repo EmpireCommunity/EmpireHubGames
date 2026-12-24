@@ -555,6 +555,10 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 
 # --- input --------------------------------------------------------------------
 
+func _hand_ids() -> Array:
+	return _shown.get("cards", [])
+
+
 func _press_at(at: Vector2) -> void:
 	super(at)
 	if not _pressed.is_empty() or not _can_act():

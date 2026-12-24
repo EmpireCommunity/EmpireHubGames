@@ -195,6 +195,51 @@ func _lay_back(canvas: CanvasItem, at: Vector2, width: float, angle: float, alph
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
+## A tap on a card of your hand that no move takes (the table still showing what happened, not your turn, a card that
+## does not fit now) is answered, never swallowed: the card flashes and shakes.
+func _release_at(at: Vector2, canceled: bool) -> void:
+	var taken := not _pressed.is_empty()
+	super(at, canceled)
+	if not taken and not canceled:
+		var node := _held_at(at)
+		if node:
+			_not_yet(node)
+
+
+## The ids of the cards in this person's hand; each game says.
+func _hand_ids() -> Array:
+	return []
+
+
+## The card of the hand on top at `at`, null where there is none.
+func _held_at(at: Vector2) -> Node2D:
+	var held: Array = _hand_ids().map(func(id: String) -> Variant: return _nodes.get(id))
+	for i in range(_cards_root.get_child_count() - 1, -1, -1):
+		var node: Node2D = _cards_root.get_child(i)
+		var size := CardView.size_of(node.width)
+		if held.has(node) and Rect2(node.position - size / 2.0, size).has_point(at):
+			return node
+	return null
+
+
+func _not_yet(node: Node2D) -> void:
+	_sounds.play("refused")
+	var ring: Color = node.ring
+	node.ring = BRICK # also what is seen with reduced motion, and with the sound off
+	var back := node.create_tween() # the card's own, so it goes when the card does
+	back.tween_interval(0.3)
+	back.tween_callback(func() -> void:
+		if node.ring == BRICK:
+			node.ring = ring)
+	if not _reduced:
+		_shake(node, node.position, 0.0)
+
+
+## The turn's clock as the sheet says it; "" where a table shows none.
+func _sheet_clock() -> String:
+	return ""
+
+
 ## The card lies on its back until `after` seconds from now, then turns.
 func _turn_over(id: String, after: float) -> void:
 	var node: Node2D = _nodes.get(id)
@@ -245,7 +290,11 @@ func _status_pill(canvas: CanvasItem, _at: Vector2, text: String, _mine: bool, _
 	var box := _sheet_rect()
 	Wood.slip(canvas, box)
 	var at := Vector2(box.position.x + 14.0, box.position.y + (box.size.y / 2.0 if _buttons.is_empty() else 25.0))
-	var room := box.size.x - 24.0
+	var clock := _sheet_clock()
+	var room := box.size.x - 24.0 - (_text_width(clock, 22.0) + 12.0 if clock != "" else 0.0)
+	if clock != "": # at the right of the sentence; "!" and brick when little is left
+		var beat := _pulse if _your_seat != null and _turn_seats.has(_your_seat) else 1.0
+		_text(canvas, Vector2(box.end.x - 14.0, at.y), clock, 22.0 * beat, BRICK if clock.begins_with("!") else INK_WOOD, 1)
 	var size := _fit_size(said, 22.0, room, 17.0)
 	var lines := _two_lines(said, size, room)
 	for i in lines.size():

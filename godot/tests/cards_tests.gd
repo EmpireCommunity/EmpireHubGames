@@ -12,6 +12,8 @@ static func run(runner: SceneTree) -> void:
 	await _paper_says_it(runner)
 	await _paper_follows_the_canvas(runner)
 	await _truco_hand_up_first(runner)
+	await _tap_before_the_table_is_ready(runner)
+	await _clock_on_the_sheet(runner)
 
 
 static func _won() -> Dictionary:
@@ -192,5 +194,36 @@ static func _truco_hand_up_first(runner: SceneTree) -> void:
 		waited += 0.05
 	var down: Array = ["Kh", "6h", "Jh"].filter(func(card: String) -> bool: return truco._nodes[card].face_up < 1.0)
 	runner._check(not truco._legal.is_empty() and down.is_empty(), "no move before the hand is up: %s" % str(down))
+	truco.queue_free()
+	await runner.process_frame
+
+
+## You won the trick and lead: a tap while it is still on the table is answered, never swallowed in silence.
+static func _tap_before_the_table_is_ready(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	var sent: Array = []
+	truco.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move))
+	truco.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	truco.apply_update(runner._truco_update(1, runner._truco_view({"trick": [{"seat": 1, "card": "4h"}]}),
+			runner._truco_secret(null)))
+	var led: Dictionary = runner._truco_view({"tricks": [0]})
+	truco.apply_update(runner._truco_update(2, led, runner._truco_secret(runner._truco_legal({"play": [0, 1]}), ["6h", "2d"]),
+			[{"type": "play", "seat": 0, "card": "Ah"}, {"type": "trick", "winner": 0, "seat": 0}], true))
+	await runner.create_timer(0.5).timeout
+	var card: Node2D = truco._nodes[truco._hand_id(0, "6h")] if truco._nodes.has(truco._hand_id(0, "6h")) else null
+	var before: int = truco._feedback.size()
+	truco._press_at(card.position)
+	truco._release_at(card.position, false)
+	runner._check(sent.is_empty() and truco._feedback.size() > before, "a tap too early shakes the card: %s" % str(sent))
+	truco.queue_free()
+	await runner.process_frame
+
+
+## The turn's time is on truco's sheet while someone is to act, and gone when the match is.
+static func _clock_on_the_sheet(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	runner._check(truco._sheet_clock() == "0:45", "the sheet says the time: " + truco._sheet_clock())
+	truco.apply_result(_won())
+	runner._check(truco._sheet_clock() == "", "no clock after the end")
 	truco.queue_free()
 	await runner.process_frame
