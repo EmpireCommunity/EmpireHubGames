@@ -8,7 +8,7 @@ const STANDING := preload("res://domino/tile-standing.png")
 const LYING := preload("res://domino/tile-lying.png")
 const BASE := 80.0 # drawn at this short side, then scaled
 const CORNER := 12.0
-const THICK := 11.0 # the lower edge of the tile, always down the screen
+const THICK := 9.7 # the front edge in the picture, 6.3 of 52 units of the face
 const RISE := 14.0 # how far up a lifted tile goes
 const NEAR := 0.08 # how much larger it looks up there
 const CELL := Vector2(BASE + 28.0, BASE * 2.0 + 28.0) # the slab and its side, whatever the turn
@@ -92,11 +92,11 @@ func _draw() -> void:
 ## slides away as the tile goes up. In the tile's own units.
 static func draw_shadow(canvas: CanvasItem, turn: float, raised := 0.0, fade := 1.0) -> void:
 	var size := Vector2(BASE, BASE * 2.0) * (1.0 + NEAR * raised)
-	Wood.shadow(canvas, Rect2(-size / 2.0, size), 14.0 + 44.0 * raised, turn)
+	Wood.shadow(canvas, Rect2(-size / 2.0, size), 14.0 + 44.0 * raised, turn) # 9 table units at rest
 	# The close, darker part under the edge, which a picture this soft cannot give a small tile.
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(int(CORNER))
-	box.bg_color = Color(Palette.SHADOW, (0.5 - 0.3 * raised) * fade)
+	box.bg_color = Color(Palette.SHADOW, (0.45 - 0.3 * raised) * fade)
 	var away := (Vector2(5, THICK + 5) + Vector2(10, 16) * raised).rotated(-turn)
 	canvas.draw_style_box(box, Rect2(-size / 2.0 + away, size))
 
@@ -111,14 +111,9 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
 	var screen := Vector2(size.y, size.x) if lies else size
 	var back := shown.is_empty()
 	canvas.draw_set_transform(Vector2.ZERO, -turn)
-	# The thickness: two edges under the face, the darker one lowest.
-	var side := StyleBoxFlat.new()
-	side.set_corner_radius_all(int(CORNER))
-	var edge := Palette.BACK.darkened(0.35) if back else Palette.TILE_EDGE
-	for layer: Array in [[1.0, edge.darkened(0.3)], [0.55, edge]]:
-		side.bg_color = layer[1]
-		canvas.draw_style_box(side, Rect2(-screen / 2.0 + Vector2(0, THICK * layer[0]), screen))
-	canvas.draw_texture_rect(picture, Rect2(-screen / 2.0, screen), false, Palette.BACK_TINT if back else Color.WHITE)
+	# The picture is the face with its front edge hanging under it (README.md): placed by the face.
+	canvas.draw_texture_rect(picture, Rect2(-screen / 2.0, screen + Vector2(0, THICK)), false,
+			Palette.BACK_TINT if back else Color.WHITE)
 	canvas.draw_set_transform(Vector2.ZERO)
 	var line := Vector2(size.x * 0.34, 0)
 	if back:
@@ -133,5 +128,5 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
 			# 27, 50 and 73 % across; 14, 25 and 36 % down each half.
 			# Sunk into the tile: the far wall of the hole catches the light.
 			var at := center + pip * Vector2(size.x * 0.23, size.y * 0.11)
-			canvas.draw_circle(at + Vector2(1.4, 1.8).rotated(-turn), size.x * 0.1, Color.WHITE, true, -1.0, true)
+			canvas.draw_circle(at + Vector2(0.9, 0.9).rotated(-turn), size.x * 0.096, Color(1, 1, 1, 0.7), true, -1.0, true)
 			canvas.draw_circle(at, size.x * 0.096, Palette.TILE_INK, true, -1.0, true)
