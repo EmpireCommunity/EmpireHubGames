@@ -81,6 +81,16 @@ func _decided_at() -> Vector2:
 	return Vector2.INF if _last.is_empty() else _cell_center(_last["colour"], mini(_last["to"], Geometry.CENTRE - 1))
 
 
+## This board is fifteen squares a side: the paper takes the half away from where the last move landed.
+func _end_at() -> Vector2:
+	var cell: float = _metrics["cell"]
+	var centre: Vector2 = _metrics["origin"] + Vector2.ONE * cell * Geometry.SIZE / 2.0
+	var decided := _decided_at()
+	if not decided.is_finite():
+		return centre
+	return centre + Vector2(0, cell * (3.5 if decided.y <= centre.y else -3.5))
+
+
 func _end_reason() -> String:
 	if _result.get("reason") == "normal" and _winner_seat() >= 0:
 		return "Todas chegaram"
