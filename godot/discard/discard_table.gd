@@ -9,8 +9,8 @@ const DunoCards := preload("res://discard/wood_cards.gd")
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units.
 const WIDE := {
 	"size": Vector2(800, 500), "heart": Vector2(400, 172), "pile": Vector2(336, 166), "top": Vector2(462, 166),
-	"pile_card": 72.0, "top_card": 82.0, "colour": Vector2(400, 260), "status": Vector2(400, 298),
-	"hand": Rect2(14, 318, 596, 176), "hand_card": 76.0, "call": Vector2(400, 162), "call_size": 68.0,
+	"pile_card": 72.0, "top_card": 82.0, "colour": Vector2(580, 260), "status": Vector2(400, 298),
+	"hand": Rect2(14, 318, 596, 176), "hand_card": 76.0, "call": Vector2(385, 267), "call_size": 32.0,
 	"chips": {"top": Rect2(318, 8, 164, 66), "left": Rect2(14, 140, 140, 78), "right": Rect2(646, 140, 140, 78),
 			"bottom": Rect2(318, 372, 164, 66)},
 	"sheet": Rect2(620, 350, 172, 144),
@@ -18,15 +18,15 @@ const WIDE := {
 const SQUARE := {
 	"size": Vector2(500, 500), "heart": Vector2(250, 150), "pile": Vector2(200, 146), "top": Vector2(302, 146),
 	"pile_card": 60.0, "top_card": 70.0, "colour": Vector2(250, 230), "status": Vector2(250, 266),
-	"hand": Rect2(6, 282, 488, 150), "hand_card": 64.0, "call": Vector2(250, 146), "call_size": 58.0,
+	"hand": Rect2(6, 282, 488, 116), "hand_card": 64.0, "call": Vector2(250, 449), "call_size": 32.0,
 	"chips": {"top": Rect2(177, 6, 146, 66), "left": Rect2(6, 108, 100, 96), "right": Rect2(394, 108, 100, 96),
 			"bottom": Rect2(177, 326, 146, 66)},
-	"sheet": Rect2(6, 408, 488, 88),
+	"sheet": Rect2(6, 400, 488, 96),
 }
 const TALL := {
 	"size": Vector2(390, 640), "heart": Vector2(195, 214), "pile": Vector2(146, 208), "top": Vector2(248, 208),
 	"pile_card": 66.0, "top_card": 80.0, "colour": Vector2(195, 300), "status": Vector2(195, 340),
-	"hand": Rect2(6, 322, 378, 208), "hand_card": 72.0, "call": Vector2(195, 208), "call_size": 58.0,
+	"hand": Rect2(6, 322, 378, 208), "hand_card": 72.0, "call": Vector2(195, 567), "call_size": 42.0,
 	"chips": {"top": Rect2(122, 8, 146, 74), "left": Rect2(4, 110, 82, 96), "right": Rect2(304, 110, 82, 96),
 			"bottom": Rect2(122, 434, 146, 74)},
 	"sheet": Rect2(6, 540, 378, 96),
@@ -546,6 +546,11 @@ func _build_buttons(offer: Dictionary) -> void:
 		blocks.append(["pass", "Passar", "go" if offer["play"].is_empty() else "stop", ""])
 	if not blocks.is_empty():
 		_row(blocks)
+		if _metrics == SQUARE:
+			for button: Dictionary in _buttons:
+				var rect: Rect2 = button["rect"]
+				rect.size.y = 58.0
+				button["rect"] = rect
 
 
 # --- input --------------------------------------------------------------------
@@ -846,6 +851,13 @@ func _ended() -> bool:
 func _end_line() -> String:
 	var line := super()
 	return "Mesa fechada. " + line if _result.get("reason") == "blocked" else line
+
+
+## Fit names to the actual paper rather than the wider viewport around it.
+func _end_name(seat: int, rest: String, among := 1) -> String:
+	var room := _design_size().x - 40.0 - 44.0 - Ending.SEAL - 8.0
+	room -= _text_width(rest, END_LEAST) + maxi(0, among - 2) * _text_width(" e ", END_LEAST)
+	return _name_of(seat, END_LEAST, room / maxi(1, among))
 
 
 ## The winning card hops with the win.

@@ -61,10 +61,13 @@ static func run(runner: SceneTree) -> void:
 			[{"type": "play", "seat": 1, "card": "1-7", "colour": 1},
 			{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": []}]}]))
 	runner._check(not ended._blocked_end(), "a match someone finished is told at once")
+	ended._names[1] = "W".repeat(70)
 	ended.apply_result({"result": {"reason": "normal", "seats": [{"seat": 0, "outcome": "loss"},
 			{"seat": 1, "outcome": "win"}]}})
 	runner._check(ended._ending._moment == "loss" and ended._ending_due,
 			"the wooden loss ending speaks while the status sheet stays quiet")
+	runner._check(ended._paper_words["title"].contains("…") and ended._ending._paper_size().x <= ended._design_size().x,
+			"a long winner name is cut to fit the paper")
 	ended.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["0-5"]),
 			[{"type": "end", "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": ["1-1"]}]}]))
 	runner._check(ended._blocked_end(), "a blocked one holds on the hands")
