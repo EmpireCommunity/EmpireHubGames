@@ -120,7 +120,7 @@ func _throw_paper(motion: bool) -> void:
 		options["piece"] = card
 		options["reach"] = CardView.size_of(card.width) / 2.0
 	if not _replayed:
-		options["sound"] = _sounds.play.bind(moment)
+		options["sound"] = _sounds.play
 	_ending.play(moment, _paper_words["title"], _end_at(), options)
 	_over.queue_redraw()
 
