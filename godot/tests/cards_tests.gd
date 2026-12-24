@@ -10,6 +10,7 @@ static func run(runner: SceneTree) -> void:
 	await _chair_changes_hands(runner)
 	await _nothing_covers(runner)
 	await _paper_says_it(runner)
+	await _paper_follows_the_canvas(runner)
 
 
 static func _won() -> Dictionary:
@@ -153,4 +154,21 @@ static func _paper_says_it(runner: SceneTree) -> void:
 	truco.apply_update(runner._truco_update(2, runner._truco_view(), runner._truco_secret(null)))
 	runner._check(truco._paper_words.is_empty(), "and goes with the next match")
 	truco.queue_free()
+	await runner.process_frame
+
+
+## A phone turned after the end: the paper moves with the layout, whole and at rest.
+static func _paper_follows_the_canvas(runner: SceneTree) -> void:
+	var size_before: Vector2i = runner.root.size
+	runner.root.size = Vector2i(800, 500)
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_update(runner._truco_update(1, runner._truco_view({"phase": "over", "turn": null}),
+			runner._truco_secret(null)))
+	truco.apply_result(_won())
+	runner.root.size = Vector2i(390, 652)
+	truco._resize()
+	runner._check(truco._ending._at.is_equal_approx(truco._end_at()),
+			"the paper is laid again: %s" % str(truco._ending._at))
+	truco.queue_free()
+	runner.root.size = size_before
 	await runner.process_frame

@@ -23,6 +23,9 @@ const STAMPED := 0.90 # the stamp touches the paper
 const ASIDE := {"win": 30.0, "loss": 8.0, "tie": 14.0} # units the neighbours give way
 const TILT := {"win": -0.05, "loss": 0.035, "tie": 0.0}
 const DUST := Color(0.95, 0.87, 0.74)
+## What is heard and when, by the names of sounds.gd: the moment at the blow, the paper as it lands, the stamp.
+const CUES := {"win": [[BLOW, "win"], [0.66, "call"], [STAMPED, "knock"]], "loss": [[BLOW, "loss"], [0.82, "call"]],
+		"tie": [[BLOW, "tie"], [0.50, "call"]]}
 const PUFFS := 18
 const SEAL := 58.0 # units across, and the room it takes on the winner's paper
 
@@ -31,7 +34,7 @@ var _words := ""
 var _options := {}
 var _at := Vector2.ZERO
 var _age := 0.0
-var _heard := false
+var _heard := 0 # how many of the cues have sounded
 var _rest := {} # node -> {position, rotation, scale} as the table laid it
 var _paper := Node2D.new()
 var _puff := GradientTexture2D.new()
@@ -63,7 +66,8 @@ func is_running() -> bool:
 
 ## moment: "win", "loss" or "tie". words: plain, they may hold a name. at: the middle of the paper.
 ## Options: piece (the node that decided), others (nodes beside it), small (a line under the words), room (the
-## widest the paper may be), motion (false: the last frame at once), sound (a Callable, called at the blow).
+## widest the paper may be), motion (false: the last frame at once), sound (_sounds.play, or nothing on a
+## replay). Without motion only the moment itself is heard.
 ## Returns the seconds until it rests.
 func play(moment: String, words: String, at: Vector2, options := {}) -> float:
 	assert(LIFE.has(moment), "no end called " + moment)
@@ -71,11 +75,11 @@ func play(moment: String, words: String, at: Vector2, options := {}) -> float:
 	_moment = moment
 	_words = words
 	_options = options
-	_heard = false
+	_heard = 0
 	_age = 0.0 if options.get("motion", true) else LIFE[moment]
 	place(at)
 	if not is_running():
-		_hear()
+		_hear(BLOW)
 	set_process(is_running())
 	return LIFE[moment] - _age
 
@@ -111,16 +115,16 @@ func stop() -> void:
 
 func _process(delta: float) -> void:
 	_age = minf(_age + delta, LIFE[_moment])
-	if _age >= BLOW:
-		_hear()
+	_hear(_age)
 	_pose()
 	set_process(is_running())
 
 
-func _hear() -> void:
-	if not _heard and _options.has("sound"):
-		_options["sound"].call()
-	_heard = true
+func _hear(age: float) -> void:
+	while _heard < CUES[_moment].size() and age >= CUES[_moment][_heard][0]:
+		if _options.has("sound"):
+			_options["sound"].call(CUES[_moment][_heard][1])
+		_heard += 1
 
 
 # --- the movement -------------------------------------------------------------
