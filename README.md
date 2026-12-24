@@ -20,7 +20,7 @@ Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo, capote e Dun
 
 ## Projeto Godot
 
-`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas dos oito jogos, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem; os únicos arquivos são os sons e a fonte (Inter). O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
+`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas dos oito jogos, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, menos as figuras das cartas e o brasão da vitória (`godot/art/`); os únicos arquivos são os sons e a fonte (Inter). O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
 
 ```bash
 mkdir -p build/web
@@ -68,6 +68,7 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 
 ## Créditos
 
+- Figuras das cartas e brasão da vitória: feitos para este projeto com o ChatGPT Images ([pedidos e data](godot/art/CREDITS.md)).
 - Sons: Casino Audio, Impact Sounds, Interface Sounds e Music Jingles, de [Kenney](https://kenney.nl) (CC0 1.0); licenças do [Casino Audio](godot/sounds/License-casino-audio.txt), do [Impact Sounds](godot/sounds/License-impact-sounds.txt), do [Interface Sounds](godot/sounds/License-interface-sounds.txt) e do [Music Jingles](godot/sounds/License-music-jingles.txt).
 - Fonte das mesas: [Inter](https://github.com/rsms/inter), dos autores do projeto Inter (OFL 1.1); [licença](godot/fonts/License-inter.txt).
 - Lances de xadrez: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
