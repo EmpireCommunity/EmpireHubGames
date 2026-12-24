@@ -38,5 +38,5 @@ Textos brasileiros secundários divergem da IDF (20 lances de damas em vez de 15
 
 - Casas de 0 a 63: `linha * 8 + coluna`, com a1 = 0, h1 = 7 e h8 = 63.
 - `board`: 64 caracteres; `.` vazia, `w`/`b` pedra, `W`/`B` dama.
-- O menor `seat` joga de brancas, que começam.
+- Quem joga de brancas, que começam, é o `first` que o servidor passa a `init` (séries); sem ele, o menor `seat`.
 - Intenção: `{ "type": "move", "path": [origem, ...casas de parada] }`. `legalIntents` devolve só caminhos completos; uma mesma captura pode ter mais de um caminho.
