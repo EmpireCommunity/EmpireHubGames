@@ -4,6 +4,8 @@
 
 ### Added
 
+- `DESIGN.md`: the visual and sound language of the eight tables, and `godot/shared/effects.gd` with the effects they
+  share: your turn, capture, points, win, loss and draw. No table calls it yet.
 - Checkers: the move that draws a match says which rule did it, in a `draw` event (`repetition`, `king_moves`,
   `material` or `endgame`).
 - Pool rules: the called pocket in the preview and in the shot event, a `tiebreak` event, and `ended` in the view
