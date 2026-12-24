@@ -17,6 +17,8 @@ const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
 var _ending := Ending.new() # how the match ends on screen
 var _paper_words := {} # {title, why} the end has said; {} while the match goes
 var _heavy := FontVariation.new()
+var _ending_due := false # the result is in and the paper not yet down: nothing else says it first
+var _leaving: Array[Node2D] = [] # cards on their way back into the deck
 
 
 func _init() -> void:
@@ -71,6 +73,8 @@ func before_update(message: Dictionary) -> void:
 
 ## Before the next update lays the nodes: the end lets go of them.
 func _put_paper_away() -> void:
+	_drop_leaving()
+	_ending_due = false
 	_paper_words = {}
 	_ending.stop()
 
@@ -78,11 +82,29 @@ func _put_paper_away() -> void:
 ## A phone turned: the end lets go, the table puts its nodes where the new layout has them, and the end is laid again
 ## at rest, with the words and the paper cut for the new width.
 func _resize() -> void:
-	var ended := not _paper_words.is_empty()
-	_ending.stop()
+	_drop_leaving()
 	super()
-	if ended:
-		_throw_paper(false, false)
+	if not _paper_words.is_empty(): # the end goes on from where it was, cut for the new width
+		_ending._words = _end_words(_outcome())
+		_ending._options["room"] = _design_size().x - 40.0
+		_ending.place(_end_at())
+
+
+func _drop_leaving() -> void:
+	for node in _leaving:
+		if is_instance_valid(node):
+			node.queue_free()
+	_leaving.clear()
+
+
+## The result may be marked on the table once the end has struck its blow; at once when it is laid still.
+func _end_told() -> bool:
+	return not _paper_words.is_empty() and (not _ending.is_running() or _ending._age >= Ending.BLOW)
+
+
+func _mark_end() -> void:
+	_under.queue_redraw()
+	_over.queue_redraw()
 
 
 ## The big words are a weight heavier.
@@ -100,6 +122,8 @@ func _turn_spot() -> Vector2:
 
 ## The end is a paper thrown on the table, with the deciding card slapped down under it; no shared effect.
 func _play_end() -> void:
+	_ending_due = true
+	_over.queue_redraw()
 	if _replayed:
 		_throw_paper(false)
 	else:
@@ -126,7 +150,9 @@ func _throw_paper(motion: bool, heard := true) -> void:
 	if heard and not _replayed:
 		options["sound"] = _sounds.play
 	_ending.play(moment, _paper_words["title"], _end_at(), options)
-	_over.queue_redraw()
+	_mark_end()
+	if motion:
+		get_tree().create_timer(Ending.BLOW + 0.02).timeout.connect(_mark_end)
 
 
 ## The finished trick turns over on its way back into the deck at `to`, shrinking to the deck's `width`; with reduced
@@ -144,6 +170,7 @@ func _gather(ids: Array, to: Vector2, width: float, motion: bool) -> float:
 		if not motion:
 			node.queue_free()
 			continue
+		_leaving.append(node)
 		var wait := sent * Wood.GATHER_GAP
 		var back := node.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		back.tween_property(node, "position", to, Wood.GATHER).set_delay(wait)
@@ -153,6 +180,17 @@ func _gather(ids: Array, to: Vector2, width: float, motion: bool) -> float:
 		back.chain().tween_callback(node.queue_free)
 		sent += 1
 	return Wood.GATHER + (sent - 1) * Wood.GATHER_GAP if sent else 0.0
+
+
+## A back lying on the wood, turned by `angle`.
+func _lay_back(canvas: CanvasItem, at: Vector2, width: float, angle: float, alpha := 1.0) -> void:
+	var size := CardView.size_of(width)
+	var about := Rect2(-size / 2.0, size)
+	var baked: Dictionary = _art.face("", width)
+	canvas.draw_set_transform(at, angle)
+	_art.shadow(canvas, about, 0.0, angle, Transform2D(angle, at))
+	canvas.draw_texture_rect(baked["texture"], about, false, Color(1, 1, 1, alpha))
+	canvas.draw_set_transform(Vector2.ZERO)
 
 
 ## The card lies on its back until `after` seconds from now, then turns.
@@ -199,7 +237,7 @@ func _sheet_rect() -> Rect2:
 ## The sentence a card table says goes on the paper at your side, not where the felt's pill stood; once the paper of
 ## the end is down it says nothing.
 func _status_pill(canvas: CanvasItem, _at: Vector2, text: String, _mine: bool, _won := false) -> void:
-	var said := "" if not _paper_words.is_empty() else text
+	var said := "" if _ending_due or not _paper_words.is_empty() else text
 	if said.is_empty() and _buttons.is_empty():
 		return
 	var box := _sheet_rect()
