@@ -83,17 +83,19 @@ export const rules: GameRules<CheckersState, CheckersPublicView, null, CheckersE
 
   init(setup) {
     const mode = modes.find((candidate) => candidate.id === setup.mode);
-    const [white, black] = [...setup.seats].sort((a, b) => a - b);
+    const [lower, higher] = [...setup.seats].sort((a, b) => a - b);
     const validSeats =
-      setup.seats.length === 2 && white !== black && setup.seats.every((seat) => Number.isInteger(seat) && seat >= 0);
+      setup.seats.length === 2 && lower !== higher && setup.seats.every((seat) => Number.isInteger(seat) && seat >= 0) &&
+      (setup.first === undefined || setup.seats.includes(setup.first));
     // The server builds the setup, so a bad one is a bug and not a player's intent.
     if (!mode || !validSeats) throw new Error("invalid checkers setup");
 
+    const white = setup.first ?? lower!;
     const state: CheckersState = {
       mode: mode.id,
-      // The lower seat plays white, so choosing a seat is choosing a colour.
-      white: white!,
-      black: black!,
+      // Without `first` the lower seat plays white, so choosing a seat is choosing a colour.
+      white,
+      black: white === lower ? higher! : lower!,
       board: START,
       turn: "w",
       lastMove: null,

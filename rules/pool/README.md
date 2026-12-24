@@ -20,7 +20,7 @@ Simplificações em relação à WPA:
 | Bola "congelada" na tabela não conta como levada à tabela (2.7) | Todo toque conta |
 | Bola fora da mesa, toque na bola, tacada dupla e faltas do jogador (3.4 a 3.9) | Não existem na simulação |
 
-Quem sai é o menor `seat`. No tempo esgotado a vez passa com bola na mão (atrás da linha de saída, se ainda for a saída).
+Quem sai é o `first` que o servidor passa a `init` (séries); sem ele, o menor `seat`. Vale para os três modos. No tempo esgotado a vez passa com bola na mão (atrás da linha de saída, se ainda for a saída).
 
 ## Bola 9
 
@@ -32,7 +32,7 @@ Implementado: losango com a 1 na ponta e a 9 no meio, sobre a marca do fundo; sa
 |---|---|
 | "Push out" na tacada seguinte à saída (5.4) | Não existe |
 | Três bolas precisam passar da linha de saída (5.3 c, regulamento 16) | Não se aplica |
-| Disputa da saída e partidas seguidas (5.1) | Uma partida; sai o menor `seat` |
+| Disputa da saída e partidas seguidas (5.1) | `init` cria uma partida; a série é do servidor, que diz quem sai |
 | Aviso antes da terceira falta (3.13) | A contagem aparece em `publicView.fouls` |
 | Impasse (5.9) | Não existe |
 
@@ -72,7 +72,7 @@ Simplificações e escolhas em relação à CBBS:
 | Desistir da partida | É sair da sala (`forfeit`) |
 | As marcas estão no Regulamento dos Esportes do Bilhar, fora deste documento; o texto só descreve a da vermelha e o ponto neutro | Posições abaixo, no padrão do snooker |
 
-Quem sai é o menor `seat`. No tempo esgotado a vez passa com a branca no semicírculo, sem pontos.
+No tempo esgotado a vez passa com a branca no semicírculo, sem pontos.
 
 ## Mesa (copiar no Godot)
 
