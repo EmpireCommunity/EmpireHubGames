@@ -4,6 +4,8 @@
 
 ### Added
 
+- Rules: `init` takes an optional `first`, the seat that opens a game of a series: white in checkers, the break in pool.
+  Dominoes keeps choosing by the tiles. A `first` that is not seated is refused.
 - Table sounds (Kenney, CC0, from EmpireAssets; `godot/sounds/CREDITS.md`) at the hub's `sfxVolume`, and the pool's
   calls: the shot is heard from the server's track, with balls meeting, rails and pockets.
 - Table sounds on checkers and dominoes: a piece or tile is heard as it lands, then captures as they reach the tray,

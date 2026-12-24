@@ -225,6 +225,8 @@ export const rules: GameRules<DominoState, DominoPublicView, DominoSeatView, Dom
       seats.length <= mode.maxSeats &&
       new Set(seats).size === seats.length &&
       seats.every((seat) => Number.isInteger(seat) && seat >= 0) &&
+      // The tiles decide who opens, so `first` is only checked.
+      (setup.first === undefined || seats.includes(setup.first)) &&
       (!mode.teams || seats.filter((seat) => teamOf(seat) === 0).length === seats.length / 2);
     // The server builds the setup, so a bad one is a bug and not a player's intent.
     if (!mode || !validSeats) throw new Error("invalid domino setup");
