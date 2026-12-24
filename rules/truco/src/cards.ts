@@ -6,6 +6,7 @@ import type { Card, Side } from "./types.ts";
 export const RANKS = "4567QJKA23";
 /** Weakest first among manilhas; other suits do not break ties. */
 export const SUITS = "dshc";
+export const DECK_SIZE = RANKS.length * SUITS.length;
 
 export function shuffledDeck(ctx: RulesContext): Card[] {
   const deck = [...RANKS].flatMap((rank) => [...SUITS].map((suit) => rank + suit));
