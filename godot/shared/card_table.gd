@@ -136,7 +136,7 @@ static func _felt_light() -> GradientTexture2D:
 
 ## The seats in playing order from this person's (or from the first, for a spectator).
 func _order_of(seats: Array) -> Array:
-	var at := seats.find(_your_seat) if _your_seat != null else -1
+	var at := seats.find(_match_seat) if _match_seat != null else -1
 	return seats if at <= 0 else seats.slice(at) + seats.slice(0, at)
 
 

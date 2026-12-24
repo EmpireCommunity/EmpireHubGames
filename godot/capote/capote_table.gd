@@ -233,7 +233,7 @@ func _show_play(seat: int, card: String) -> void:
 	if not player.is_empty():
 		player["cards"] = maxi(0, player["cards"] - 1)
 	var from := {}
-	if seat == _your_seat:
+	if _is_you(seat):
 		var cards: Array = _shown["cards"].duplicate()
 		if _rests.has(card):
 			from[card] = _rests[card]
@@ -394,7 +394,7 @@ func _seat_spot(seat: int) -> Vector2:
 	var place := _place_of(seat)
 	if place != "bottom":
 		return _metrics["chips"][place].get_center()
-	return _metrics["hand"] if _your_seat != null else _metrics["mine"].get_center()
+	return _metrics["hand"] if _match_seat != null else _metrics["mine"].get_center()
 
 
 func _vira_spot() -> Vector2:

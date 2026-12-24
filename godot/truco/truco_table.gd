@@ -163,7 +163,7 @@ func _show_play(seat: int, card: String) -> void:
 		if player["seat"] == seat:
 			player["cards"] = maxi(0, player["cards"] - 1)
 	var from := {}
-	if seat == _your_seat:
+	if _is_you(seat):
 		var hand: Array = _shown["hand"].duplicate()
 		var index := hand.find(card) if not card.is_empty() and hand.has(card) else _last_index
 		if index < 0 or index >= hand.size():
@@ -351,7 +351,7 @@ func _seat_spot(seat: int) -> Vector2:
 	if _shown.is_empty():
 		return _heart()
 	var side := _side_of(seat, _seat_list())
-	if side == "bottom" and _your_seat != null:
+	if side == "bottom" and _match_seat != null:
 		return _metrics["hand"]
 	var chip: Rect2 = _metrics["chips"][side]
 	return chip.get_center()
@@ -511,7 +511,7 @@ func _draw_under(canvas: Node2D) -> void:
 	for player: Dictionary in _shown["players"]:
 		var seat: int = player["seat"]
 		var side := _side_of(seat, seats)
-		if side == "bottom" and _your_seat != null:
+		if side == "bottom" and _match_seat != null:
 			continue # your own cards say it
 		_draw_chip(canvas, seat, player["cards"], _metrics["chips"][side], side)
 
