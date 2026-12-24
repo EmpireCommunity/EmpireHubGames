@@ -57,16 +57,19 @@ func _ready() -> void:
 
 func apply_result(message: Dictionary) -> void:
 	super(message)
-	_cheer = _winner_seat() >= 0
-	if not _busy:
-		_play_cheer()
 	_redraw()
+
+
+## While the winning move is still being walked, the end waits for it.
+func _play_end() -> void:
+	_cheer = _busy
+	if not _busy:
+		super()
 
 
 func _play_cheer() -> void:
 	if _cheer:
-		_cheer = false
-		_sounds.play("points")
+		_play_end()
 
 
 func _design_size() -> Vector2:

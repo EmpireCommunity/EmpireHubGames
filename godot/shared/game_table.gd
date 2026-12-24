@@ -9,12 +9,14 @@ signal failed(message: String)
 
 const Palette := preload("res://shared/palette.gd")
 const Sounds := preload("res://shared/sounds.gd")
+const Effects := preload("res://shared/effects.gd")
 
 const CLOCK := Vector2(92, 34)
 const LOW_MS := 20_000 # a clock below this warns
 # What ended a match the board itself does not show ending, by the reason of the hub's result.
 const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
-const LEAST_PIXELS := 12 # of any text
+const LEAST_PIXELS := 13 # of any text
+const END_SIZE := 34.0 # the words of the end effect (effects.gd)
 
 var _seq := 0
 var _your_seat: Variant = null
@@ -32,14 +34,19 @@ var _settle_round := 0
 var _bold := FontVariation.new()
 var _feedback: Array[Tween] = [] # shakes, returns and the like, outside the main motion of a move
 var _sounds := Sounds.new()
+var _effects := Effects.new(self)
+var _rest_at := 0 # ticks at which the last update is at rest on screen
+var _replayed := false # the match on screen ended before this table saw it
 var _turn_left := 0 # ms on the running clock when the hub last said
 var _turn_at := -1 # ticks of that moment, -1 when nothing runs
 
 
 func _ready() -> void:
 	_bold.base_font = ThemeDB.fallback_font
-	_bold.variation_embolden = 0.8
+	# Digits of one width, so that a clock does not shift as it counts.
+	_bold.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 	add_child(_sounds)
+	add_child(_effects)
 	get_viewport().size_changed.connect(_resize)
 	_resize()
 
@@ -97,6 +104,13 @@ func _on_settled() -> void:
 
 # --- messages -----------------------------------------------------------------
 
+## The loader calls this ahead of each update: the effects of the last one stop, and a snapshot of a match already
+## over is remembered, as its result shows none (DESIGN.md, "How a match ends").
+func before_update(message: Dictionary) -> void:
+	_effects.stop()
+	_replayed = not message["animate"] and _turn_seats.is_empty()
+
+
 func apply_settings(message: Dictionary) -> void:
 	_reduced = message["reducedMotion"]
 	_sounds.volume = message["sfxVolume"]
@@ -147,6 +161,51 @@ func apply_result(message: Dictionary) -> void:
 	if not _legal.is_empty():
 		_legal.clear()
 		_refresh(false)
+	_play_end()
+
+
+## The end of a match: one effect and its sound, once the last move is at rest. It goes by this person's own outcome
+## (a pair has two winners); who only watches gets the winner's, or the tie when nobody won.
+func _play_end() -> void:
+	if _replayed:
+		return
+	var winner := _winner_seat()
+	var outcome := "" # "" while only watching
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			outcome = entry["outcome"]
+	var moment := "win" if winner >= 0 else "tie"
+	if outcome != "":
+		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
+	var delay := maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
+	_effects.play(moment, _winner_spot(winner), {"text": _end_words(outcome), "delay": delay})
+
+
+## What the end effect says to who had `outcome` ("" for a watcher); the games of pairs say it their way.
+func _end_words(outcome: String) -> String:
+	if outcome == "win":
+		return "Você venceu!"
+	var winner := _winner_seat()
+	if winner >= 0:
+		return "%s venceu" % _end_name(winner, " venceu")
+	if outcome != "loss":
+		return "Empate"
+	var drew: Array = _result["seats"].filter(func(entry: Dictionary) -> bool: return entry["outcome"] == "draw")
+	var names := drew.map(func(entry: Dictionary) -> String:
+		return _end_name(int(entry["seat"]), " e  empataram", drew.size()))
+	return "%s empataram" % " e ".join(names) if not names.is_empty() else "Você perdeu"
+
+
+## A name cut so that the words after it stay whole on the banner; `among` names share the room.
+func _end_name(seat: int, rest: String, among := 1) -> String:
+	var room := (get_viewport_rect().size.x - 48.0) / scale.x - _text_width(rest, END_SIZE) - END_SIZE
+	var shown := _seat_label(seat, END_SIZE, room / among)
+	return shown if shown != "" else "Lugar %d" % (seat + 1)
+
+
+## Where the end effect opens; each game may say where its winner sits.
+func _winner_spot(_seat: int) -> Vector2:
+	return _design_size() / 2.0
 
 
 # --- names and the end ----------------------------------------------------------
@@ -241,6 +300,10 @@ func _emit_intent(move: Dictionary) -> void:
 
 ## Reports "animated" once the update has been on screen for this long.
 func _settle_after(hold: float, seq: int) -> void:
+	_rest_at = Time.get_ticks_msec() + int(maxf(hold, 0.0) * 1000.0)
+	# The update that ends a match is reported only once its effect has had its time too.
+	if _turn_seats.is_empty() and not _replayed:
+		hold = maxf(hold, 0.0) + Effects.LIFE["win"]
 	if hold > 0.0:
 		get_tree().create_timer(hold).timeout.connect(_settle.bind(_settle_round, seq))
 	else:
@@ -317,7 +380,7 @@ func _text(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Co
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
-## A text's size on screen: never under 12 px, however small the table is drawn.
+## A text's size on screen: never under 13 px, however small the table is drawn.
 func _pixels(size: float) -> int:
 	return maxi(LEAST_PIXELS, roundi(size * scale.x))
 

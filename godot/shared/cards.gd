@@ -379,9 +379,7 @@ static func _outline(canvas: CanvasItem, rect: Rect2, radius: float, color: Colo
 
 ## Bold text centred on a point, rasterized at `size * pixels`. Leaves the canvas transform reset.
 static func _word(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Color, pixels: float) -> void:
-	var font := FontVariation.new()
-	font.base_font = ThemeDB.fallback_font
-	font.variation_embolden = 0.9
+	var font := ThemeDB.fallback_font
 	var high := maxi(1, roundi(size * pixels))
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
 	canvas.draw_set_transform(at, 0.0, Vector2.ONE / pixels)
