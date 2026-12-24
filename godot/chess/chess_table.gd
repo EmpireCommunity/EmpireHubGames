@@ -514,8 +514,9 @@ func _takes_in_passing(from: int, to: int) -> bool:
 ## What the sheet says: the line in large, the one in small ("" for none).
 func _said() -> Array:
 	var seat: int = _view["white" if _bottom_side() == "w" else "black"]
+	var seated: bool = _match_seat != null and [_view["white"], _view["black"]].has(_match_seat)
 	if _paper_up:
-		return ["", ""]
+		return ["" if seated else _seat_label(seat, 22.0, 150.0), ""]
 	var winner := "" if _busy else _winner(22.0, 150.0)
 	if not _busy and ENDS.has(_view["end"]) and _view["end"] != "mate":
 		return ENDS[_view["end"]]
@@ -526,7 +527,7 @@ func _said() -> Array:
 			return [head, "Empate: sem peças para dar mate"]
 		return [head, winner]
 	var small: String = "Xeque" if _view["check"] >= 0 and not _busy else TITLES.get(_view["mode"], "")
-	if _match_seat == null or not [_view["white"], _view["black"]].has(_match_seat):
+	if not seated:
 		return [_seat_label(seat, 22.0, 150.0), small]
 	if _turn_seats.is_empty():
 		return ["", small]
