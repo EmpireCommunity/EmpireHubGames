@@ -233,6 +233,12 @@ describe("who has passed", () => {
     expect(passed(over)).toEqual([]);
   });
 
+  it("forgets everyone when a forfeit ends the match", () => {
+    const state = position({ hands: [[[1, 2]], [[3, 4]]], chain: [[2, 3]] });
+    const left = rules.forfeit(freeze({ ...state, round: { ...state.round, passed: [1] } }), 0, ctx);
+    expect(passed(left.state)).toEqual([]);
+  });
+
   it.each(["draw", "duplas"] as const)("is not published in %s", (mode) => {
     const { state } = rules.init({ mode, seats: [0, 1, 2, 3] }, seeded(3));
     expect(rules.publicView(state)).not.toHaveProperty("passed");

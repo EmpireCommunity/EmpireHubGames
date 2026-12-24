@@ -312,6 +312,7 @@ export const rules: GameRules<DominoState, DominoPublicView, DominoSeatView, Dom
           score: entry.score,
         })),
       };
+      if (round.passed) round.passed = [];
       state.result = result;
       return { state, events };
     }
