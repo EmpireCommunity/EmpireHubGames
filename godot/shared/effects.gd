@@ -20,6 +20,9 @@ const FLECKS := 12
 const HOP := 0.45 # seconds of the winning piece in the air
 const LEAST_PIXELS := 13
 
+## The hub's light quality, for a weak phone: the lamp and the flying diamonds are not drawn.
+static var light := false
+
 var _table: Node2D # a game_table.gd: its reduced motion, its sounds and its font
 var _shown: Array[Dictionary] = [] # {moment, at, age, options, rest}; below zero, an age still waits
 var _lamp := _radial(Color(1, 0.94, 0.78, 0.42), Color(1, 0.94, 0.78, 0))
@@ -164,10 +167,11 @@ func _draw_win(at: Vector2, options: Dictionary, entry: Dictionary) -> void:
 	var phase := _phase(entry, 0.6)
 	var area := _area()
 	var reach := minf(area.size.x, area.size.y)
-	var light := Vector2.ONE * reach * 1.4 * lerpf(0.5, 1.0, phase.x)
-	draw_texture_rect(_lamp, Rect2(at - light / 2.0, light), false, Color(1, 1, 1, phase.y))
+	var pool := Vector2.ONE * reach * 1.4 * lerpf(0.5, 1.0, phase.x)
+	if not light:
+		draw_texture_rect(_lamp, Rect2(at - pool / 2.0, pool), false, Color(1, 1, 1, phase.y))
 	draw_arc(at, reach * 0.2 * phase.x, 0.0, TAU, 64, Color(GOLD, phase.y), 4.0, true)
-	if not _table._reduced:
+	if not _table._reduced and not light:
 		_flecks(at, entry["age"], reach, phase.y)
 		_flecks(at, entry["age"] - 0.18, reach * 1.5, phase.y)
 	_banner(options, GOLD_SOFT, phase, 1.0 if _table._reduced else lerpf(1.6, 1.0, ease_out(entry["age"] / 0.2)))

@@ -2,6 +2,7 @@ extends RefCounted
 ## shared/effects.gd, stepped by hand: no real clock.
 
 const Effects := preload("res://shared/effects.gd")
+const Messages := preload("res://bridge/messages.gd")
 
 
 ## Returns the failures, one line each.
@@ -64,4 +65,9 @@ static func run(root: Window) -> PackedStringArray:
 	effects.stop()
 	check.call(piece.scale == Vector2(2, 2), "a cut end leaves the piece as it was")
 	table.queue_free()
+
+	var settings := {"v": 1, "type": "settings", "sfxVolume": 1, "musicVolume": 1, "reducedMotion": false}
+	check.call(not Messages.parse(JSON.stringify(settings))["light"], "a hub that says nothing of quality gets high")
+	settings["quality"] = "light"
+	check.call(Messages.parse(JSON.stringify(settings))["light"], "light is read")
 	return failures
