@@ -9,6 +9,7 @@ const STREAMS := {
 	"draw": [preload("res://sounds/card-slide-1.ogg")],
 	"knock": [preload("res://sounds/impactWood_medium_000.ogg")],
 	"capture": [preload("res://sounds/chips-collide-1.ogg"), preload("res://sounds/chips-collide-2.ogg")],
+	"dice": [preload("res://sounds/die-throw-1.ogg"), preload("res://sounds/die-throw-2.ogg")],
 	"points": [preload("res://sounds/chips-stack-1.ogg")],
 	"strike": [preload("res://sounds/impactWood_light_000.ogg")],
 	"ball": [
