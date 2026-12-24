@@ -33,7 +33,7 @@ const TALL := {
 const PLAY_HOLD := 0.3
 const DRAW_STEP := 0.12
 const SAY_HOLD := 0.75
-const END_HOLD := 2.6
+const END_HOLD := 1.5 # with rules/discard END_MS
 const STRIP_TO_TAP := 40.0 # a card showing less than this is chosen by a first tap and played by a second
 
 var _metrics: Dictionary = WIDE
@@ -46,6 +46,7 @@ var _picking := "" # the wild waiting for its colour
 var _plays := 0 # cards put on the pile since the table opened: the newest has its own node, so that it flies in
 var _under_top := "" # the card below the top one
 var _flying_to_top: Variant = null
+var _end := {} # {seq, reveal, winner} of the match that ended on this board
 
 
 # --- messages -----------------------------------------------------------------
@@ -68,6 +69,11 @@ func apply_update(message: Dictionary) -> void:
 		if event["type"] == "end":
 			after["reveal"] = event["hands"]
 			after["winner"] = event["winner"]
+	# The hands stay on the final board, also when it is sent again without its events.
+	if not after["reveal"].is_empty():
+		_end = {"seq": message["seq"], "reveal": after["reveal"], "winner": after["winner"]}
+	elif message["seq"] == _end.get("seq"):
+		after.merge({"reveal": _end["reveal"], "winner": _end["winner"]}, true)
 	var legal: Dictionary = secret.get("legal", {})
 
 	_cancel_input() # a press began on the hand that was: its index means nothing now
@@ -89,7 +95,11 @@ func apply_update(message: Dictionary) -> void:
 	_refresh(false)
 	var at := 0.0
 	var forced := false
+	# At the end only the winning card and the hands are shown: the hub opens its window 1.5 s after.
+	var ended: bool = events.any(func(event: Dictionary) -> bool: return event["type"] == "end")
 	for event in events:
+		if ended and not event["type"] in ["play", "end"]:
+			continue
 		at = _stage(event, at, after, forced)
 		forced = event["type"] == "draw" and event["forced"]
 	_later(at, _arrive.bind(after, legal, not _reduced))
@@ -153,7 +163,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, after_forced: bool)
 			_later(at, _say.bind("Saiu", _who(event["seat"], "saiu da partida"), MUTED))
 			return at + SAY_HOLD
 		"end":
-			_later(at, _show_end.bind(event["winner"], event["hands"]))
+			_later(at, _show_end.bind(after))
 			return at + END_HOLD
 	return at
 
@@ -251,12 +261,12 @@ func _show_last(seat: int) -> void:
 		_jolt()
 
 
-func _show_end(winner: int, hands: Array) -> void:
-	_shown["reveal"] = hands
-	_shown["winner"] = winner
+## The final board at once: what was drawn or skipped on the way is in the hands and the counts.
+func _show_end(after: Dictionary) -> void:
+	_shown = after.duplicate(true)
 	_title_winner(not _reduced)
 	_sounds.play("points")
-	_refresh(false)
+	_refresh(not _reduced)
 
 
 func _title_winner(motion: bool) -> void:
