@@ -225,6 +225,7 @@ func apply_update(message: Dictionary) -> void:
 		_potted.sort()
 
 	_seq = message["seq"]
+	_forget_result(_seq) # a rematch does not reload the scene
 	_view = view
 	_pending = false
 	_sent = ""
