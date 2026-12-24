@@ -76,7 +76,7 @@ func _run() -> void:
 	await _test_pool_table()
 	_test_shot_sounds()
 	SoundTests.run(root, _check)
-	for failure in EffectsTests.run(root):
+	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
 	await _test_sounds()
