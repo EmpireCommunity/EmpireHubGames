@@ -24,8 +24,16 @@ const GOLD_SOFT := Color("f0d77a")
 const CREAM := Color("fbf6e6")
 const INK := Color("14101c")
 
+# The court figures (res://art, CREDITS.md there): four greys that take the suit's colour. The black suits take a
+# pale violet, as their own ink would swallow the drawing.
+const FIGURES := {"J": preload("res://art/jack.png"), "Q": preload("res://art/queen.png"),
+		"K": preload("res://art/king.png")}
+const FIGURE_SCALE := 48.0 / 304.0 # card units per pixel of the art: the king, the widest, fills the field
+const TINT_RED := Color("ff6b72")
+const TINT_BLACK := Color("b6aee0")
+
 ## The four colours of the discard game, in the order of the contract: leaf, drop, sun, flame.
-const COLOURS := [Color("17794a"), Color("2457b8"), Color("e8ac12"), Color("b9322a")]
+const COLOURS := [Color("17794a"), Color("2457b8"), Color("e07b10"), Color("b9322a")]
 const COLOUR_NAMES := ["Folha", "Gota", "Sol", "Chama"]
 
 var _unit := 1.0
@@ -91,6 +99,7 @@ func _bake(card: String, pixels: float) -> SubViewport:
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var paper := Node2D.new()
 	paper.scale = Vector2(view.size) / SIZE
+	paper.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the figures are far larger than a card
 	paper.draw.connect(func() -> void: paint(paper, card, pixels))
 	view.add_child(paper)
 	add_child(view)
@@ -131,43 +140,18 @@ static func _french(canvas: CanvasItem, rank: String, suit: String, pixels: floa
 	symbol(canvas, suit, Vector2(22, 60), 24.0, ink)
 
 
-## Jack, queen and king: a gold framed field with what each one wears on the head, and the suit under it.
+## Jack, queen and king: a gold framed field with the suit at its head and the figure standing at its foot.
 static func _court(canvas: CanvasItem, rank: String, suit: String, ink: Color) -> void:
 	var field := Rect2(42, 22, 50, 106)
 	_round(canvas, field, 8.0, Color(GOLD, 0.16))
 	_outline(canvas, field, 8.0, GOLD, 2.5)
-	var at := Vector2(67, 54)
-	var shape := PackedVector2Array()
-	match rank:
-		"K": # a crown with three sharp points
-			shape = [Vector2(-20, 14), Vector2(-22, -14), Vector2(-10, -1), Vector2(0, -20), Vector2(10, -1),
-					Vector2(22, -14), Vector2(20, 14)]
-		"Q": # a tiara, with pearls on its points
-			shape = [Vector2(-20, 14), Vector2(-21, -6), Vector2(-11, 3), Vector2(-7, -13), Vector2(0, 0),
-					Vector2(7, -13), Vector2(11, 3), Vector2(21, -6), Vector2(20, 14)]
-		"J": # a round cap; its feather is drawn below
-			for i in 13:
-				var angle := PI + PI * i / 12.0
-				shape.append(Vector2(19.0 * cos(angle), 9.0 + 17.0 * sin(angle)))
-			shape.append_array([Vector2(23, 14), Vector2(-23, 14)])
-	var head := Transform2D(0.0, at) * shape
-	canvas.draw_colored_polygon(head, GOLD)
-	head.append(head[0])
-	canvas.draw_polyline(head, BLACK, 1.6, true)
-	canvas.draw_rect(Rect2(at + Vector2(-20, 8), Vector2(41, 4)), BLACK)
-	if rank == "Q":
-		for pearl: Vector2 in [Vector2(-21, -9), Vector2(-7, -16), Vector2(7, -16), Vector2(21, -9)]:
-			canvas.draw_circle(at + pearl, 3.6, GOLD)
-			canvas.draw_arc(at + pearl, 3.6, 0.0, TAU, 16, BLACK, 1.2, true)
-	elif rank == "K":
-		for pearl: Vector2 in [Vector2(-22, -17), Vector2(0, -23), Vector2(22, -17)]:
-			canvas.draw_circle(at + pearl, 3.6, ink)
-	else:
-		var feather := Transform2D(0.0, at) * PackedVector2Array([Vector2(3, -6), Vector2(5, -17), Vector2(11, -25),
-				Vector2(19, -29), Vector2(26, -28), Vector2(23, -21), Vector2(17, -14), Vector2(10, -9)])
-		canvas.draw_colored_polygon(feather, ink)
-		canvas.draw_line(at + Vector2(4, -6), at + Vector2(21, -25), GOLD_SOFT, 1.4, true)
-	symbol(canvas, suit, Vector2(67, 99), 36.0, ink)
+	symbol(canvas, suit, Vector2(67, 39), 22.0, ink)
+	# One scale for the three, so that the king stays the broadest.
+	var art: Texture2D = FIGURES[rank]
+	var size := art.get_size() * FIGURE_SCALE
+	var foot := Vector2(field.get_center().x, field.end.y - 1.5)
+	canvas.draw_texture_rect(art, Rect2(foot - Vector2(size.x / 2.0, size.y), size), false,
+			TINT_RED if ink == RED else TINT_BLACK)
 
 
 static func _back(canvas: CanvasItem) -> void:
