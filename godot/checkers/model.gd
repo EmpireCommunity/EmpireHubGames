@@ -17,7 +17,7 @@ static func squares(value: Variant, minimum: int) -> Array:
 	return parsed
 
 
-## {board, white, black, last: path of the last move or []} or {}.
+## {board, white, black, last: path of the last move or [], mode} or {}.
 static func view(value: Dictionary) -> Dictionary:
 	var board: Variant = value.get("board")
 	if not board is String or board.length() != 64 or not Messages.is_natural(value.get("white")) \
@@ -34,7 +34,9 @@ static func view(value: Dictionary) -> Dictionary:
 		last = squares(move.get("path"), 2)
 		if last.is_empty():
 			return {}
-	return {"board": board, "white": int(value["white"]), "black": int(value["black"]), "last": last}
+	var mode: Variant = value.get("mode")
+	return {"board": board, "white": int(value["white"]), "black": int(value["black"]), "last": last,
+			"mode": mode if mode is String else ""}
 
 
 ## {legal: [path]} from a SeatSecret, or {} when malformed. A null legal is an empty list.
