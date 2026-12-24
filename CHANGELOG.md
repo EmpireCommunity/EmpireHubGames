@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Capote rules (`rules/capote`): bid your tricks and pay the difference, with the truco deck, 2 to 6 seats, with a
+  recorded match for the development page. No table yet. `rules/truco` now exports its deck and card order.
+
 ### Fixed
 
 - Every table keeps the names and "Você" of who played when a match is over, also when the freed chair already went to

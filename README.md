@@ -59,6 +59,7 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 - `rules/truco`: Truco Paulista, modos `paulista` e `paulista-duplas` ([regras](rules/truco/README.md)).
 - `rules/chess`: xadrez, modos `xadrez` e `xadrez-relampago` ([regras e uso do chess.js](rules/chess/README.md)).
 - `rules/ludo`: modos `ludo` e `ludo-rapido`, de 2 a 4 lugares; o dado é rolado no servidor ([regras](rules/ludo/README.md)).
+- `rules/capote`: palpite de vazas com o baralho do truco, de 2 a 6 lugares, ainda sem mesa ([regras](rules/capote/README.md)).
 - `rules/discard`: o jogo de descarte (título provisório Última Carta), modo `descarte`, de 2 a 4 lugares ([regras](rules/discard/README.md)).
 
 ## Créditos
