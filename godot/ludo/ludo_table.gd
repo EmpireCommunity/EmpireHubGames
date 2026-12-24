@@ -29,6 +29,7 @@ const AT_HOME := 0.70
 const PAIR := 0.42
 const CROWD := 0.34
 const ARRIVED := 0.34
+const GOLD := Color("d4af37")
 
 @onready var _underlay: Node2D = $Underlay
 @onready var _pawns: Node2D = $Pawns
@@ -508,7 +509,8 @@ func _draw_underlay() -> void:
 			# A dark edge under the yellow one: on the yellow yard it would not show by itself.
 			var yard := Rect2(middle - Vector2.ONE * cell * 3.0, Vector2.ONE * cell * 6.0).grow(-2.0)
 			_underlay.draw_rect(yard, Art.INK, false, maxf(3.0, cell * 0.18) + 4.0)
-			_underlay.draw_rect(yard, Palette.TURN, false, maxf(3.0, cell * 0.18))
+			# Yellow is for who plays; who won is in gold.
+			_underlay.draw_rect(yard, Palette.TURN if _result.is_empty() else GOLD, false, maxf(3.0, cell * 0.18))
 		# Whose colour this is. A name is typed by a person: it is drawn as plain text.
 		var size := cell * 0.62
 		var gone := " (saiu)" if player["out"] else ""

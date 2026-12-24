@@ -21,7 +21,7 @@ const TALL := {
 	"size": Vector2(380, 540), "origin": Vector2(4, 84), "cell": 46.5, "radius": 12.0, "rim": 0.085, # 46.5 is 44 px at 360 wide
 	"top": Vector2(27, 29), "top_step": Vector2(18, 0), "bottom": Vector2(27, 514), "bottom_step": Vector2(18, 0),
 	"title": Vector2(140, 485), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
-	"name_up": Vector2(0, 27), "name_down": Vector2(0, -27), "name_width": 92.0, "winner_width": 70.0,
+	"name_up": Vector2(0, 28), "name_down": Vector2(0, -28), "name_width": 92.0, "winner_width": 70.0,
 }
 const TITLE_ROOM := 262.0 # the tall title's line ends before the bottom name
 const PIECES_PER_SIDE := 12

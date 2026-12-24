@@ -20,7 +20,7 @@ const TALL := {
 	"top": Vector2(26, 27), "top_step": Vector2(15, 0), "bottom": Vector2(26, 513), "bottom_step": Vector2(15, 0),
 	"icon": 30.0, "title": Vector2(140, 487), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
 	# Between each tray and the board: under the top clock and over the bottom one.
-	"name_up": Vector2(0, 27), "name_down": Vector2(0, -27), "name_width": 92.0, "winner_width": 70.0,
+	"name_up": Vector2(0, 28), "name_down": Vector2(0, -28), "name_width": 92.0, "winner_width": 70.0,
 }
 const LOST_MAX := 15
 const TITLE_ROOM := 262.0 # the tall title's line ends before the bottom name
@@ -512,7 +512,10 @@ func _draw_piles() -> void:
 		return
 	for side: String in ["w", "b"]:
 		var lost: String = _view["captured"][side]
-		for i in maxi(0, mini(lost.length(), LOST_MAX) - _in_flight[side]):
+		var order := range(maxi(0, mini(lost.length(), LOST_MAX) - _in_flight[side]))
+		if _pile_spot(side, 1).y < _pile_spot(side, 0).y:
+			order.reverse() # a stack going up is drawn from its top, so that each piece keeps its head in sight
+		for i: int in order:
 			Piece.draw_piece(_piles, _pile_spot(side, i), _metrics["icon"], lost[i])
 
 
