@@ -564,10 +564,10 @@ func _note(player: Dictionary) -> String:
 	var mark := _marked(seat)
 	if mark != "":
 		return "venceu" if mark == "win" else "empatou"
-	if _gains.has(seat):
-		return "acertou" if _gains[seat] == 0 else "errou +%d" % _gains[seat]
 	if player["out"]:
 		return "capotou" if _capoted(player) else "saiu"
+	if _gains.has(seat):
+		return "acertou" if _gains[seat] == 0 else "errou +%d" % _gains[seat]
 	if _shown["phase"] == "bid":
 		if _is_you(seat) and _shown["bid"] >= 0:
 			return "disse %d" % _shown["bid"] # secret from the others, not from its own seat
@@ -610,7 +610,7 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 16.0, Color(TEXT, alpha))
 	var below := NAME_STEP * (lines.size() - 1)
 	var at := Vector2(middle, box.position.y + 37.0 + below)
-	if _gains.has(seat) and mark == "":
+	if _gains.has(seat) and mark == "" and not player["out"]:
 		_tag(canvas, at, _note(player), GOLD if _gains[seat] == 0 else DANGER, INK if _gains[seat] == 0 else TEXT, 15.0)
 	else:
 		_text(canvas, at, _note(player), 16.0, Color(GOLD_SOFT, alpha))
