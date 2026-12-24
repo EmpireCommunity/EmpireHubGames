@@ -1,9 +1,11 @@
 # The ludo pictures
 
-Discs, not pawns: at 390 px and in grey the heads of the pawns could not be told apart, the signs can.
+The owner's pick: the classic pawn with one large sign on its head, which tells the colours apart in grey too. The discs stay as a later choice.
 
 | File | Layout |
 |---|---|
+| `pawns.png` | Same 4 columns as the discs. One board square = 80 px. Cell 96 x 128, anchor (48, 92): the middle of the foot. |
+| `pawn-shadow.png` | 96 x 72, at **half** the resolution: draw it twice as large. Anchor (28, 24). |
 | `discs.png` | 4 columns: green square, orange circle, red triangle, blue diamond. One board square = 80 px. Cell 96 x 112, anchor (48, 64): the middle of the foot. |
 | `disc-shadow.png` | 72 x 64, at **half** the resolution: draw it twice as large. Anchor (28, 28). |
 | `die.png` | 6 columns, the values 1 to 6 on top. Density 2, the die is 60 units. Cell 160 x 200, anchor (80, 124). |
