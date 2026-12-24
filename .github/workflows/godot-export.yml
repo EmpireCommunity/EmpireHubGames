@@ -64,8 +64,29 @@ jobs:
           if grep -q '^ERROR:' export.log; then exit 1; fi
           for f in index.html index.js index.wasm index.pck; do test -s "build/web/$f"; done
 
+      # The hub server sends index.wasm.br, when it is there, to whoever accepts Brotli. Quality 11 is too slow to do on
+      # each request. Node's own zlib: nothing to download.
+      - name: Precompress the engine
+        run: |
+          node - build/web/index.wasm <<'JS'
+          const { readFileSync, writeFileSync } = require("node:fs");
+          const { brotliCompressSync, brotliDecompressSync, constants } = require("node:zlib");
+          const file = process.argv[2];
+          const plain = readFileSync(file);
+          const small = brotliCompressSync(plain, {
+            params: {
+              [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
+              [constants.BROTLI_PARAM_SIZE_HINT]: plain.length,
+            },
+          });
+          if (!brotliDecompressSync(small).equals(plain)) throw new Error("index.wasm.br does not decompress to index.wasm");
+          writeFileSync(`${file}.br`, small);
+          console.log(`index.wasm.br: ${small.length} of ${plain.length} bytes`);
+          JS
+
       # The test server compresses with gzip what a browser asks for (png is sent as it is); gzip -4 comes within 1% of
-      # what it sends for index.wasm. All files count, including the audio worklets.
+      # what it sends for the rest; index.wasm goes as its .br, which is therefore not counted again. All files count,
+      # including the audio worklets.
       - name: Report and limit size
         env:
           PCK_LIMIT: 2097152 # 2 MiB, index.pck as built
@@ -77,6 +98,8 @@ jobs:
           for f in build/web/*; do
             raw=$(stat -c %s "$f")
             case $f in
+              *.br) continue ;;
+              */index.wasm) sent=$(stat -c %s "$f.br") ;;
               *.png) sent=$raw ;;
               *) sent=$(gzip -4 -c "$f" | wc -c) ;;
             esac

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- The web build carries `index.wasm.br` (Brotli 11): the hub server sends the engine at about 6.8 MB.
+
 ### Fixed
 
 - Pool: balls come to rest with their number upright; turned around, a 6 read as a 9.
