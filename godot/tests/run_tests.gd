@@ -689,13 +689,13 @@ func _test_ludo_table() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	await create_timer(0.2).timeout
 	table._refresh(false)
-	_check(table._die.value == 2, "a roll cut by a resize rests on the number rolled: %d" % table._die.value)
+	_check(table._die.value == 0, "a roll cut by a resize leaves no passing face on the next one's die: %d" % table._die.value)
 	update.merge({"seq": 7, "events": [{"type": "roll", "seat": 1, "value": 5}]}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	await create_timer(0.2).timeout
 	update.merge({"seq": 8, "animate": false, "events": []}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._die.value == 5, "and so does one cut by a resync: %d" % table._die.value)
+	_check(table._die.value == 0, "and so does one cut by a resync: %d" % table._die.value)
 	_check(errors.is_empty(), "nothing failed on the way")
 	table.queue_free()
 	await create_timer(0.3).timeout

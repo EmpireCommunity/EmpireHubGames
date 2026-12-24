@@ -9,6 +9,7 @@ static func run(root: Node, check: Callable) -> void:
 	_after_the_end(root, check)
 	_draw_reason(root, check)
 	_stalemate(root, check)
+	_ludo_die(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -69,4 +70,23 @@ static func _stalemate(root: Node, check: Callable) -> void:
 			"white": 0, "black": 1, "board": "k......." + "..Q....." + ".K......" + ".".repeat(40), "check": null,
 			"last": {"from": "c1", "to": "c7"}, "captured": {"white": "", "black": ""}, "end": "stalemate"}})
 	check.call(table._stalemated_king() == 56, "the king with no move is a8: %d" % table._stalemated_king())
+	table.queue_free()
+
+
+## The die never shows the next person a number they did not roll, and whoever goes again keeps theirs.
+static func _ludo_die(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Ana", "connected": true},
+			{"seat": 1, "name": "Bia", "connected": true}]})
+	var view := {"mode": "ludo", "turn": 0, "phase": "roll", "die": null, "players": [
+			{"seat": 0, "colour": 0, "pawns": [0, -1, -1, -1], "out": false},
+			{"seat": 1, "colour": 2, "pawns": [-1, -1, -1, -1], "out": false}]}
+	table.apply_update({"seq": 1, "view": view, "animate": false, "secret": null, "events": [
+			{"type": "pass", "seat": 1, "reason": "no_move"}]})
+	check.call(table._die.value == 0, "a turn opens with no number on the die: %d" % table._die.value)
+	table.apply_update({"seq": 2, "view": view, "animate": false, "secret": null, "events": [
+			{"type": "roll", "seat": 0, "value": 6}, {"type": "move", "seat": 0, "pawn": 0, "from": -1, "to": 0}]})
+	check.call(table._die.value == 6 and table._note == "Tirou 6: jogue de novo",
+			"the extra roll is said: %d %s" % [table._die.value, table._note])
 	table.queue_free()

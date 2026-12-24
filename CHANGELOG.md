@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- Ludo: the last move stays marked (where it left and the pawn that made it), the table says who rolls again and why,
+  who captured whom, the only move played for you and who left, and a pawn that cannot move answers a tap.
+
+### Fixed
+
+- Ludo: the die no longer shows a number the person about to play did not roll; the turn and winner outline shows on the
+  yellow yard; pawns are larger on a phone; yellow pawns are nearer orange, apart from the turn's yellow; a refused move
+  shakes the pawn, not the die; the board no longer turns when your chair is freed at the end.
+
 ### Changed
 
 - Chess: whoever plays has their name on the yellow plate, the colour of your pieces is said when a board opens, a move

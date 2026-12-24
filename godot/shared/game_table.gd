@@ -449,11 +449,12 @@ func _text_width(text: String, size: float) -> float:
 
 
 ## A player's name at their end of the board, on the yellow plate while it is their turn (DESIGN.md, "seat-plate-turn").
-func _name_plate(canvas: CanvasItem, at: Vector2, text: String, on_turn: bool, size: float) -> void:
+func _name_plate(canvas: CanvasItem, at: Vector2, text: String, on_turn: bool, size: float,
+		off := Palette.TEXT) -> void:
 	if on_turn and not text.is_empty():
 		var half := Vector2(_text_width(text, size) / 2.0 + 8.0, size * 0.8)
 		_panel(canvas, Rect2(at - half, half * 2.0), Palette.TURN)
-	_text(canvas, at, text, size, Palette.INK if on_turn else Palette.TEXT)
+	_text(canvas, at, text, size, Palette.INK if on_turn else off)
 
 
 ## A sentence on the table for a moment; it moves nothing, so reduced motion keeps it. `canvas` is what draws it.
