@@ -216,7 +216,7 @@ func _throw_end(round_id: int, motion: bool) -> void:
 	var options := {"piece": piece, "others": others, "small": _end_reason(), "motion": motion,
 			"room": _design_size().x - 40.0, "reach": Vector2(0.45, 0.7) * cell}
 	if not _replayed:
-		options["sound"] = _sounds.play.bind(moment)
+		options["sound"] = _sounds.play
 	_paper_up = true
 	_ending.play(moment, _end_words(outcome), _end_at(), options)
 	_redraw()
