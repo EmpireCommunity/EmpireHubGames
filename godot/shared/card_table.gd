@@ -218,6 +218,12 @@ func _star(canvas: CanvasItem, at: Vector2, radius: float) -> void:
 
 # --- the turn and the end -----------------------------------------------------
 
+## The manilha's star, inside the top right corner of its card: past the edge it ran into pills and plates.
+func _star_on(canvas: CanvasItem, node: Node2D, radius: float) -> void:
+	var half := CardView.size_of(node.width) / 2.0
+	_star(canvas, node.position + Vector2(half.x - radius - 2.0, radius + 2.0 - half.y), radius)
+
+
 ## Where each seat sits, for the end effect to open there; each game overrides it.
 func _seat_spot(_seat: int) -> Vector2:
 	return _heart()
@@ -232,15 +238,19 @@ func before_update(message: Dictionary) -> void:
 	_quiet = false
 
 
-## The end is said once: the pill stays silent while the effect runs, and keeps the line after it.
+## The end waits for the last card to rest, so that the card that decided it is there to hop. It is said once: the
+## pill stays silent while the effect runs, and keeps the line after it.
 func _play_end() -> void:
-	super()
 	if _replayed:
 		return
-	var wait: float = maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0) + Effects.LIFE["win"]
 	_quiet = true
 	_over.queue_redraw()
-	_later(wait, _speak)
+	_later(maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0), _tell_end)
+
+
+func _tell_end() -> void:
+	super._play_end()
+	_later(Effects.LIFE["win"] + _end_pause(), _speak)
 
 
 func _speak() -> void:
