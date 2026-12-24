@@ -43,7 +43,7 @@ palavra está num papel, toda ação é um bloco pintado, e mais nada existe.**
   Fotografada ou assada da mesma cena; madeira nunca é desenhada por código.
 - **Luz:** uma janela, em cima à esquerda. Toda sombra cai para a direita e para baixo: (2, 2) em repouso, (0,65 h, 0,61 h)
   para o que está a `h` unidades da mesa. Sem brilho em volta, sem degradê de enfeite, sem contorno.
-- **Tipo:** só Alegreya Sans, 500, 800 e 900, com algarismos alinhados. Tamanhos 17, 22 e 34; a palavra que importa, de 56 a 80.
+- **Tipo:** só Alegreya Sans, 800 e 900, com algarismos alinhados. Tamanhos 17, 22 e 34; a palavra que importa, de 56 a 80.
   O chão de 13 px continua.
 - **Cor:** palavras `#241a3d`; violeta `#3d2c7a` na ação principal, no que se pode escolher e na sua vitória; tijolo `#a3231b`
   no aumento; areia `#d3b98d` na saída; laranja `#c5480f` na última jogada do tabuleiro. O amarelo da vez, o dourado e os

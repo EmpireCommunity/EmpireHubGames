@@ -1,16 +1,22 @@
 # Créditos das imagens
 
-## A mesa de madeira (`wood/`)
+## A mesa de madeira (`shared/wood/` e a pasta de cada jogo)
 
-| Arquivos | Fonte | Autor | Licença |
+As fontes estão no EmpireAssets, no kit citado; aqui ficam as nossas imagens, menores e já assadas com a luz da mesa.
+
+| Arquivos | Kit no EmpireAssets | Autor e página | Licença |
 |---|---|---|---|
-| `figures.png` | Wikimedia Commons, em 2026-12-24: [valete](https://commons.wikimedia.org/wiki/File:English_pattern_jack_of_diamonds.svg), [dama](https://commons.wikimedia.org/wiki/File:English_pattern_queen_of_diamonds.svg) e [rei](https://commons.wikimedia.org/wiki/File:English_pattern_king_of_diamonds.svg) de ouros, do [baralho inglês completo](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg) | Dmitry Fomin | CC0 1.0 |
-| `table.webp` | Poly Haven: [oak_wood_planks](https://polyhaven.com/a/oak_wood_planks) | Poly Haven | CC0 1.0 |
-| `suits.png` | Naipes da fonte DejaVu Sans | DejaVu fonts | licença Bitstream Vera |
-| Os outros | Feitos para o EmpireHub | EmpireHub | a do repositório |
+| `shared/wood/figures.png` | `2d/cards/thirdparty/english-pattern-diamond-courts` | Dmitry Fomin, Wikimedia Commons, em 2026-12-24: [valete](https://commons.wikimedia.org/wiki/File:English_pattern_jack_of_diamonds.svg), [dama](https://commons.wikimedia.org/wiki/File:English_pattern_queen_of_diamonds.svg) e [rei](https://commons.wikimedia.org/wiki/File:English_pattern_king_of_diamonds.svg) de ouros, do [baralho inglês completo](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg) | CC0 1.0 |
+| `shared/wood/table.webp` | `textures/thirdparty/polyhaven-oak-wood-planks` | Dimitrios Savva, [Poly Haven](https://polyhaven.com/a/oak_wood_planks) | CC0 1.0 |
+| `shared/wood/walnut.webp`, damas escuras | `textures/thirdparty/polyhaven-natural-walnut-veneer` | Jenelle van Heerden, [Poly Haven](https://polyhaven.com/a/natural_walnut_veneer) | CC0 1.0 |
+| `shared/wood/maple.webp`, damas claras | `textures/thirdparty/polyhaven-white-maple-veneer` | Jenelle van Heerden, [Poly Haven](https://polyhaven.com/a/white_maple_veneer) | CC0 1.0 |
+| `chess/pieces.png`, `piece-shadows.png` | `3d/games/thirdparty/polyhaven-chess-set`, com as duas madeiras acima | Riley Queen, [Poly Haven](https://polyhaven.com/a/chess_set) | CC0 1.0 |
+| `pool/cloth.webp` | `textures/thirdparty/polyhaven-rough-linen` | colormass (fotografia) e Rico Cilliers (processamento), [Poly Haven](https://polyhaven.com/a/rough_linen) | CC0 1.0 |
+| `shared/wood/suits.png` | nenhum: naipes da fonte DejaVu Sans | DejaVu fonts | licença Bitstream Vera |
+| Os outros | nenhum: feitos para o EmpireHub | EmpireHub | a do repositório |
 
-O que mudou: nas figuras, as cores (uma por posto: violeta, vermelho, dourado), o corte num busto só e o naipe apagado; na
-madeira, a cor e a luz, assadas numa imagem só.
+O que mudou: nas figuras, as cores (uma por posto: violeta, vermelho, dourado), o corte num busto só e o naipe apagado; nas madeiras,
+no pano e no xadrez, a cor e a luz, assadas em imagens.
 
 ## As imagens geradas
 
