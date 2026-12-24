@@ -1,23 +1,19 @@
 extends RefCounted
 ## Fixed table colours (ux.md section 11), the same in both hub themes.
 
-const Common := preload("res://shared/palette.gd")
+const Wood := preload("res://shared/wood/wood.gd")
 
-const WOOD := Color("6b4a32")
-const WOOD_ALT := Color("644430")
-const WOOD_JOINT := Color("3e2a1c", 0.55)
-const WOOD_GRAIN := Color("7e5a3f")
-const SHADOW := Color("3e2a1c", 0.85)
-const TILE_FACE := Color("eceef7")
-const TILE_EDGE := Color("a5acbf")
-const TILE_INK := Color("1c1c22")
-const BACK := Color("5b3e96")
-const BACK_LINE := Color("f4effa")
-const BACK_MARK := Color("d4af37")
-const GOLD := Color("d4af37")
-const GOLD_SOFT := Color("f0d77a") # who won
-const TURN := Common.TURN
-const LAST := Common.LAST
-const INK := Common.INK
-const TEXT := Common.TEXT
-const PANEL := Color("14101c", 0.82)
+# On the wood every word is on paper and every action a painted block (DESIGN.md, "A mesa de madeira").
+const TILE_FACE := Color("fbf9f3")
+const TILE_EDGE := Color("cbbf9f")
+const TILE_INK := Color("352e3d")
+const BACK := Color("5a469a")
+const BACK_LINE := Color("faf6ea")
+const BACK_TINT := Color("6b57ab") # the back is the same picture, tinted
+const BACK_MARK := Color("faf6ea")
+const PIN := Color("9a7b3c") # the brass of the middle, lit
+const CHOICE := Wood.CHOICE # what can be chosen, whose turn it is here, your win
+const LAST := Color("c5480f")
+const INK := Wood.INK
+const SOFT := Wood.SOFT_INK
+const SHADOW := Color("3e2a1c", 0.55)
