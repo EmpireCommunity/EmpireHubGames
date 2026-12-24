@@ -562,7 +562,7 @@ func _draw_score(canvas: Node2D) -> void:
 		var y := box.position.y + box.size.y * (0.29 + 0.42 * row)
 		_text(canvas, Vector2(box.position.x + 10, y), _side_name(side, 17.0, box.size.x - 54.0), 17.0, INK_WOOD, -1)
 		_text(canvas, Vector2(box.end.x - 10, y), str(_shown["points"][side]), 30.0, INK_WOOD, 1)
-		if _ended() and _winners().any(func(seat: int) -> bool: return _shown["teams"][side].has(seat)):
+		if _ended() and _end_told() and _winners().any(func(seat: int) -> bool: return _shown["teams"][side].has(seat)):
 			canvas.draw_rect(Rect2(box.position.x + 10, y + 13.0, box.size.x - 20, 3.0), CHOICE)
 
 
@@ -589,17 +589,6 @@ func _draw_value(canvas: Node2D) -> void:
 		else: # lost: a cross
 			canvas.draw_line(at + Vector2(-6, -6), at + Vector2(6, 6), BRICK, 3.5, true)
 			canvas.draw_line(at + Vector2(-6, 6), at + Vector2(6, -6), BRICK, 3.5, true)
-
-
-## A back lying on the wood, turned by `angle`.
-func _lay_back(canvas: CanvasItem, at: Vector2, width: float, angle: float, alpha := 1.0) -> void:
-	var size := CardView.size_of(width)
-	var about := Rect2(-size / 2.0, size)
-	var baked: Dictionary = _art.face("", width)
-	canvas.draw_set_transform(at, angle)
-	_art.shadow(canvas, about, 0.0, angle, Transform2D(angle, at))
-	canvas.draw_texture_rect(baked["texture"], about, false, Color(1, 1, 1, alpha))
-	canvas.draw_set_transform(Vector2.ZERO)
 
 
 ## The label under the deck that names the manilha.

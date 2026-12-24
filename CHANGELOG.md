@@ -48,11 +48,16 @@
 
 ### Changed
 
+- Capote is laid on the wooden table, with paper plates, painted bid blocks and the trick gathered into the deck.
 - A table's scripts and pictures load when it opens, not with the first screen: `ready` comes about 2 s sooner on a
   slowed processor, and the first opening of a table shows "Preparando a mesa" while it loads.
+- Domino on the wooden table: cream tiles lit from the upper left, every word on paper, the way out on a painted
+  block, and at the end the last tile is slapped down and the paper thrown over the chain.
 - The wooden table lives in `godot/shared/wood/` (code and pictures), so that any game can ask for it.
 - Truco is laid on a wooden table (direction A): paper, painted blocks, its own card faces and busts, and the end on
   a paper thrown over the last trick.
+- A table's scripts and pictures load when it opens, not with the first screen: `ready` comes about 2 s sooner on a
+  slowed processor, and the first opening of a table shows "Preparando a mesa" while it loads.
 - Card games: the card that decided a match hops with the win; a blocked Duno match shows its hands before the end.
 - Card games: jack, queen and king are drawn figures, tinted by suit, in place of the hat, tiara and crown.
 - Duno - Last Card: at the end every hand is shown where yours was, the winner first and marked, and the table's own
@@ -126,6 +131,9 @@
   recorded match for the development page. `rules/truco` now exports its deck and card order.
 
 ### Changed
+
+- Cards slap the wood and calls land as paper; card, deal and draw sounds now start with the movement.
+- Dice are heard as they are thrown, not a moment later.
 
 - Duno: with nothing left to draw or shuffle, a card that fits must be played, and a whole round of passes ends the
   match (`blocked`): fewest cards, then fewest points in hand, else a tie (our choice).

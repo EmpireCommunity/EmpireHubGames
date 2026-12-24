@@ -36,7 +36,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/baked.gd` | O que não se mexe (mesa, tabuleiro) desenhado uma vez numa textura e redesenhado só ao mudar de tamanho. O projeto usa `low_processor_mode`: um quadro só é desenhado quando algo muda |
 | `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente, texto e relógios), a fonte das mesas (`fonts.gd`, carregada antes de qualquer cena), o tabuleiro 8x8 de damas e xadrez (`board.gd`, `board_geometry.gd`), os sons (`sounds.gd`) e a paleta |
 | `godot/shared/effects.gd` | Os efeitos comuns às mesas (vez, captura, ponto, vitória, derrota, empate), com o som de cada um: `play(momento, onde, opções)`. A linguagem está em [`DESIGN.md`](DESIGN.md) |
-| `godot/shared/cards.gd`, `card_view.gd` | As cartas de baralho e do jogo de descarte, desenhadas em código (valete, dama e rei são as figuras de `art/`) e guardadas em textura uma vez por tamanho |
+| `godot/shared/cards.gd`, `card_view.gd` | As cartas de baralho e do jogo de descarte, desenhadas em código e guardadas em textura (as mesas de madeira têm as suas em `shared/wood/`) uma vez por tamanho |
 | `godot/fonts/` | Inter 700 recortada para latim e latim estendido (48 KB), com a licença e o `assets.lock.json`; vem do EmpireAssets por `tools/font.sh`. O que ela não tem cai na fonte do próprio Godot |
 | `godot/truco/` | Cena do truco, 1 x 1 e duplas: mão, vira e manilha, vazas, valor da mão, pedidos de aumento, mão de onze e de ferro, carta coberta. A base das mesas de cartas (lugares, cartas em movimento, botões, chamada) está em `shared/card_table.gd` |
 | `godot/capote/` | Cena do capote, de 2 a 6 lugares: palpites de 0 a 3 vazas, a vaza no meio, o que cada lugar fez contra o que disse e os erros. |
@@ -69,7 +69,7 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 ## Créditos
 
 - Figuras das cartas e brasão da vitória: feitos para este projeto com o ChatGPT Images ([pedidos e data](godot/art/CREDITS.md)).
-- Sons: Casino Audio, Impact Sounds, Interface Sounds e Music Jingles, de [Kenney](https://kenney.nl) (CC0 1.0); licenças do [Casino Audio](godot/sounds/License-casino-audio.txt), do [Impact Sounds](godot/sounds/License-impact-sounds.txt), do [Interface Sounds](godot/sounds/License-interface-sounds.txt) e do [Music Jingles](godot/sounds/License-music-jingles.txt).
+- Sons: Casino Audio, Impact Sounds, Interface Sounds, Music Jingles e RPG Audio, de [Kenney](https://kenney.nl) (CC0 1.0); licenças do [Casino Audio](godot/sounds/License-casino-audio.txt), do [Impact Sounds](godot/sounds/License-impact-sounds.txt), do [Interface Sounds](godot/sounds/License-interface-sounds.txt), do [Music Jingles](godot/sounds/License-music-jingles.txt) e do [RPG Audio](godot/sounds/License-rpg-audio.txt).
 - Fonte das mesas: [Inter](https://github.com/rsms/inter), dos autores do projeto Inter (OFL 1.1); [licença](godot/fonts/License-inter.txt).
 - Lances de xadrez: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
 
