@@ -22,6 +22,7 @@ const STEP := 0.15 # one cell of a move
 const LONG_MOVE := 1.2 # a move of many cells shortens its steps
 const HOME_AGAIN := 0.62 # a taken disc is lifted and laid back in its yard
 const SETTLE := 0.12
+const PASS_HOLD := 0.7 # the number that could not be played stays to be read
 # The radius of a pawn, in cells: alone, in its yard, two on a cell, more than two, and at the centre.
 const ALONE := 0.52
 const AT_HOME := 0.70
@@ -468,6 +469,8 @@ func _play(events: Array) -> float:
 				catching = true
 			"pass":
 				_sounds.play("knock", duration)
+				_motion.tween_interval(PASS_HOLD)
+				duration += PASS_HOLD
 			"eliminated":
 				for key: String in _nodes:
 					if key.begins_with("%d:" % event["seat"]):
