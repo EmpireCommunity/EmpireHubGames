@@ -35,3 +35,35 @@ static func run(runner: SceneTree) -> void:
 		runner._check(is_equal_approx(held, table.HAND_HOLD), "%d calls keep the hold: %f" % [calls, held])
 	table.queue_free()
 	await runner.process_frame
+
+
+static func _dealt_update(runner: SceneTree, seq: int, phase: String, legal: Variant, events: Array) -> Dictionary:
+	var message: Dictionary = runner._capote_update(seq, phase, [] if phase == "bid" else [0, 1, 2], null, legal, events)
+	message["animate"] = true
+	return message
+
+
+## A new hand: the bids open only once the hand is face up; with reduced motion, at once.
+static func hand_then_bids(runner: SceneTree) -> void:
+	var events := [{"type": "play", "seat": 0, "card": "2h"}, {"type": "trick", "winner": 0},
+			{"type": "hand_end", "players": []}, {"type": "deal"}]
+	var bids := {"bids": [0, 1, 2, 3], "play": []}
+	for reduced: bool in [true, false]:
+		var table: Node2D = load("res://capote/capote.tscn").instantiate()
+		runner.root.add_child(table)
+		table.apply_settings({"reducedMotion": reduced, "sfxVolume": 0.0})
+		table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+		table.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h"]}))
+		table.apply_update(_dealt_update(runner, 2, "bid", bids, events))
+		if reduced:
+			runner._check(table._buttons.size() == 4, "reduced motion: the bids are there at once")
+		else:
+			var waited := 0.0
+			while table._buttons.is_empty() and waited < 6.0:
+				await runner.create_timer(0.05).timeout
+				waited += 0.05
+			var down: Array = table._shown["cards"].filter(func(card: String) -> bool:
+				return table._nodes[card].face_up < 1.0)
+			runner._check(table._buttons.size() == 4 and down.is_empty(), "no bid before the hand is up: %s" % str(down))
+		table.queue_free()
+	await runner.process_frame

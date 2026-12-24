@@ -10,6 +10,7 @@ static func run(root: Node, check: Callable) -> void:
 		check.call(heard == [case[3]], "seat %s with %s hears %s, not %s" % [case[0], case[1], case[3], heard])
 	_name_on_phone(root, check)
 	_floor_by_density(root, check)
+	_paper_after_turning(root, check, "chess")
 	var heard := _end(root, 0, "win", "loss", false)
 	check.call(heard.is_empty(), "a snapshot of a match already over is silent: %s" % str(heard))
 
@@ -28,6 +29,31 @@ static func _end(root: Node, seat: Variant, first: String, second: String, live:
 			"seats": [{"seat": 0, "outcome": first}, {"seat": 1, "outcome": second}]}})
 	table.queue_free()
 	return heard
+
+
+## A phone turned after the end: the paper is laid again, whole inside the new composition and in silence.
+static func _paper_after_turning(root: Node, check: Callable, game: String) -> void:
+	var window: Window = root.get_tree().root
+	var before := window.size
+	window.size = Vector2i(844, 390)
+	var table: Node2D = load("res://%s/%s.tscn" % [game, game]).instantiate()
+	root.add_child(table)
+	var heard: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.5})
+	table.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Ana", "connected": true},
+			{"seat": 1, "name": "Bia", "connected": true}]})
+	table.before_update({"animate": true})
+	table.apply_result({"result": {"reason": "normal",
+			"seats": [{"seat": 0, "outcome": "win"}, {"seat": 1, "outcome": "loss"}]}})
+	window.size = Vector2i(390, 844)
+	var design: Vector2 = table._design_size()
+	var paper: Vector2 = table._ending._paper.position
+	check.call(design.x < design.y and paper.x + table._ending._paper_size().x / 2.0 <= design.x,
+			"%s: the paper follows a turned phone: %s in %s" % [game, paper, design])
+	check.call(heard == ["win"], "%s: and says nothing twice: %s" % [game, heard])
+	table.queue_free()
+	window.size = before
 
 
 ## On a phone the banner shrinks before it cuts the winner's name.

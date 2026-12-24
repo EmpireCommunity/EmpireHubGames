@@ -1,10 +1,10 @@
 {
  "source": "EmpireAssets",
  "repo": {
-  "commit": "d7eac0e29611df76aa8973da6a22b72ac976623d",
+  "commit": "5e472cf3d902017fbbcd0f9391f1ecf40ba65fcc",
   "dirty": false
  },
- "created": "2026-12-24T17:13:18+00:00",
+ "created": "2026-12-24T22:09:22+00:00",
  "options": {
   "profile": null,
   "with_": "",
@@ -12,6 +12,8 @@
   "include": [
    "audio/sfx/kenney/casino-audio",
    "audio/sfx/kenney/impact-sounds",
+   "audio/sfx/kenney/rpg-audio",
+   "audio/sfx/kenney/rpg-audio",
    "audio/ui/kenney/interface-sounds",
    "audio/music/kenney/music-jingles"
   ],
@@ -22,6 +24,7 @@
   "no_unlicensed": false,
   "formats": "ogg",
   "keep_audio": false,
+  "wav": [],
   "max_mb": 300.0
  },
  "modules": [],
@@ -60,6 +63,18 @@
    "attribution": null,
    "digest": "e7d1a69117576d2587c0779d7c7c5956d64d8c17",
    "files": 131,
+   "omitted_files": 1
+  },
+  {
+   "id": "audio/sfx/kenney/rpg-audio",
+   "name": "RPG Audio",
+   "status": "ok",
+   "author": "Kenney",
+   "license": "CC0-1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": null,
+   "digest": "a948f6ddfeca179beb00c908eb8fbfb206f0fbba",
+   "files": 52,
    "omitted_files": 1
   },
   {
