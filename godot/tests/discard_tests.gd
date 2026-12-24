@@ -1,0 +1,50 @@
+extends RefCounted
+## Regressions of the discard table; `runner` is run_tests.gd, for its checks and recorded shapes.
+
+const Model := preload("res://discard/model.gd")
+
+
+static func run(runner: SceneTree) -> void:
+	# A blocked match may end with nobody ahead: the hands still show.
+	var events: Array = Model.events([{"type": "end", "hands": [{"seat": 0, "cards": ["0-5"]}]}])
+	runner._check(events.size() == 1, "an end without a winner is read: %s" % str(events))
+
+	var table: Node2D = runner._discard_scene()[0]
+	table.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"], [], false, true)))
+	runner._check(table._status()[0] == "Nada para comprar: passe", "a dry pile is named: " + table._status()[0])
+
+	# A refused card goes back down, without asking for the same move again.
+	table.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["1-3"], ["1-3"])))
+	table._selected = 0
+	table._send({"type": "play", "card": "1-3"})
+	table.apply_rejected({"seq": 2})
+	runner._check(table._selected == -1, "a refused card is put down")
+
+	table.apply_result({"result": {"reason": "blocked", "seats": [{"seat": 0, "outcome": "draw"},
+			{"seat": 1, "outcome": "draw"}, {"seat": 2, "outcome": "loss"}]}})
+	runner._check(table._status()[0] == "Mesa fechada. Empate", "a blocked tie says so: " + table._status()[0])
+	table.queue_free()
+
+	# The queue takes the loser's chair with the last update: the card still leaves the hand that played it.
+	var queued: Node2D = runner._discard_scene()[0]
+	queued.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5", "1-7"], ["1-7"])))
+	queued.apply_table({"yourSeat": null, "turnSeats": [], "seats": [{"seat": 0, "name": "Duda", "connected": true}]})
+	queued._show_play(0, "1-7", 1)
+	runner._check(queued._shown["hand"] == ["0-5"], "the played card leaves: %s" % str(queued._shown["hand"]))
+	queued.queue_free()
+
+	# The end is told once: one win on the table, and no pill repeating it. A blocked match shows its hands first.
+	var ended: Node2D = runner._discard_scene()[0]
+	ended.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5"]),
+			[{"type": "play", "seat": 1, "card": "1-7", "colour": 1},
+			{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": []}]}]))
+	runner._check(ended._end_pause() == 0.0, "a match someone finished is told at once")
+	ended.apply_result({"result": {"reason": "normal", "seats": [{"seat": 0, "outcome": "loss"},
+			{"seat": 1, "outcome": "win"}]}})
+	var wins: Array = ended._effects._shown.filter(func(entry: Dictionary) -> bool: return entry["moment"] == "loss")
+	runner._check(wins.size() == 1 and ended._quiet, "one end effect and a silent pill: %d" % wins.size())
+	ended.apply_update(runner._truco_update(2, runner._discard_view(), runner._discard_secret(["0-5"]),
+			[{"type": "end", "hands": [{"seat": 0, "cards": ["0-5"]}, {"seat": 1, "cards": ["1-1"]}]}]))
+	runner._check(ended._end_pause() == ended.FINAL_STAY, "a blocked one holds on the hands")
+	ended.queue_free()
+	await runner.process_frame

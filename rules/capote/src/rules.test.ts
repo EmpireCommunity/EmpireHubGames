@@ -278,6 +278,60 @@ describe("leaving", () => {
   });
 });
 
+describe("where the turn goes after someone leaves or capotes", () => {
+  it("closes the last trick of a hand, charging and dealing only who stayed", () => {
+    const state = position([[], [], ["6d"]], {
+      phase: "play",
+      turn: 2,
+      trick: [{ seat: 0, card: "3c" }, { seat: 1, card: "2h" }],
+    }, [{ bid: 0 }, { bid: 0 }, { bid: 0 }]);
+    const after = rules.forfeit(state, 2, ctx);
+    expect(after.events.map((event) => event.type)).toEqual(["out", "trick", "hand_end", "deal"]);
+    expect(after.events[2]).toMatchObject({ players: [{ seat: 0, errors: 1 }, { seat: 1, errors: 0 }] });
+    expect(after.state.players[2]!.cards).toEqual([]);
+    expect(after.newTurn).toEqual({ delayMs: 4_000 });
+  });
+
+  it("hands the lead to who had played when the leader leaves, and a tie keeps it there", () => {
+    const state = position([["4c"], ["4h"], ["Kc", "7c"]], {
+      phase: "play",
+      turn: 2,
+      trick: [{ seat: 0, card: "3c" }, { seat: 1, card: "Ks" }],
+    }, [{ bid: 0 }, { bid: 0 }, { bid: 0 }]);
+    const left = rules.forfeit(state, 0, ctx).state;
+    expect([left.trick, left.leader, left.turn]).toEqual([[{ seat: 1, card: "Ks" }], 1, 2]);
+    const tied = act(freeze(left), [[2, play("Kc")]]);
+    expect(tied.events.at(-1)).toEqual({ type: "trick", winner: null });
+    expect([tied.state.leader, tied.state.turn]).toEqual([1, 1]);
+  });
+
+  it("skips to the next standing seat when who was to play leaves", () => {
+    const state = position([["4c"], ["4h"], ["6c"], ["7c"]], { phase: "play", turn: 1, trick: [{ seat: 0, card: "3c" }] });
+    expect(rules.forfeit(state, 1, ctx).state.turn).toBe(2);
+  });
+
+  it("lets the next seat lead when the opener leaves during the bids", () => {
+    const left = rules.forfeit(position([["4c"], ["4h"], ["6c"]]), 0, ctx).state;
+    const { state } = act(freeze(left), [[1, bid(0)], [2, bid(0)]]);
+    expect([state.leader, state.turn]).toEqual([1, 1]);
+  });
+
+  it("draws only those with the fewest errors when all capote together", () => {
+    const hand = lastTrick(["3c", "4h", "6c"], [{ bid: 0, errors: 3 }, { bid: 1, errors: 3 }, { bid: 1, errors: 5 }]);
+    const { state } = act(hand, playAll(["3c", "4h", "6c"]));
+    expect(state.result?.reason).toBe("draw");
+    expect(outcomes(state)).toEqual(["draw", "draw", "loss"]);
+    expect(state.result?.seats.map((entry) => entry.score)).toEqual([4, 4, 6]);
+  });
+
+  it("deals nothing to who capoted, skips them as opener and ignores their leaving", () => {
+    const hand = lastTrick(["3c", "4h", "6c"], [{ bid: 1 }, { bid: 1, errors: 3 }, { bid: 0 }]);
+    const { state } = act(hand, playAll(["3c", "4h", "6c"]));
+    expect([state.opener, rules.toAct(state), state.players[1]!.cards]).toEqual([2, [0, 2], []]);
+    expect(rules.forfeit(state, 1, ctx)).toEqual({ state, events: [] });
+  });
+});
+
 describe("untrusted intents", () => {
   it.each([
     null,

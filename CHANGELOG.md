@@ -2,11 +2,119 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Card games: the end's words no longer cover Duno's winner row, capote's call stays off the last trick, and truco
+  leaves out the plate that lies under a call.
+- Pool on a phone: with the controls gone the table takes the middle. Domino: the turn line and the sentence stay
+  clear of the raised tiles.
+- Ludo: the pawns that arrived stay inside their own colour's triangle, and the board keeps a margin on a phone.
+- Chess and checkers on a phone: the words under the board no longer touch the tray of captured pieces.
+
+### Fixed
+
+- Pool: the other seat's held cue ball is seen also when moved by keys; a fallen cue ball is heard; no points pop on the
+  match's last shot; reduced motion rings what dropped; only your own call is yellow; the ball-in-hand ring stops pulsing;
+  a match lost by a foul in Regra brasileira says the foul; the turn line no longer crosses the players' strip.
+- Pool: after a rematch, a shot no longer replays the win or loss of the match before.
+- Pool on dense screens: the small-canvas panel and the 44 px touch areas are counted in the page's pixels, so the strip's
+  names no longer lie over the balls on a phone lying down.
+- Tab leaves the game: the engine kept every key, so the focus was trapped inside its frame.
+
+### Fixed
+
+- The end banner shrinks before it cuts the winner's name, so a name of a dozen letters is whole on a phone.
+- The 13 px floor of table text counts the page's pixels: on a dense phone screen it was about a third of that.
+
+### Fixed
+
+- Checkers, chess and ludo say how the match ended while the end effect runs, not after it; the end plays one sound, also
+  with motion off; a long sentence beside the ludo board takes up to three lines; a ludo target that would capture is
+  crossed; the draw reasons read as in the hub.
+
 ### Added
 
+- Art made for the project (`godot/art`): jack, queen and king for the cards, and the emblem of the win.
+- Light quality, when the hub asks for it (`settings`, `quality: "light"`): at most 1.5 canvas pixels for each one of the
+  page, and no lamp or flying diamonds in the win.
+- Ludo: the last move stays marked (where it left and the pawn that made it), the table says who rolls again and why,
+  who captured whom, the only move played for you and who left, and a pawn that cannot move answers a tap.
+
+### Fixed
+
+- Ludo: the die no longer shows a number the person about to play did not roll; the turn and winner outline shows on the
+  yellow yard; pawns are larger on a phone; yellow pawns are nearer orange, apart from the turn's yellow; a refused move
+  shakes the pawn, not the die; the board no longer turns when your chair is freed at the end.
+
+### Changed
+
+- Card games: the card that decided a match hops with the win; a blocked Duno match shows its hands before the end.
+- Card games: jack, queen and king are drawn figures, tinted by suit, in place of the hat, tiara and crown.
+- Duno - Last Card: at the end every hand is shown where yours was, the winner first and marked, and the table's own
+  banner gives way to the shared effect, so a loss no longer looks like a win first. Sol is more orange, apart from
+  the yellow of the turn.
+- Chess: whoever plays has their name on the yellow plate, the colour of your pieces is said when a board opens, a move
+  waiting for the server keeps its squares marked, the square under a dragged piece lights up, lost pieces are drawn
+  larger, offers and the ending wait for the move to land, and "Seu rei está em xeque" answers a piece that cannot move.
+- Chess: a stalemate rings the king that has no move; a check sounds as a call and a mate only as the end.
+
+### Added
+
+- Checkers says on the board why a match was drawn, that a capture is mandatory when a blocked piece is tapped, and which
+  pieces are yours when a new board opens. Whoever plays has their name on the yellow plate; the last five seconds of
+  your turn on a clock are heard and beat.
+
+### Changed
+
+- Checkers: the ending says why ("Fim das peças", "Sem jogada", "Empate" and its rule), an empty tray says what it
+  counts, offers wait for the opponent's move to land, and a move waiting for the server keeps its squares marked.
+
+### Fixed
+
+- A chair freed as the match ends no longer shows the next person's clock under the name that played, nor turns the
+  checkers board round.
+- "Cadeira" instead of "Lugar" for a seat with no name, on the shared text.
+
+### Changed
+
+- Pool: the table says whose turn it is and how to shoot (also on a phone), why the match ended, the tie decider and
+  what dropped when nothing moves; the called pocket is seen by everyone. A shot can be taken whole by keyboard (pocket
+  1 to 6, spin on W A S D, ball in hand with B). Respotted balls fade in, the kitchen is shaded, a dropped ball rings
+  its pocket, and a refused or pocket-less shot says so.
+- Domino: the table says whose turn it is ("Sua vez", "Vez de …", what to do when nothing fits), who won and why a tap
+  did nothing; a watcher sees the name of the bottom seat. The result says who went out or why the table closed, shows
+  the tiles and pips left in every mode, waits for the last tile and closes with a tap. New hands are dealt in motion,
+  the pairs' points rise at their score, a phone uses its height, and the back of a tile no longer reads as a card.
+- Inter (700, Latin and Latin Extended) is the font of every table, with digits of one width; Godot's own font stays
+  behind it for what it lacks. The smallest text on a table is 13 px.
+
+### Fixed
+
+- Duno - Last Card: a match that ends with no winner shows its hands; "Nada para comprar: passe" when the pile is
+  dry; a refused card goes back down; the winning card keeps flying; the choice of colour no longer covers the
+  hand; with two players there is no direction to announce.
+- Capote: who won is told once the last card is at rest and marked on the plates, someone who left reads "saiu"
+  and not "capotou", the errors of a hand show on every plate, and the cards of the trick are bigger.
+- Truco: the winner is told once the last card is at rest, in the words of pairs when there are pairs, and stays
+  marked on the table; the iron hand plays the card that was tapped; a watcher reads who took each trick.
+- Card tables: the felt is a smooth light, a name of one word is cut instead of broken in two, and a free seat is
+  "Cadeira".
+- Pool: the end of a match (effect, sound and `animated`) waits for the last shot to stop; the winner is no longer
+  celebrated before the ball drops.
+- Chess: the last move shows on the light squares too, in violet.
+- The end of a match has one effect and one sound on every table (win, loss or tie, by your own outcome), after the
+  last move is at rest; a snapshot of a match already over shows none. Chess, checkers and ludo lose their own chime.
+
+### Added
+
+- `DESIGN.md`: the visual and sound language of the eight tables, and `godot/shared/effects.gd` with the effects they
+  share: your turn, capture, points, win, loss and draw, the win with the piece that decided it. No table calls it yet.
+- Checkers: the move that draws a match says which rule did it, in a `draw` event (`repetition`, `king_moves`,
+  `material` or `endgame`).
+- Pool rules: the called pocket in the preview and in the shot event, a `tiebreak` event, and `ended` in the view
+  to say how the match was decided.
 - One family of table sounds for the eight games: new names for dealing, card, piece, last seconds, call,
   refused, button, end of round, win, loss and tie, levelled per file, with priorities when all voices are busy.
-
 - Capote table (`godot/capote`), 2 to 6 seats: bids of 0 to 3, the trick in the middle, each seat's tricks against its
   bid and its errors, and the word at the end of a hand and of who is out.
 - Capote rules (`rules/capote`): bid your tricks and pay the difference, with the truco deck, 2 to 6 seats, with a
@@ -16,14 +124,21 @@
 
 - Cards slap the wood and calls land as paper; card, deal and draw sounds now start with the movement.
 
+- Duno: with nothing left to draw or shuffle, a card that fits must be played, and a whole round of passes ends the
+  match (`blocked`): fewest cards, then fewest points in hand, else a tie (our choice).
 - Captures and points no longer sound like casino chips.
-
 - The discard game has its name, "Duno - Last Card", in place of the working title.
 - Chess and checkers on a narrow canvas: a thin frame and squares of 44 px on a 360 px phone.
 - Truco and the discard game: a long name in a side plate takes two lines.
 
 ### Fixed
 
+- Dominoes: who leaves is no longer listed as having passed.
+- Dominoes in Duplas: the next hand starts with a full clock, also when whoever closed the last one opens it.
+- Pool, Regra brasileira: the black of a tie is no longer judged as a break; its first legal pot or the first foul
+  ends the match.
+- Truco and capote: after a rematch, or in a series, the winner of the last match no longer stays on the table
+  hiding whose turn it is.
 - Pool and truco say who won when the match ends.
 - No text on any table is under 12 px, the winner's name is no longer cut beside empty room, and the line that names them
   stays clear of the board.
@@ -43,13 +158,13 @@
   the eleven and iron hands and covered cards, in three compositions (upright, square and wide frames).
 - Cards drawn in code for truco and the discard game (`godot/shared/cards.gd`, `card_view.gd`): French faces with a large
   index and suits told apart by shape, the back, and the discard faces with leaf, drop, sun and flame. No image file.
-- Discard table (`godot/discard`, working title Última Carta), 2 to 4 seats: the hand in rows however long it grows, the
+- Discard table (`godot/discard`, Duno - Last Card), 2 to 4 seats: the hand in rows however long it grows, the
   colour in play and the direction, the colour choice for a wild, drawing and passing, the last card call and every hand
   shown at the end. Drawn in code.
 - Chess table (`godot/chess`), for Xadrez and Relâmpago: pieces drawn in code, the board turned to whoever plays black,
   legal squares, the last move, the king in check, the pieces each side lost, a choice of piece on promotion, castling and
   en passant animated, and both bank clocks at their ends of the board.
-- Rules of the discard game (`rules/discard`, working title Última Carta), with a recorded match for the table.
+- Rules of the discard game (`rules/discard`, Duno - Last Card), with a recorded match for the table.
 - Chess rules (`rules/chess`): `xadrez` and `xadrez-relampago`, with recorded matches for the table on the development
   page, which now also replays a whole match.
 - Ludo table (`godot/ludo`), for Ludo and Ludo rápido: the board turned so that yours is the bottom left yard, pawns told

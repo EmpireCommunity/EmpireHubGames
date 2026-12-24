@@ -56,8 +56,8 @@ function settle(state: PoolState, shot: Simulation): Settled {
     breaking: false,
     ballInHand: foul ? "anywhere" : null,
   };
-  if (!foul && nine) return { state: next, foul, winner: shooter };
-  if (third) return { state: next, foul, winner: otherSeat(state, shooter) };
+  if (!foul && nine) return { state: { ...next, ended: "cleared" }, foul, winner: shooter };
+  if (third) return { state: { ...next, ended: "third_foul" }, foul, winner: otherSeat(state, shooter) };
   if (foul || objects.length === 0) next.turn = otherSeat(state, shooter);
   return { state: next, foul, winner: null };
 }

@@ -19,6 +19,8 @@ import type {
 type Step = Transition<DominoState, DominoEvent>;
 
 const TURN_MS = 60_000;
+/** How long the table shows a finished hand before the clock of the next one starts. */
+const NEXT_HAND_MS = 2_000;
 const TEAM_TARGET = 6;
 const KNOCK_POINTS: Readonly<Record<Knock, number>> = { simples: 1, carroca: 2, la_e_lo: 3, cruzada: 4 };
 
@@ -179,6 +181,12 @@ function perform(previous: DominoState, seat: Seat, intent: DominoIntent, ctx: R
   const { round } = state;
   const player = playerAt(round, seat)!;
   const events: DominoEvent[] = [];
+  // A new hand is a new turn even when whoever closed the last one opens it.
+  const step = (): Step => ({
+    state,
+    events,
+    ...(state.round.number !== previous.round.number && { newTurn: { delayMs: NEXT_HAND_MS } }),
+  });
 
   if (intent.type === "play") {
     const index = player.hand.findIndex((tile) => sameTile(tile, intent.tile));
@@ -199,7 +207,7 @@ function perform(previous: DominoState, seat: Seat, intent: DominoIntent, ctx: R
       // The one who went out goes first, as they open the next hand.
       winners.sort((x, y) => Number(y === seat) - Number(x === seat));
       endRound(state, { reason: "out", winners, ...(teams && { knock: knockOf(ends, tile) }) }, events, ctx);
-      return { state, events };
+      return step();
     }
     round.turn = nextSeat(round, seat);
   } else if (intent.type === "draw") {
@@ -213,7 +221,7 @@ function perform(previous: DominoState, seat: Seat, intent: DominoIntent, ctx: R
   }
 
   endIfBlocked(state, events, ctx);
-  return { state, events };
+  return step();
 }
 
 export const rules: GameRules<DominoState, DominoPublicView, DominoSeatView, DominoEvent, DominoIntent[]> = {
@@ -296,6 +304,7 @@ export const rules: GameRules<DominoState, DominoPublicView, DominoSeatView, Dom
     const state = copy(previous);
     const { round } = state;
     playerAt(round, seat)!.out = true;
+    if (round.passed) round.passed = round.passed.filter((other) => other !== seat);
     const events: DominoEvent[] = [{ type: "eliminated", seat }];
     const remaining = activePlayers(round);
 

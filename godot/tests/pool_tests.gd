@@ -1,0 +1,86 @@
+extends RefCounted
+## Pool: a whole turn by keyboard, the called pocket both ways, and what the table says.
+
+const Messages := preload("res://bridge/messages.gd")
+const Modes := preload("res://pool/modes.gd")
+const Model := preload("res://pool/model.gd")
+const LiveAim := preload("res://pool/live_aim.gd")
+
+
+static func _key(table: Node2D, code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	table._unhandled_input(event)
+
+
+## The match's last shot has its own end: no "+N" with it, with motion or without.
+static func _last_points(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	var view := {"mode": "regra-brasileira", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 7, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [{"seat": 0, "score": 1}], "fouls": [], "ballOn": 7}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table.apply_table({"yourSeat": 0, "turnSeats": [], "seats": []})
+	update.merge({"seq": 2, "animate": true, "view": view.merged({"scores": [{"seat": 0, "score": 8}]}, true),
+			"events": [{"type": "shot", "durationMs": 100, "tracks": [
+					{"n": 0, "keys": [[0, 450, 500], [100, 700, 500]], "pocket": null},
+					{"n": 3, "keys": [[0, 900, 500], [100, 2000, 0]], "pocket": 2}]}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	check.call(table._effects._shown.map(func(entry: Dictionary) -> String: return entry["moment"]) == ["capture"],
+			"a still ring for what dropped, and no points at the end")
+	table.queue_free()
+
+
+static func run(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	var sent: Array[Dictionary] = []
+	table.intent.connect(func(_seq: int, intent: Dictionary) -> void: sent.append(intent))
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 1, "name": "Nina", "connected": true}]})
+	var view := {"mode": "bola-8", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 8, "x": 900, "y": 500}],
+			"ballInHand": "anywhere", "scores": [], "groups": []}
+	var legal := {"shot": true, "place": true, "targets": [8], "mustCallPocket": true}
+	table.apply_update(Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": 1, "view": view, "events": [],
+			"animate": false, "secret": {"seq": 1, "view": null, "legal": legal}})))
+	table._wide = true
+	_key(table, KEY_UP)
+	_key(table, KEY_ENTER)
+	check.call(sent.is_empty() and table._nag and table._power > 0.0, "no pocket called: it says so and keeps the power")
+	_key(table, KEY_3)
+	check.call(table._pocket == 2 and table._preview_now()["calledPocket"] == 2, "a number calls it, and it is seen")
+	var cue: Vector2 = table._cue_at_rest()
+	_key(table, KEY_B)
+	_key(table, KEY_LEFT)
+	check.call(table._held.x < cue.x and table._placing, "the arrows move the ball in hand")
+	_key(table, KEY_ESCAPE)
+	check.call(table._held == cue and sent.is_empty(), "Escape leaves it where it was")
+	_key(table, KEY_ENTER)
+	check.call(sent.size() == 1 and sent[0]["type"] == "shot" and sent[0].get("calledPocket") == 2,
+			"and Enter shoots: %s" % str(sent))
+	check.call(table._asks() == "Enviando…", "waiting is said")
+	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": [{"seat": 1, "name": "Nina", "connected": true}]})
+	table.apply_update(Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": 2, "view": view,
+			"events": [{"type": "tiebreak", "seat": 1}], "animate": false, "secret": null})))
+	check.call(table._asks() == "Vez de Nina", "whose turn it is")
+	check.call(table._news() == "Empate: a bola 7 decide. Sorteio: Nina sai", "the decider: " + table._news())
+	table.apply_preview({"seq": 2, "seat": 1, "preview": LiveAim.preview(0.0, 0.0, Vector2.ZERO, Vector2.INF, 4)})
+	check.call(table._live.shown.get("pocket") == 4, "their called pocket is taken")
+	table.apply_update(Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": 3,
+			"view": view.merged({"ended": "eight_wrong_pocket"}, true), "events": [], "animate": false, "secret": null})))
+	table.apply_result({"result": {"reason": "score", "seats": [{"seat": 0, "outcome": "win"}]}})
+	check.call(table._news() == "A 8 caiu na caçapa errada", "why the match ended")
+	table.scale = Vector2.ONE * 2.0 # a dense screen: three canvas pixels to one of the page's
+	table._density = 3.0
+	check.call(table._finger(Rect2(0, 0, 44, 44)).size.x * table.scale.x >= 44.0 * 3.0, "a finger's size is in page pixels")
+	table.queue_free()
+	_last_points(root, check)
+
+	check.call(Modes.ending({"mode": "regra-brasileira", "ended": "points",
+			"scores": [{"seat": 0, "value": 8}, {"seat": 1, "value": 40}]}) == "40 a 8 pontos", "points decide")
+	check.call(Modes.potted([3]) == "Caiu a 3" and Modes.potted([3, 5, 9]) == "Caíram a 3, a 5 e a 9", "what dropped")
+	check.call(Model.shot([{"type": "shot", "durationMs": 1, "calledPocket": 5, "tracks": []}]).get("called") == 5,
+			"the shot says what was called")

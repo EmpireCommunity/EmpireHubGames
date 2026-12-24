@@ -22,12 +22,21 @@ const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
+const BoardsTests := preload("res://tests/boards_tests.gd")
+const EndTests := preload("res://tests/end_tests.gd")
 const SoundTests := preload("res://tests/sound_tests.gd")
+const DominoTests := preload("res://tests/domino_tests.gd")
+const PoolTests := preload("res://tests/pool_tests.gd")
 const Cards := preload("res://shared/cards.gd")
 const CardView := preload("res://shared/card_view.gd")
 const TrucoModel := preload("res://truco/model.gd")
 const DiscardModel := preload("res://discard/model.gd")
 const DiscardHand := preload("res://discard/hand_layout.gd")
+const CardsTests := preload("res://tests/cards_tests.gd")
+const DiscardTests := preload("res://tests/discard_tests.gd")
+const CapoteTests := preload("res://tests/capote_tests.gd")
+const EffectsTests := preload("res://tests/effects_tests.gd")
+const PoolEndTests := preload("res://tests/pool_end_tests.gd")
 
 var _failures := 0
 
@@ -37,7 +46,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	# Headless starts at 100 x 100, where the 12 px floor of any text would cut every name. Square, as it was.
+	# Headless starts at 100 x 100, where the 13 px floor of any text would cut every name. Square, as it was.
 	root.size = Vector2i(800, 800)
 	_test_messages()
 	_test_model()
@@ -73,6 +82,13 @@ func _run() -> void:
 	await _test_pool_table()
 	_test_shot_sounds()
 	SoundTests.run(root, _check)
+	PoolEndTests.run(root, _check)
+	for failure in await EffectsTests.run(root):
+		_check(false, failure)
+	EndTests.run(root, _check)
+	BoardsTests.run(root, _check)
+	DominoTests.run(root, _check)
+	PoolTests.run(root, _check)
 	await _test_sounds()
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
@@ -85,6 +101,11 @@ func _run() -> void:
 	await _test_newcomer_after_the_match()
 	await _test_reading()
 	await _test_capote_table()
+	await CardsTests.run(self)
+	await DiscardTests.run(self)
+	await CapoteTests.run(self)
+	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
+	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -127,21 +148,26 @@ func _test_capote_table() -> void:
 	_tap_at(table, table._rests["5h"])
 	_tap_at(table, table._rests["6c"])
 	_check(sent == [{"type": "play", "card": "5h"}], "one tap plays one card: %s" % str(sent))
+	table.apply_update(_capote_update(5, "over", [0, 1, 2], 1, null))
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "draw",
 		"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}, {"seat": 2, "outcome": "loss"}]}})))
-	_check(table._status()[0] == "Empate: Você e Bia", "a shared win is named: " + table._status()[0])
+	var marked: Array = table._shown["players"].map(func(player: Dictionary) -> String: return table._note(player))
+	_check(table._status()[0] == "Empate" and marked.slice(0, 2) == ["empatou", "empatou"],
+			"a shared win is said and marked: %s %s" % [table._status()[0], str(marked)])
 	table.queue_free()
 
-	var constants: Dictionary = load("res://capote/capote_table.gd").get_script_constant_map()
+	var script: GDScript = load("res://capote/capote_table.gd")
+	var constants: Dictionary = script.get_script_constant_map()
 	for shape: String in ["WIDE", "TALL", "SQUARE"]:
 		var layout: Dictionary = constants[shape]
-		var card: Vector2 = CardView.size_of(layout["card"])
 		for others: int in constants["PLACES"]:
 			var places: Array = constants["PLACES"][others]
+			var trick: Dictionary = script.trick(layout, others + 1)
+			var card: Vector2 = CardView.size_of(trick["card"])
 			var boxes: Array = [layout["mine"], layout["vira"], layout["info"]] + layout["bids"]
 			boxes.append_array(places.map(func(place: String) -> Rect2: return layout["chips"][place]))
 			for place: String in places + ["bottom"]:
-				boxes.append(Rect2(layout["slots"][place] - card / 2.0, card))
+				boxes.append(Rect2(trick["slots"][place] - card / 2.0, card))
 			for i in boxes.size():
 				_check(Rect2(Vector2.ZERO, layout["size"]).encloses(boxes[i]), "%s: inside the frame %s" % [shape, boxes[i]])
 				for j in i:
@@ -157,11 +183,11 @@ func _test_reading() -> void:
 
 	var made := _truco_scene()
 	var table: Node2D = made[0]
-	table.apply_update(_truco_update(1, _truco_view(), _truco_secret(null)))
+	table.apply_update(_truco_update(1, _truco_view({"phase": "over", "turn": null}), _truco_secret(null)))
 	table.apply_result(won)
-	_check(table._status()[0] == "Você venceu", "truco says who won: " + table._status()[0])
+	_check(table._status()[0] == "Você venceu!", "truco says who won: " + table._status()[0])
 	table.scale = Vector2.ONE * 0.5
-	_check(table._pixels(13.0) == 12 and table._pixels(40.0) == 20, "no text under 12 px")
+	_check(table._pixels(13.0) == 13 and table._pixels(40.0) == 20, "no text under 13 px")
 	table.scale = Vector2.ONE # the names as on a 390 px phone
 	var lines: PackedStringArray = table._name_lines(1, 17.0, 74.0)
 	_check(lines.size() == 1, "a short name stays on one line: %s" % str(lines))
@@ -187,13 +213,6 @@ func _test_reading() -> void:
 
 	made = _discard_scene()
 	table = made[0]
-	table.scale = Vector2.ONE
-	table._names[1] = "Maximiliano Bittencourt"
-	table._shown = {"winner": 1}
-	table._title_winner(false)
-	_check(table._call_text.get("title") == "Maximiliano Bittencourt venceu!",
-			"the winner's name is whole on the banner: %s" % str(table._call_text.get("title")))
-	table._shown = {}
 	_check(table._reveal_names(374.0, 30.0, 5) == 182.0 and table._reveal_names(374.0, 30.0, 20) == 90.0,
 			"revealed hands leave their room to the names")
 	table.queue_free()
@@ -435,7 +454,7 @@ func _test_truco_review() -> void:
 
 	table.apply_update(_truco_update(3, _truco_view({"sides": [{"side": 0, "seats": [0], "points": 11},
 		{"side": 1, "seats": [1], "points": 4}]}), _truco_secret(offer)))
-	table._show_points(0, 3)
+	table._show_points(0, 3, true)
 	_check(table._shown["points"] == [12, 4], "the match ends at 12: %s" % str(table._shown["points"]))
 
 	table.apply_update(_truco_update(4, _truco_view(), _truco_secret(offer)))
@@ -680,13 +699,13 @@ func _test_ludo_table() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	await create_timer(0.2).timeout
 	table._refresh(false)
-	_check(table._die.value == 2, "a roll cut by a resize rests on the number rolled: %d" % table._die.value)
+	_check(table._die.value == 0, "a roll cut by a resize leaves no passing face on the next one's die: %d" % table._die.value)
 	update.merge({"seq": 7, "events": [{"type": "roll", "seat": 1, "value": 5}]}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	await create_timer(0.2).timeout
 	update.merge({"seq": 8, "animate": false, "events": []}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._die.value == 5, "and so does one cut by a resync: %d" % table._die.value)
+	_check(table._die.value == 0, "and so does one cut by a resync: %d" % table._die.value)
 	_check(errors.is_empty(), "nothing failed on the way")
 	table.queue_free()
 	await create_timer(0.3).timeout
@@ -766,7 +785,7 @@ func _test_told_end() -> void:
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "normal",
 		"seats": [{"seat": 0, "outcome": "win", "score": null}, {"seat": 1, "outcome": "loss", "score": null}]}})))
 	await create_timer(0.4).timeout
-	_check(table._winner(15.0, 70.0) == "Ana venceu" and heard == ["points"], "checkers names the winner to who watches: %s" % str(heard))
+	_check(table._winner(15.0, 70.0) == "Ana venceu" and heard == ["win"], "checkers names the winner to who watches: %s" % str(heard))
 	table.queue_free()
 
 	table = load("res://ludo/ludo.tscn").instantiate()
@@ -785,7 +804,7 @@ func _test_told_end() -> void:
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "normal",
 		"seats": [{"seat": 0, "outcome": "loss", "score": 0}, {"seat": 1, "outcome": "win", "score": 4}]}})))
 	await create_timer(0.1).timeout
-	_check(table._winner(17.0, 110.0) == "Bia venceu" and played == ["knock", "points"], "the winner is named and heard: %s" % str(played))
+	_check(table._winner(17.0, 110.0) == "Bia venceu" and played == ["knock", "loss"], "the winner is named and heard: %s" % str(played))
 	table.queue_free()
 
 
@@ -956,12 +975,14 @@ func _test_discard_review() -> void:
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "forfeit",
 		"seats": [{"seat": 0, "outcome": "win", "score": null}, {"seat": 1, "outcome": "loss", "score": null}]}})))
 	_check(table._picking.is_empty() and table._buttons.is_empty(), "the end closes the choice")
-	_check(table._status()[0] == "Você venceu", "a forfeit is said, not the turn: %s" % table._status()[0])
+	_check(table._status()[0] == "Desistência. Você venceu!", "a forfeit is said, not the turn: %s" % table._status()[0])
 	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(hand, hand)))
 	_check(table._status()[0].begins_with("Sua vez"), "the next board starts over: %s" % table._status()[0])
 	table.apply_update(_truco_update(3, _discard_view(), _discard_secret(hand),
 			[{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": hand}]}]))
-	_check(table._call_text.get("title") == "p1 venceu!", "an end without animation names who won: %s" % str(table._call_text))
+	table.apply_result({"result": {"reason": "normal",
+			"seats": [{"seat": 0, "outcome": "loss"}, {"seat": 1, "outcome": "win"}]}})
+	_check(table._status()[0] == "p1 venceu", "an end without animation names who won: " + table._status()[0])
 	table.queue_free()
 	await create_timer(0.2).timeout
 
@@ -1011,8 +1032,8 @@ func _test_discard_end() -> void:
 	_check(table._shown["reveal"].size() == 1 and table._shown["hand"].size() == 5,
 			"the hands show well before the window: %s" % str(table._shown["reveal"]))
 	table.apply_update(_truco_update(2, over, _discard_secret(hands[0]["cards"])))
-	_check(table._shown["reveal"].size() == 1 and table._call_text.get("title") == "p1 venceu!",
-			"and stay when the board is sent again")
+	_check(table._shown["reveal"].size() == 1 and table._call_text.is_empty(),
+			"and stay when the board is sent again, with no banner of the table's own")
 	table.apply_update(_truco_update(3, _discard_view(), _discard_secret(["1-3"])))
 	_check(table._shown["reveal"].is_empty() and table._call_text.is_empty(), "the next match starts clean")
 	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(["1-3"])))
@@ -1288,7 +1309,7 @@ func _test_duplas() -> void:
 	var ordered := Duplas.teams_in_order(teams, 3)
 	_check(ordered == [{"seats": [3, 1], "score": 1}, {"seats": [0, 2], "score": 3}], "the bottom seat's team first")
 	_check(Duplas.headline("out", "la_e_lo", "Bia") == "Bia bateu lá e lô", "the way of going out is named")
-	_check(Duplas.headline("blocked", "", "") == "Jogo travado", "a blocked hand names nobody")
+	_check(Duplas.headline("blocked", "", "") == "Mesa fechada", "a blocked hand names nobody")
 	_check(Duplas.award(2, "Você + Bia") == "+2 para Você + Bia", "points and who got them")
 	_check(Duplas.award(0, "") == "Empate: ninguém pontua", "a tie gives nothing")
 
@@ -1608,6 +1629,9 @@ func _test_checkers_sounds() -> void:
 	root.add_child(table)
 	var played: Array[String] = []
 	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	# The match goes on: a crowning that ended it would leave the end to speak alone.
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": null, "turnSeats": [1],
+		"seats": []})))
 	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "secret": null, "animate": false}
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	var after := ".".repeat(64)
@@ -1617,7 +1641,8 @@ func _test_checkers_sounds() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(played.is_empty(), "nothing is heard while the piece is in the air")
 	await create_timer(0.8).timeout
-	_check(played == ["tile", "capture", "points"], "landing, capture and crown: %s" % str(played))
+	_check(played.size() == 3 and played.has("piece") and played.has("capture") and played.back() == "call",
+			"landing and capture, then the crown: %s" % str(played))
 	table.queue_free()
 	await create_timer(0.3).timeout
 

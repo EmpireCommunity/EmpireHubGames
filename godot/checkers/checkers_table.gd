@@ -20,8 +20,8 @@ const WIDE := {
 const TALL := {
 	"size": Vector2(380, 540), "origin": Vector2(4, 84), "cell": 46.5, "radius": 12.0, "rim": 0.085, # 46.5 is 44 px at 360 wide
 	"top": Vector2(27, 29), "top_step": Vector2(18, 0), "bottom": Vector2(27, 514), "bottom_step": Vector2(18, 0),
-	"title": Vector2(140, 485), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
-	"name_up": Vector2(0, 27), "name_down": Vector2(0, -27), "name_width": 92.0, "winner_width": 70.0,
+	"title": Vector2(140, 480), "top_note": Vector2(325, 29), "bottom_note": Vector2(325, 514),
+	"name_up": Vector2(0, 28), "name_down": Vector2(0, -28), "name_width": 92.0, "winner_width": 70.0,
 }
 const TITLE_ROOM := 262.0 # the tall title's line ends before the bottom name
 const PIECES_PER_SIDE := 12
@@ -29,6 +29,11 @@ const PIECES_PER_SIDE := 12
 const TITLES := {
 	"relampago": ["Relâmpago", "quem zerar o tempo", "perde"],
 	"perde-ganha": ["Perde-ganha", "quem ficar sem", "peças vence"],
+}
+# Why the rules called a draw, in two lines for the narrow column.
+const DRAWS := {
+	"repetition": ["posição", "repetida"], "king_moves": ["15 jogadas", "só de damas"],
+	"material": ["sem captura", "nem nova dama"], "endgame": ["limite de", "jogadas no final"],
 }
 const DRAG_START := 8.0
 const MOVE := 0.22 # one step of the path
@@ -49,12 +54,14 @@ var _leaving: Array[Node2D] = [] # captured pieces on their way out
 var _in_flight := {"w": 0, "b": 0}
 var _motion: Tween
 var _second := -1
-var _shown_for := 0.0 # how long the last update takes to be shown
 var _prefix: Array = [] # empty: no piece chosen
 var _press := {}
 var _sent: Array = [] # path waiting for the server
 var _dragged := false # the sent piece already stands at its destination
 var _board_art: Node2D # the board, drawn once
+var _busy := false # the last move is still being shown: offers and the ending wait for it
+var _draw_reason := ""
+var _taken_squares: Array = [] # what a move shown without motion took, marked until the next update
 
 
 func _ready() -> void:
@@ -75,6 +82,7 @@ func _process(_delta: float) -> void:
 	var second := ceili(_time_left_of_turn(Time.get_ticks_msec()) / 1000.0)
 	if second != _second:
 		_second = second
+		_tick_clock(second, _underlay)
 		_underlay.queue_redraw()
 
 
@@ -91,12 +99,8 @@ func _side_at(note: String) -> String:
 func _draw_mode() -> void:
 	var mode: String = _view["mode"]
 	var lines: Array = TITLES.get(mode, [])
-	if not _result.is_empty():
-		var head: String = ENDED.get(_result["reason"], "Fim de jogo")
-		if _wide:
-			lines = [head] + _winner_lines(14.0, _metrics["winner_width"])
-		else:
-			lines = [head, _winner(15.0, TITLE_ROOM - _text_width("%s:  venceu" % head, 15.0)), ""]
+	if not _result.is_empty() and not _busy:
+		lines = _ending_lines()
 	if not lines.is_empty():
 		var title: Vector2 = _metrics["title"]
 		if _wide:
@@ -105,7 +109,7 @@ func _draw_mode() -> void:
 		else:
 			var line := "%s: %s" % [lines[0], " ".join(PackedStringArray(lines.slice(1))).strip_edges()]
 			var size := 15.0
-			while size > 12.0 and _text_width(line, size) > TITLE_ROOM:
+			while size > 13.0 and _text_width(line, size) > TITLE_ROOM:
 				size -= 0.5
 			_text(_underlay, title, line, size, Palette.TEXT)
 	for note: String in ["top_note", "bottom_note"]:
@@ -114,14 +118,29 @@ func _draw_mode() -> void:
 		var name_at: Vector2 = _metrics[note]
 		if TITLES.has(mode):
 			name_at += _metrics["name_down" if note == "bottom_note" else "name_up"]
-		_text(_underlay, name_at, _seat_label(seat, 15.0, _metrics["name_width"]), 15,
-				Palette.TURN if _turn_seats.has(seat) else Palette.TEXT)
+		_name_plate(_underlay, name_at, _seat_label(seat, 15.0, _metrics["name_width"]), _turn_seats.has(seat), 15.0)
 		if mode == "perde-ganha":
 			var left: int = PIECES_PER_SIDE - _taken()[side]
 			var at: Vector2 = _metrics[note] + Vector2(28.0 - CLOCK.x / 2.0, 0)
 			_text(_underlay, at, "%s %d" % ["falta" if left == 1 else "faltam", left], 15, Palette.TEXT, -1)
 		elif mode == "relampago":
 			_draw_clock(_underlay, _metrics[note], seat)
+
+
+## How the match ended: a head that says why, then who won, or why nobody did.
+func _ending_lines() -> Array:
+	var reason: String = _result["reason"]
+	var winner := _winner_seat()
+	if winner < 0:
+		return ["Empate"] + DRAWS.get(_draw_reason, [])
+	var head: String = ENDED.get(reason, "Fim da partida")
+	if reason == "normal":
+		head = "Fim das peças" if _taken().values().has(PIECES_PER_SIDE) else "Sem jogada"
+	if not _wide:
+		return [head, _winner(15.0, TITLE_ROOM - _text_width("%s:  venceu" % head, 15.0))]
+	var width: float = _metrics["winner_width"]
+	var whole := _winner(14.0, width)
+	return [head, whole] if _text_width(whole, 14.0) <= width else [head] + _winner_lines(14.0, width)
 
 
 func _design_size() -> Vector2:
@@ -145,9 +164,6 @@ func _accepts_input() -> bool:
 
 func apply_result(message: Dictionary) -> void:
 	super(message)
-	if _winner_seat() >= 0:
-		# After the move that ended it has been heard.
-		_sounds.play("points", _shown_for + 0.2)
 	_underlay.queue_redraw()
 
 
@@ -163,6 +179,11 @@ func apply_update(message: Dictionary) -> void:
 	var arrived: bool = _dragged and not move.is_empty() and move["path"] == _sent
 
 	var crowned := _crowns(move, view["board"])
+	var fresh: bool = view["last"].is_empty() and (_view.is_empty() or not _view["last"].is_empty())
+	_draw_reason = ""
+	for event: Dictionary in message["events"]:
+		if event["type"] == "draw" and event.get("reason") is String:
+			_draw_reason = event["reason"]
 	_seq = message["seq"]
 	_forget_result(_seq)
 	_view = view
@@ -175,9 +196,10 @@ func apply_update(message: Dictionary) -> void:
 
 	var moving: bool = message["animate"] and not _reduced
 	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
-	_flipped = _your_seat != null and _view["black"] == _your_seat
+	_flipped = _match_seat != null and _view["black"] == _match_seat
 	var duration := _sync_pieces(move if moving else {}, arrived)
-	_shown_for = duration
+	_busy = duration > 0.0
+	_taken_squares = [] if moving or move.is_empty() else move["captured"]
 	_auto_select()
 	_redraw()
 	if message["animate"] and not move.is_empty():
@@ -185,12 +207,49 @@ func apply_update(message: Dictionary) -> void:
 		var taken: bool = not move["captured"].is_empty()
 		var landing := maxf(duration - CAPTURE, 0.0) if taken else duration
 		if not taken or landing < duration:
-			_sounds.play("tile", landing)
+			_sounds.play("piece", landing)
 		if taken:
-			_sounds.play("capture", duration)
-		if crowned:
-			_sounds.play("points", duration + 0.1)
+			var side := "w" if _view["board"][move["path"][-1]].to_lower() == "b" else "b"
+			# A ring where each one stood, one after the other.
+			for i in move["captured"].size():
+				_effects.play("capture", _center(move["captured"][i]),
+						{"colour": Piece.FACES[side], "radius": _metrics["cell"] * 0.45, "delay": landing + i * 0.08})
+		# The move that ends the match leaves the end to speak alone.
+		if crowned and not _turn_seats.is_empty():
+			_sounds.play("call", duration + 0.1)
+	# A board nobody has moved on yet: each player is told which pieces are theirs.
+	if fresh and _match_seat != null and [_view["white"], _view["black"]].has(_match_seat):
+		_notify(_overlay, "Você joga de %s" % ("roxas" if _view["black"] == _match_seat else "brancas"))
 	_settle_after(duration, _seq)
+
+
+func _on_settled() -> void:
+	_busy = false
+	_redraw()
+
+
+func _end_pause() -> float:
+	return 0.2
+
+
+func _turn_spot() -> Vector2:
+	var cell: float = _metrics["cell"]
+	return _metrics["origin"] + Vector2(cell * 4.0, cell * 8.12)
+
+
+## The winner's half of the board.
+func _winner_spot(seat: int) -> Vector2:
+	if _view.is_empty() or seat < 0:
+		return super(seat)
+	var side := "w" if _view["white"] == seat else "b"
+	var cell: float = _metrics["cell"]
+	return _metrics["origin"] + Vector2(cell * 4.0, cell * (6.0 if side == _bottom_side() else 2.0))
+
+
+func _end_piece() -> Node2D:
+	if _view.is_empty() or _view["last"].is_empty() or _result.get("reason") != "normal":
+		return null
+	return _nodes.get(_view["last"][-1])
 
 
 ## Whether this move turns a man into a king, seen on the board still shown.
@@ -207,7 +266,8 @@ func _refresh(_animate: bool) -> void:
 	_board.place(_metrics["origin"], _metrics["cell"], _trays(), _metrics.get("rim", _board.RIM))
 	if _view.is_empty():
 		return
-	_flipped = _your_seat != null and _view["black"] == _your_seat
+	_flipped = _match_seat != null and _view["black"] == _match_seat
+	_busy = false
 	_sync_pieces({}, false)
 	_auto_select()
 	_redraw()
@@ -221,6 +281,7 @@ func _on_rejected() -> void:
 	var path := _sent
 	_sent = []
 	_dragged = false
+	_sounds.play("refused")
 	_auto_select()
 	_redraw()
 	if path.is_empty() or not _nodes.has(path[0]):
@@ -391,7 +452,7 @@ func _auto_select() -> void:
 
 
 func _redraw() -> void:
-	var starts := PathChoice.starts(_legal) if _can_act() else []
+	var starts := PathChoice.starts(_legal) if _can_act() and not _busy else []
 	for square: int in _nodes:
 		var node: Node2D = _nodes[square]
 		node.set_look(node.side, node.king, Palette.TURN if starts.has(square) else Color.TRANSPARENT)
@@ -417,11 +478,31 @@ func _draw_underlay() -> void:
 		var beside := Vector2(28, 0)
 		if _wide:
 			beside = Vector2(0, 32 if side == _bottom_side() else -32)
-		# An empty tray says so where its first piece will rest.
-		var at := _pile_spot(side, shown - 1) + beside if shown > 0 else _pile_spot(side, 0)
-		_text(_underlay, at, str(shown), 18.0, Palette.TEXT)
+		if shown > 0:
+			_text(_underlay, _pile_spot(side, shown - 1) + beside, str(shown), 18.0, Palette.TEXT)
+		elif _wide:
+			# The tray stands upright and is narrower than the words: they go past its closed end.
+			var past := Vector2(0, -34 if side == _bottom_side() else 32)
+			_text(_underlay, _pile_spot(side, 0) + past, "Sem capturas", 13.0, Palette.TEXT)
+		else:
+			# An empty tray says what it counts, from its left end.
+			var from := _pile_spot(side, 0) - Vector2(_metrics["radius"], 0)
+			_text(_underlay, from, "Sem capturas", 14.0, Palette.TEXT, -1)
 
-	if _prefix.is_empty():
+	# What was taken by a move nobody saw go.
+	for square: int in _taken_squares:
+		var reach: Vector2 = Vector2.ONE * _metrics["cell"] * 0.2
+		for flip: Vector2 in [Vector2.ONE, Vector2(-1, 1)]:
+			_underlay.draw_line(_center(square) - reach * flip, _center(square) + reach * flip, Palette.WARNING,
+					_metrics["cell"] * 0.08, true)
+
+	# A move sent and not yet answered keeps its square and where it goes.
+	if not _sent.is_empty():
+		_underlay.draw_rect(_square_rect(_sent[0], 0.0), Color(Palette.TURN, 0.3))
+		if not _dragged:
+			_dashed(_underlay, _square_rect(_sent[-1], 0.06), 0.22)
+
+	if _prefix.is_empty() or _busy:
 		return
 	_underlay.draw_rect(_square_rect(_prefix[0], 0.0), Color(Palette.TURN, 0.3))
 	var offered := PathChoice.options(_legal, _prefix)
@@ -447,7 +528,9 @@ func _draw_piles() -> void:
 
 ## The squares of a multiple capture carry their order along the path.
 func _draw_overlay() -> void:
-	if _prefix.is_empty():
+	if not _metrics.is_empty():
+		_draw_notice(_overlay, _metrics["origin"] + Vector2.ONE * _metrics["cell"] * 4.0)
+	if _prefix.is_empty() or _busy:
 		return
 	var offered := PathChoice.options(_legal, _prefix)
 	var way: Array = offered["way"]
@@ -476,6 +559,10 @@ func _press_at(at: Vector2) -> void:
 		_refresh(false)
 	if not _can_act():
 		return
+	if _busy:
+		# Whoever is quicker than the animation gets the offers at once.
+		_busy = false
+		_redraw()
 	var square := Geometry.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
 	if not _prefix.is_empty() and square != _prefix[0] and _choose(PathChoice.tap(_legal, _prefix, square)):
 		return
@@ -489,8 +576,12 @@ func _press_at(at: Vector2) -> void:
 		return
 	# Another piece of this person cannot move now: it shakes.
 	var mine: String = "b" if _view["black"] == _your_seat else "w"
-	if _nodes.has(square) and _nodes[square].side == mine and not _reduced:
-		_shake(_nodes[square], _center(square), 0.0)
+	if _nodes.has(square) and _nodes[square].side == mine:
+		_sounds.play("refused")
+		if PathChoice.captures(_legal, _view["board"]):
+			_notify(_overlay, "Você precisa capturar")
+		if not _reduced:
+			_shake(_nodes[square], _center(square), 0.0)
 	_auto_select()
 	_redraw()
 

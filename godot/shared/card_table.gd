@@ -23,6 +23,7 @@ const DANGER := Color("b3202e")
 
 const NAME_STEP := 17.0 # between the two lines of a name
 const MOVE := 0.24
+const DEAL_STEP := 0.06 # between two cards leaving the deck
 
 var _art: Node = Cards.new()
 var _felt: Node2D
@@ -37,6 +38,8 @@ var _pressed := ""
 var _call_text := {} # {title, sub, color, size}
 var _call_tween: Tween
 var _visible := Rect2()
+var _light := _felt_light()
+var _quiet := false # the end effect is saying how it ended, so the pill does not
 
 
 func _ready() -> void:
@@ -102,11 +105,9 @@ func _draw_felt(canvas: Node2D) -> void:
 	canvas.draw_rect(_visible.grow(2.0), FELT_DEEP)
 	var design := _design_size()
 	var heart := _heart()
-	# A pool of light on the cloth: flat rings, one over the other.
-	for i in 14:
-		var t := i / 13.0
-		var radii := Vector2(design.x * lerpf(0.78, 0.26, t), design.y * lerpf(0.6, 0.18, t))
-		canvas.draw_colored_polygon(_oval(heart, radii), FELT_DEEP.lerp(FELT_LIGHT, t))
+	# A pool of light on the cloth.
+	var radii := Vector2(design.x * 0.78, design.y * 0.6)
+	canvas.draw_texture_rect(_light, Rect2(heart - radii, radii * 2.0), false)
 	var rail := Rect2(Vector2.ZERO, design).grow(-3.0)
 	var box := StyleBoxFlat.new()
 	box.draw_center = false
@@ -117,19 +118,24 @@ func _draw_felt(canvas: Node2D) -> void:
 	Cards.crown(canvas, heart, design.y * 0.2, Color(GOLD, 0.07))
 
 
-static func _oval(at: Vector2, radii: Vector2) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in 64:
-		var angle := TAU * i / 64.0
-		points.append(at + Vector2(cos(angle), sin(angle)) * radii)
-	return points
+static func _felt_light() -> GradientTexture2D:
+	var texture := GradientTexture2D.new()
+	texture.width = 256
+	texture.height = 256
+	texture.gradient = Gradient.new()
+	texture.gradient.offsets = PackedFloat32Array([0.3, 1.0])
+	texture.gradient.colors = PackedColorArray([FELT_LIGHT, FELT_DEEP])
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	return texture
 
 
 # --- seats --------------------------------------------------------------------
 
 ## The seats in playing order from this person's (or from the first, for a spectator).
 func _order_of(seats: Array) -> Array:
-	var at := seats.find(_your_seat) if _your_seat != null else -1
+	var at := seats.find(_match_seat) if _match_seat != null else -1
 	return seats if at <= 0 else seats.slice(at) + seats.slice(0, at)
 
 
@@ -147,7 +153,7 @@ func _side_of(seat: int, seats: Array) -> String:
 func _name_of(seat: int, size: float, width: float, you := "Você") -> String:
 	if _is_you(seat):
 		return you
-	var shown: String = _names.get(seat, "Lugar %d" % (seat + 1))
+	var shown: String = _names.get(seat, "Cadeira %d" % (seat + 1))
 	shown = shown.replace("\n", " ")
 	var whole := shown.length() <= 32
 	shown = shown.left(32)
@@ -163,6 +169,8 @@ func _name_lines(seat: int, size: float, width: float) -> PackedStringArray:
 	var whole := _name_of(seat, size, INF)
 	if _text_width(whole, size) <= width:
 		return PackedStringArray([whole])
+	if not whole.contains(" "): # one word is cut with an ellipsis, never broken in two
+		return PackedStringArray([_name_of(seat, size, width)])
 	var cut := whole.length()
 	while cut > 1 and _text_width(whole.left(cut), size) > width:
 		cut -= 1
@@ -208,15 +216,88 @@ func _star(canvas: CanvasItem, at: Vector2, radius: float) -> void:
 	canvas.draw_polyline(points, INK, 2.0, true)
 
 
-## The sentence that says whose turn it is and what is asked; gold when it is this person's.
-func _status_pill(canvas: CanvasItem, at: Vector2, text: String, mine: bool) -> void:
-	if text.is_empty():
+# --- the turn and the end -----------------------------------------------------
+
+## The manilha's star, inside the top right corner of its card: past the edge it ran into pills and plates.
+func _star_on(canvas: CanvasItem, node: Node2D, radius: float) -> void:
+	var half := CardView.size_of(node.width) / 2.0
+	_star(canvas, node.position + Vector2(half.x - radius - 2.0, radius + 2.0 - half.y), radius)
+
+
+## Where each seat sits, for the end effect to open there; each game overrides it.
+func _seat_spot(_seat: int) -> Vector2:
+	return _heart()
+
+
+func _winner_spot(seat: int) -> Vector2:
+	return _heart() if seat < 0 else _seat_spot(seat)
+
+
+func before_update(message: Dictionary) -> void:
+	super(message)
+	_quiet = false
+
+
+## The end waits for the last card to rest, so that the card that decided it is there to hop. It is said once: the
+## pill stays silent while the effect runs, and keeps the line after it.
+func _play_end() -> void:
+	if _replayed:
+		return
+	_quiet = true
+	_over.queue_redraw()
+	_later(maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0), _tell_end)
+
+
+func _tell_end() -> void:
+	super._play_end()
+	_later(Effects.LIFE["win"] + _end_pause(), _speak)
+
+
+func _speak() -> void:
+	_quiet = false
+	_over.queue_redraw()
+
+
+## Just above a hand of cards this wide, centred at `hand`: where the turn's line opens.
+static func _above(hand: Vector2, width: float) -> Vector2:
+	return hand - Vector2(0, CardView.size_of(width).y / 2.0 + 10.0)
+
+
+## This person's outcome in the match that ended, "" while only watching.
+func _outcome() -> String:
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			return entry["outcome"]
+	return ""
+
+
+## The seats that won the match shown; two in a pair.
+func _winners() -> Array:
+	return _result.get("seats", []).filter(func(entry: Dictionary) -> bool: return entry["outcome"] == "win") \
+			.map(func(entry: Dictionary) -> int: return int(entry["seat"]))
+
+
+## The line that stays on the table after the end effect: its words, after what ended the match.
+func _end_line() -> String:
+	if _result.is_empty():
+		return "Fim da partida"
+	var why: String = ENDED.get(_result.get("reason", ""), "")
+	var words := _end_words(_outcome())
+	return words if why.is_empty() else "%s. %s" % [why, words]
+
+
+# --- words on the table, continued --------------------------------------------
+
+## The sentence that says whose turn it is and what is asked; yellow when it is this person's to act, gold
+## when it says they won.
+func _status_pill(canvas: CanvasItem, at: Vector2, text: String, mine: bool, won := false) -> void:
+	if text.is_empty() or _quiet:
 		return
 	var room: float = _design_size().x - 20.0
 	var size := _fit_size(text, 19.0, room - 24.0, 16.0)
 	var width := minf(room, _text_width(text, size) + 30.0)
-	_panel(canvas, Rect2(at - Vector2(width / 2.0, 16), Vector2(width, 32)), TURN if mine else PANEL)
-	_text(canvas, at, text, size, INK if mine else TEXT)
+	_panel(canvas, Rect2(at - Vector2(width / 2.0, 16), Vector2(width, 32)), GOLD if won else TURN if mine else PANEL)
+	_text(canvas, at, text, size, INK if mine or won else TEXT)
 
 
 # --- cards --------------------------------------------------------------------
@@ -226,8 +307,8 @@ func _at_rest() -> Array:
 	return _nodes.keys().filter(func(id: String) -> bool:
 		return not _motion.has(id) or not _motion[id].is_valid() or not _motion[id].is_running())
 
-## goals: id -> {card, position, width, rotation, ring, dim, lift, z}. What is not in goals goes away. A card
-## that is new flies in from `from[id]` when it is there.
+## goals: id -> {card, position, width, rotation, ring, dim, lift, z, delay}. What is not in goals goes away. A
+## card that is new flies in from `from[id]` when it is there, `delay` seconds from now.
 func _place(goals: Dictionary, motion: bool, from: Dictionary = {}) -> void:
 	for id: String in _nodes.keys():
 		if not goals.has(id):
@@ -257,13 +338,14 @@ func _place(goals: Dictionary, motion: bool, from: Dictionary = {}) -> void:
 				continue
 		elif motion and _motion.has(id) and _motion[id].is_valid():
 			_motion[id].kill()
+		var wait: float = goal.get("delay", 0.0) if fresh else 0.0
 		if motion and (not node.position.is_equal_approx(goal["position"]) or not node.scale.is_equal_approx(Vector2.ONE)
 				or not is_equal_approx(node.rotation, angle) or not is_equal_approx(node.lift, lift)):
 			var tween := node.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tween.tween_property(node, "position", goal["position"], MOVE)
-			tween.tween_property(node, "rotation", angle, MOVE)
-			tween.tween_property(node, "scale", Vector2.ONE, MOVE)
-			tween.tween_property(node, "lift", lift, MOVE)
+			tween.tween_property(node, "position", goal["position"], MOVE).set_delay(wait)
+			tween.tween_property(node, "rotation", angle, MOVE).set_delay(wait)
+			tween.tween_property(node, "scale", Vector2.ONE, MOVE).set_delay(wait)
+			tween.tween_property(node, "lift", lift, MOVE).set_delay(wait)
 			# Marks over a card are drawn once it rests (`_at_rest`), so look again when it does.
 			tween.finished.connect(_over.queue_redraw)
 			_motion[id] = tween
@@ -360,6 +442,7 @@ func _show_call(title: String, sub: String, color: Color, at: Vector2, size: flo
 	_call.scale = Vector2.ONE
 	_call.modulate.a = 1.0
 	_call.queue_redraw()
+	_under.queue_redraw()
 	if motion:
 		_call.scale = Vector2.ONE * 2.2
 		_call.modulate.a = 0.0
@@ -374,6 +457,15 @@ func _hide_call() -> void:
 		_call_tween = null
 	_call_text = {}
 	_call.queue_redraw()
+	_under.queue_redraw()
+
+
+## Whether the call on the table lies over this place: what is there is left out while it does.
+func _under_call(box: Rect2) -> bool:
+	if _call_text.is_empty():
+		return false
+	var rect: Rect2 = _call_box()["rect"]
+	return Rect2(_call.position + rect.position, rect.size).intersects(box)
 
 
 ## The words of the call as drawn: {rect, size, small}, the rect about the call's own position.
@@ -384,7 +476,7 @@ func _call_box() -> Dictionary:
 	var size := _fit_size(title, _call_text["size"], room, 24.0)
 	var small := _fit_size(sub, 20.0, room, 14.0)
 	var width := minf(_design_size().x - 24.0, maxf(_text_width(title, size), _text_width(sub, small)) + 48.0)
-	var height := size * 1.2 + (42.0 if not sub.is_empty() else 0.0)
+	var height := size * 1.3 + (42.0 if not sub.is_empty() else 0.0)
 	return {"rect": Rect2(-width / 2.0, -size * 0.65, width, height), "size": size, "small": small}
 
 

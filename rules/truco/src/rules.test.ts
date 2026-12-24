@@ -286,6 +286,42 @@ describe("raises", () => {
   });
 });
 
+describe("raises, the turn and the score", () => {
+  it("gives the value before the last raise when the answer times out", () => {
+    const raised = act(position(HANDS), [0, raise], [1, raise]).state;
+    const { state } = rules.timeout(raised, 0, ctx);
+    expect([state.points, state.hand]).toEqual([[0, 3], 2]);
+  });
+
+  it("returns the turn to who was to play after raises back and forth", () => {
+    const { state } = act(position(HANDS), [0, raise], [1, raise], [0, raise], [1, accept]);
+    expect(state).toMatchObject({ turn: 0, value: 9, raisedBy: 0 });
+  });
+
+  it("keeps the open trick and the turn across a raise", () => {
+    const { state } = act(position(DUPLAS), [0, play(0)], [1, raise], [2, accept]);
+    expect([state.trick, state.turn]).toEqual([[{ seat: 0, card: "4s" }], 1]);
+  });
+
+  it("gives each hand to the next seat after the opener, around the table", () => {
+    let { state } = rules.init({ mode: "paulista-duplas", seats: [0, 1, 2, 3], first: 2 }, seeded(5));
+    for (const leader of [2, 3, 0, 1, 2]) {
+      expect([state.leader, state.turn]).toEqual([leader, leader]);
+      const raised = act(state, [leader, raise]).state;
+      state = act(raised, [rules.toAct(raised)[0]!, run]).state;
+    }
+  });
+
+  it.each([
+    ["a raise", position(HANDS, { phase: "raise", raise: { by: 0, to: 3 } })],
+    ["the eleven", position(HANDS, { phase: "eleven", value: 1, points: [11, 0] })],
+  ])("lets nobody answer %s once someone left", (_name, waiting) => {
+    const { state } = rules.forfeit(waiting, 1, ctx);
+    expect([rules.toAct(state), state.raise]).toEqual([[], null]);
+    expect(rules.timeout(state, 0, ctx).state).toBe(state);
+  });
+});
+
 describe("eleven", () => {
   const eleven = () => position(DUPLAS, { points: [3, 11], phase: "eleven" });
 
@@ -320,6 +356,19 @@ describe("eleven", () => {
     expect(state.phase).toBe("eleven");
   });
 
+  it("keeps the first partner's answer", () => {
+    const asked = position(DUPLAS, { phase: "eleven", points: [3, 11] });
+    const { state } = act(asked, [3, decide(true)]);
+    expect(refused(state, 1, decide(false))).not.toBeNull();
+    expect(state.value).toBe(3);
+  });
+
+  it("is asked again, with nobody scoring, when all three tricks tie", () => {
+    const last = position([["2c"], ["2h"]], { points: [11, 3], value: 3, tricks: [null, null] });
+    const { state } = act(last, [0, play(0)], [1, play(0)]);
+    expect([state.points, state.phase, state.hand]).toEqual([[11, 3], "eleven", 2]);
+  });
+
   it("leads to the iron hand when the side at eleven runs from ten", () => {
     const { state } = act(position(HANDS, { points: [11, 10], phase: "eleven" }), [0, decide(false)]);
     expect([state.points, state.phase, state.hand]).toEqual([[11, 11], "play", 2]);
@@ -342,6 +391,13 @@ describe("iron hand", () => {
     expect(rules.seatView(state, 0)).toEqual({ hand: [null, null, null] });
     expect(rules.seatView(state, 1)).toEqual({ hand: [null, null, null] });
     expect(rules.legalIntents(state, 0)).toMatchObject({ play: [0, 1, 2], raise: null });
+  });
+
+  it("takes a covered card from the second trick, and keeps no trace of it", () => {
+    const second = position(HANDS, { points: [11, 11], tricks: [0] });
+    const { state, events } = act(second, [0, play(0, true)]);
+    expect(events).toEqual([{ type: "play", seat: 0, card: null }]);
+    expect(JSON.stringify(state)).not.toContain("3s");
   });
 
   it("gives the match to whoever wins it", () => {
