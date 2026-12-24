@@ -32,8 +32,8 @@ molduras se soltam na vitória. Nada de confete, clarão em volta de elemento ou
 
 ## A mesa de madeira
 
-> A linguagem escolhida pelo dono em 2026-12-24 para as oito mesas. **O truco já a usa; as outras sete seguem as seções de
-> baixo até a sua vez.** Onde as duas divergem, numa mesa já trocada vale esta. As imagens, medidas e cores já iluminadas estão
+> A linguagem escolhida pelo dono em 2026-12-24 para as oito mesas. **O truco já a usa; as outras entram uma a uma e, até
+> lá, seguem as seções de baixo.** Onde as duas divergem, numa mesa já trocada vale esta. As imagens, medidas e cores já iluminadas estão
 > em `godot/shared/wood/README.md`.
 
 Uma mesa de madeira de verdade, à tarde, perto de uma janela. As cartas, o tabuleiro e as peças estão pousados nela. **Toda
@@ -43,7 +43,7 @@ palavra está num papel, toda ação é um bloco pintado, e mais nada existe.**
   Fotografada ou assada da mesma cena; madeira nunca é desenhada por código.
 - **Luz:** uma janela, em cima à esquerda. Toda sombra cai para a direita e para baixo: (2, 2) em repouso, (0,65 h, 0,61 h)
   para o que está a `h` unidades da mesa. Sem brilho em volta, sem degradê de enfeite, sem contorno.
-- **Tipo:** só Alegreya Sans, 500, 800 e 900, com algarismos alinhados. Tamanhos 17, 22 e 34; a palavra que importa, de 56 a 80.
+- **Tipo:** só Alegreya Sans, 800 e 900, com algarismos alinhados. Tamanhos 17, 22 e 34; a palavra que importa, de 56 a 80.
   O chão de 13 px continua.
 - **Cor:** palavras `#241a3d`; violeta `#3d2c7a` na ação principal, no que se pode escolher e na sua vitória; tijolo `#a3231b`
   no aumento; areia `#d3b98d` na saída; laranja `#c5480f` na última jogada do tabuleiro. O amarelo da vez, o dourado e os
@@ -61,11 +61,24 @@ palavra está num papel, toda ação é um bloco pintado, e mais nada existe.**
 | Distribuir | 360 ms por carta, 100 entre elas; a vira vira aos 0,72 s e a sua mão a 1,0 s, 260 ms cada | desliza: cúbica de saída; vira: cúbica de entrada e saída |
 | Captura | a peça tomada sai primeiro e deita na mesa, 620 ms; quem captura pousa em 420, começando 300 depois | cúbica de entrada e saída, um arco |
 | Aumento | o bilhete é jogado na mesa, 200 ms | cúbica de saída |
-| Fim | a carta que decidiu bate na mesa, 240 ms; o papel com as palavras cai sobre ela, 360, começando 160 depois | a batida: cúbica de entrada; o papel: cúbica de saída |
+| Mão nova | a vaza é recolhida para o baralho e vira no caminho, 280 ms por carta, 50 entre elas | entrada e saída suaves |
+| Fim | ver abaixo | |
 
-O fim é o mesmo papel para vitória e derrota; mudam a palavra, a tinta (violeta na sua vitória) e o som. As regras de "How a match
-ends" valem inteiras. Com movimento reduzido, o último quadro, de uma vez. A qualidade leve só corta os pixels: não há efeito a
-tirar.
+**O fim** (`shared/wood/ending.gd`), contado do repouso da última jogada:
+
+| | O que acontece | Repousa em |
+|---|---|---|
+| Vitória | a peça que decidiu sobe e bate na mesa (0,26 s); as vizinhas são empurradas e a poeira sai da madeira; o papel com as palavras é jogado por cima (0,66 s); o carimbo da coroa é apertado nele (0,90 s) | 1,25 s |
+| Derrota | a peça desce sem pancada; o papel desliza do lado de quem venceu (0,82 s); sem poeira e sem carimbo | 0,95 s |
+| Empate | as peças se afastam por igual e o papel pousa reto entre elas (0,50 s) | 0,80 s |
+
+- O som do momento toca na batida; o papel e o carimbo têm o seu. A última jogada fica na mesa, por baixo do papel.
+- As palavras aparecem uma vez: a placa de quem venceu não as repete.
+- Girar o celular no meio não interrompe: tudo sai do tempo decorrido e do lugar dado pela mesa.
+- As regras de "How a match ends" valem inteiras. Com movimento reduzido, o último quadro, de uma vez, e só o som do momento. A
+  qualidade leve só corta os pixels.
+
+**Do ludo:** discos pintados com o sinal de cada um, não peões: em cinza, a 390 px, as cabeças dos peões se confundiam.
 
 ## Colors
 
