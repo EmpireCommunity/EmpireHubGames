@@ -167,8 +167,9 @@ static func _paper_follows_the_canvas(runner: SceneTree) -> void:
 	truco.apply_result(_won())
 	runner.root.size = Vector2i(390, 652)
 	truco._resize()
-	runner._check(truco._ending._at.is_equal_approx(truco._end_at()),
-			"the paper is laid again: %s" % str(truco._ending._at))
+	var wide: float = truco._ending._options["room"]
+	runner._check(truco._ending._at.is_equal_approx(truco._end_at()) and wide <= truco._design_size().x,
+			"the paper is laid again, no wider than the canvas: %s %f" % [str(truco._ending._at), wide])
 	truco.queue_free()
 	runner.root.size = size_before
 	await runner.process_frame

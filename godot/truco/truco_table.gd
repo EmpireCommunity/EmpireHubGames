@@ -41,7 +41,7 @@ const PLAY_HOLD := 0.3
 const SEE_HOLD := 0.3 # the last card is seen before the trick is judged
 const TRICK_HOLD := 0.65
 const SAY_HOLD := 0.8
-const POINTS_HOLD := 1.7
+const POINTS_HOLD := 1.4 # with the gathering and the deal, inside the 4 s the server waits
 const CALL_STAY := 1.3
 
 var _metrics: Dictionary = WIDE
@@ -55,6 +55,8 @@ var _last_index := -1
 var _won := -1 # the seat whose card takes the trick being shown
 var _tied := false
 var _animated := false # the last update came to be watched, not to restore a table
+var _dealing := 0.0 # seconds the deck takes to have the old trick back before it deals
+var _new_hand := false # and it deals one: the trick goes back into the deck, not to who took it
 
 
 # --- messages -----------------------------------------------------------------
@@ -69,6 +71,7 @@ func apply_update(message: Dictionary) -> void:
 		return
 	var events := Model.events(message["events"])
 	_animated = message["animate"]
+	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	var after := view.duplicate(true)
 	after["hand"] = secret.get("hand", [])
 	after["partner"] = secret.get("partner", [])
@@ -128,6 +131,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			if after["phase"] == "over": # the last trick stays, for the paper to lie on
 				return at + SEE_HOLD
 			var gone := at + SEE_HOLD + TRICK_HOLD
+			if _new_hand: # it stays through the call of the points, and the deal gathers it
+				return gone
 			_later(gone, _sweep_trick.bind(event["seat"]))
 			return gone + MOVE
 		"raise":
@@ -153,7 +158,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at if after["phase"] == "over" else at + POINTS_HOLD
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 # the faces turn on their own, within the server's wait
+			return at + Wood.GATHER + Wood.GATHER_GAP + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 # the faces turn on their own, within the server's wait
 	return at
 
 
@@ -248,6 +253,9 @@ func _show_points(winner: int, points: int, last: bool) -> void:
 
 func _show_deal(after: Dictionary) -> void:
 	_hide_call()
+	var gathered := _gather(_shown["trick"].map(func(entry: Dictionary) -> String:
+			return _trick_id(entry["seat"], entry["card"])), _metrics["deck"], _metrics["deck_card"], not _reduced)
+	_won = -1
 	_clear_cards()
 	for key: String in ["vira", "manilha", "hand", "players", "seated", "partner", "iron", "points"]:
 		_shown[key] = after[key].duplicate(true) if after[key] is Array else after[key]
@@ -262,14 +270,16 @@ func _show_deal(after: Dictionary) -> void:
 	for i in _shown["hand"].size():
 		from[_hand_id(i, _shown["hand"][i])] = _metrics["deck"]
 	for i in (1 if _reduced else maxi(_shown["hand"].size(), 1)):
-		_sounds.play("deal", i * Wood.DEAL_GAP) # one for each card that slides in
+		_sounds.play("deal", gathered + i * Wood.DEAL_GAP) # one for each card that slides in
+	_dealing = gathered
 	_refresh(not _reduced, from)
+	_dealing = 0.0
 	if not _reduced:
-		_turn_over("vira", Wood.VIRA_TURNS)
+		_turn_over("vira", gathered + Wood.VIRA_TURNS)
 		var hand: Array = _shown["hand"]
 		for i in hand.size():
 			if not hand[i].is_empty(): # the iron hand stays face down
-				_turn_over(_hand_id(i, hand[i]), Wood.HAND_TURNS + i * Wood.DEAL_GAP)
+				_turn_over(_hand_id(i, hand[i]), gathered + Wood.HAND_TURNS + i * Wood.DEAL_GAP)
 	if _shown["iron"] or after["phase"] == "eleven":
 		var whose := "" if _shown["iron"] else _side_name(_eleven_side(), 20.0, 220.0)
 		_show_call("Mão de ferro" if _shown["iron"] else "Mão de onze", whose, GOLD_SOFT, _metrics["call"], 40.0,
@@ -435,7 +445,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		_rests[i] = at
 		goals[_hand_id(i, hand[i])] = {"card": hand[i], "position": at, "width": big,
 				"rotation": (i - (hand.size() - 1) / 2.0) * 0.06,
-				"ring": _ring_of(can, playable.size(), hand.size()), "dim": can and _covering, "z": 4, "delay": i * Wood.DEAL_GAP,
+				"ring": _ring_of(can, playable.size(), hand.size()), "dim": can and _covering, "z": 4, "delay": _dealing + i * Wood.DEAL_GAP,
 				"time": Wood.DEAL_TIME, "lift": 1.0 if i == _pending_index else 0.0}
 		if can:
 			var size := CardView.size_of(big)
