@@ -48,6 +48,7 @@
 
 ### Changed
 
+- Capote is laid on the wooden table, with paper plates, painted bid blocks and the trick gathered into the deck.
 - The wooden table lives in `godot/shared/wood/` (code and pictures), so that any game can ask for it.
 - Truco is laid on a wooden table (direction A): paper, painted blocks, its own card faces and busts, and the end on
   a paper thrown over the last trick.

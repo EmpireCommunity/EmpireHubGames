@@ -1,4 +1,4 @@
-extends "res://shared/card_table.gd"
+extends "res://shared/wood/card_table.gd"
 ## The capote table, 2 to 6 seats. It decides no rule: it draws view, events and secret, and offers only the
 ## legal intents.
 
@@ -14,29 +14,29 @@ const WIDE := {
 			"right_high": Rect2(630, 112, 160, 76), "right_low": Rect2(630, 222, 160, 76),
 			"left_high": Rect2(10, 112, 160, 76), "left_low": Rect2(10, 222, 160, 76)},
 	"mine": Rect2(10, 330, 200, 76), "vira": Rect2(10, 8, 150, 84), "info": Rect2(640, 8, 150, 84),
-	"status": Vector2(400, 326),
-	"bids": [Rect2(566, 370, 110, 58), Rect2(680, 370, 110, 58), Rect2(566, 434, 110, 58), Rect2(680, 434, 110, 58)],
+	"status": Vector2(400, 326), "sheet": Rect2(540, 344, 254, 150),
+	"bids": [Rect2(550, 386, 113, 48), Rect2(671, 386, 113, 48), Rect2(550, 440, 113, 48), Rect2(671, 440, 113, 48)],
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 228), "trick": {2: [80, 72, 0, 0], 4: [60, 86, 43, 0], 6: [48, 91, 48, 37]},
-	"hand": Vector2(195, 512),
-	"hand_card": 96.0, "spread": 106.0,
+	"size": Vector2(390, 640), "heart": Vector2(195, 216), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [48, 82, 48, 37]},
+	"hand": Vector2(195, 464),
+	"hand_card": 92.0, "spread": 104.0,
 	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(274, 200, 112, 90), "left": Rect2(4, 200, 112, 90),
 			"right_high": Rect2(274, 150, 112, 90), "right_low": Rect2(274, 250, 112, 90),
 			"left_high": Rect2(4, 150, 112, 90), "left_low": Rect2(4, 250, 112, 90)},
-	"mine": Rect2(6, 394, 378, 34), "vira": Rect2(6, 6, 104, 84), "info": Rect2(280, 6, 104, 84),
-	"status": Vector2(195, 374),
-	"bids": [Rect2(6, 582, 90, 54), Rect2(102, 582, 90, 54), Rect2(198, 582, 90, 54), Rect2(294, 582, 90, 54)],
+	"mine": Rect2(6, 354, 378, 32), "vira": Rect2(6, 6, 104, 84), "info": Rect2(280, 6, 104, 84),
+	"status": Vector2(195, 344), "sheet": Rect2(6, 532, 378, 104),
+	"bids": [Rect2(14, 574, 86, 54), Rect2(106, 574, 86, 54), Rect2(198, 574, 86, 54), Rect2(290, 574, 86, 54)],
 }
 const SQUARE := {
-	"size": Vector2(500, 500), "heart": Vector2(250, 175), "trick": {6: [62, 45, 70, 45]}, "hand": Vector2(250, 390),
-	"hand_card": 76.0, "spread": 86.0,
+	"size": Vector2(500, 500), "heart": Vector2(250, 171), "trick": {6: [62, 45, 70, 45]}, "hand": Vector2(250, 346),
+	"hand_card": 72.0, "spread": 86.0,
 	"chips": {"top": Rect2(190, 6, 120, 76), "right": Rect2(374, 138, 120, 76), "left": Rect2(6, 138, 120, 76),
 			"right_high": Rect2(374, 96, 120, 76), "right_low": Rect2(374, 180, 120, 76),
 			"left_high": Rect2(6, 96, 120, 76), "left_low": Rect2(6, 180, 120, 76)},
-	"mine": Rect2(60, 302, 380, 32), "vira": Rect2(6, 6, 120, 76), "info": Rect2(374, 6, 120, 76),
-	"status": Vector2(250, 282),
-	"bids": [Rect2(8, 446, 115, 50), Rect2(131, 446, 115, 50), Rect2(254, 446, 115, 50), Rect2(377, 446, 115, 50)],
+	"mine": Rect2(60, 260, 380, 32), "vira": Rect2(6, 6, 120, 76), "info": Rect2(374, 6, 120, 76),
+	"status": Vector2(250, 270), "sheet": Rect2(6, 402, 488, 92),
+	"bids": [Rect2(16, 438, 110, 50), Rect2(136, 438, 110, 50), Rect2(256, 438, 110, 50), Rect2(376, 438, 110, 50)],
 }
 # Where the others sit, by how many they are: the next to play first, on the right.
 const PLACES := {
@@ -49,10 +49,10 @@ const PLAY_HOLD := 0.3
 const SEE_HOLD := 0.3
 const TRICK_HOLD := 0.65
 const BIDS_HOLD := 0.8
-const HAND_HOLD := 2.4 # the server holds 4 s after a hand: the errors are read before the next deal
+const HAND_HOLD := 1.3 # the server holds 4 s after a hand, the gathering and the deal included; the errors stay on the plates
 const LAST_HOLD := 0.6 # the last hand, before the end effect
 const OUT_HOLD := 1.2
-const SEEN_HOLD := 1.2 # the least the errors of a hand are on screen before who went out is said
+const SEEN_HOLD := 0.5 # the least the errors of a hand are on screen before who went out is said
 
 var _metrics: Dictionary = WIDE
 var _view := {} # the latest the server said
@@ -68,6 +68,8 @@ var _gains := {} # seat -> errors the hand just ended added
 var _pending_bid := -1
 var _hand_hold := HAND_HOLD
 var _out_hold := OUT_HOLD
+var _new_hand := false # the update deals one: the trick goes back into the deck, not to who took it
+var _dealing := 0.0 # seconds the deck takes to have it back
 
 
 # --- messages -----------------------------------------------------------------
@@ -113,6 +115,7 @@ func apply_update(message: Dictionary) -> void:
 	_refresh(false)
 	var at := 0.0
 	var events := Model.events(message["events"])
+	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	var fallen := _all_fall(events)
 	_share_hold(1 if fallen else events.filter(func(event: Dictionary) -> bool: return event["type"] == "out").size(),
 			after["phase"] == "over")
@@ -204,6 +207,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 		"trick":
 			_later(at + SEE_HOLD, _show_trick.bind(event["winner"]))
 			var gone := at + SEE_HOLD + TRICK_HOLD
+			if _new_hand: # it stays through the hand's call, and the deal gathers it
+				return gone
 			if after["phase"] != "over" or event["winner"] < 0:
 				_later(gone, _sweep_trick.bind(event["winner"]))
 			return gone + MOVE
@@ -216,7 +221,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			return at + _out_hold
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + MOVE + DEAL_STEP * 2.0
+			return at + Wood.GATHER + Wood.GATHER_GAP * 5.0 + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0
 	return at
 
 
@@ -262,7 +267,7 @@ func _show_trick(winner: int) -> void:
 	var player := _player(winner)
 	if not player.is_empty():
 		player["taken"] += 1
-		_effects.play("capture", _slot(winner), {"colour": GOLD_SOFT, "radius": _trick_card() * 0.9})
+		_sounds.play("capture")
 	else:
 		_sounds.play("knock")
 	_refresh(not _reduced)
@@ -340,8 +345,11 @@ func _fell(title: String, sub: String, color: Color, hold: float) -> void:
 
 func _show_deal(after: Dictionary) -> void:
 	_hide_call()
+	var gathered := _gather(_shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"]),
+			_vira_spot(), 36.0, not _reduced)
+	_won = -1
+	_tied = false
 	_clear_cards()
-	_gains = {}
 	for key: String in ["hand", "vira", "manilha", "cards", "bid", "phase", "opener"]:
 		_shown[key] = after[key].duplicate() if after[key] is Array else after[key]
 	_shown["players"] = after["players"].duplicate(true)
@@ -351,8 +359,15 @@ func _show_deal(after: Dictionary) -> void:
 	var from := {}
 	for card: String in _shown["cards"]:
 		from[card] = _vira_spot()
-	_sounds.play("deal")
+	for i in (1 if _reduced else maxi(_shown["cards"].size(), 1)):
+		_sounds.play("deal", gathered + i * Wood.DEAL_GAP) # one for each card that slides in
+	_dealing = gathered
 	_refresh(not _reduced, from)
+	_dealing = 0.0
+	if not _reduced:
+		_turn_over("vira", gathered + Wood.VIRA_TURNS)
+		for i in _shown["cards"].size():
+			_turn_over(_shown["cards"][i], gathered + Wood.HAND_TURNS + i * Wood.DEAL_GAP)
 
 
 # --- layout -------------------------------------------------------------------
@@ -364,6 +379,22 @@ func _design_size() -> Vector2:
 
 func _heart() -> Vector2:
 	return _metrics["heart"]
+
+
+func _sheet_box() -> Rect2:
+	return _metrics["sheet"]
+
+
+## Over the lower part of the last trick.
+func _end_at() -> Vector2:
+	if _shown.is_empty(): # a result may come before any update
+		return _design_size() / 2.0
+	return _metrics["heart"] + Vector2(0, CardView.size_of(_trick_card()).y * 0.6)
+
+
+func _end_neighbours() -> Array:
+	return _shown.get("trick", []).map(func(entry: Dictionary) -> Node2D: return _nodes.get(entry["card"])) \
+			.filter(func(node: Variant) -> bool: return node != null)
 
 
 func _turn_spot() -> Vector2:
@@ -453,7 +484,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		var card: String = entry["card"]
 		var seat: int = entry["seat"]
 		goals[card] = {"card": card, "position": _slot(seat), "width": width,
-				"ring": GOLD_SOFT if seat == _won else Color.TRANSPARENT, "z": 3 if seat == _won else 1,
+				"ring": CHOICE if seat == _won else Color.TRANSPARENT, "z": 3 if seat == _won else 1,
 				"lift": 1.0 if seat == _won else 0.0}
 		if not from.has(card) and not _nodes.has(card):
 			from[card] = _seat_spot(seat)
@@ -470,16 +501,16 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		if card == _pending_card:
 			at.y -= 16.0
 		_rests[card] = at
-		goals[card] = {"card": card, "position": at, "width": big, "ring": TURN if can else Color.TRANSPARENT, "z": 4,
-				"delay": i * DEAL_STEP}
+		goals[card] = {"card": card, "position": at, "width": big, "ring": _ring_of(can, playable.size(), cards.size()),
+				"z": 4, "delay": _dealing + i * Wood.DEAL_GAP, "time": Wood.DEAL_TIME,
+				"rotation": (i - (cards.size() - 1) / 2.0) * 0.06, "lift": 1.0 if card == _pending_card else 0.0}
 		if can:
 			var size := CardView.size_of(big)
 			_hits.append({"rect": Rect2(at - size / 2.0, size).grow_individual(4, 8, 4, 12), "card": card})
 
 	# The places stay put; a bid the server does not offer leaves its own empty.
 	for tricks: int in offer.get("bids", []):
-		# Violet, so that the yellow stays with the line that asks.
-		_button("bid%d" % tricks, _metrics["bids"][tricks], str(tricks), "quiet", "vaza" if tricks == 1 else "vazas")
+		_button("bid%d" % tricks, _metrics["bids"][tricks], str(tricks), "go", "vaza" if tricks == 1 else "vazas")
 	_place(goals, animate and not _reduced, from)
 	_drop_unused_art()
 	_under.queue_redraw()
@@ -544,19 +575,19 @@ func _draw_under(canvas: Node2D) -> void:
 ## The card that names the manilha, and the word for it.
 func _draw_vira(canvas: Node2D) -> void:
 	var box: Rect2 = _metrics["vira"]
-	_panel(canvas, box, PANEL)
+	Wood.slip(canvas, box, -0.02)
 	var middle := box.position.x + 26.0 + (box.size.x - 26.0) / 2.0 + 8.0
-	_text(canvas, Vector2(middle, box.position.y + 28), "Manilha", 14.0, MUTED)
-	_text(canvas, Vector2(middle - 9, box.position.y + 56), _shown["manilha"], 22.0, GOLD_SOFT)
+	_text(canvas, Vector2(middle, box.position.y + 28), "Manilha", 14.0, SOFT_INK)
+	_text(canvas, Vector2(middle - 9, box.position.y + 56), _shown["manilha"], 24.0, INK_WOOD)
 	_star(canvas, Vector2(middle + 14, box.position.y + 56), 9.0)
 
 
 ## Which hand it is, and how the bids stand against its three tricks.
 func _draw_info(canvas: Node2D) -> void:
 	var box: Rect2 = _metrics["info"]
-	_panel(canvas, box, PANEL)
+	Wood.slip(canvas, box, 0.025)
 	var middle := box.get_center().x
-	_text(canvas, Vector2(middle, box.position.y + 18), "Mão %d" % _shown["hand"], 18.0, TEXT)
+	_text(canvas, Vector2(middle, box.position.y + 18), "Mão %d" % _shown["hand"], 19.0, INK_WOOD)
 	var said := 0
 	var sum := 0
 	var standing := 0
@@ -568,9 +599,9 @@ func _draw_info(canvas: Node2D) -> void:
 		sum += maxi(player["bid"], 0)
 	var bidding: bool = _shown["phase"] == "bid"
 	_text(canvas, Vector2(middle, box.position.y + 42), "Palpites" if bidding else "Palpites: %d" % sum, 14.0,
-			MUTED)
+			SOFT_INK)
 	_text(canvas, Vector2(middle, box.position.y + 64),
-			"%d de %d" % [said, standing] if bidding else "%d vazas" % Model.HAND, 18.0, GOLD_SOFT)
+			"%d de %d" % [said, standing] if bidding else "%d vazas" % Model.HAND, 19.0, INK_WOOD)
 
 
 ## The match is over and its last moment is on the table.
@@ -623,8 +654,8 @@ func _to_act(player: Dictionary) -> bool:
 func _rim(player: Dictionary) -> Color:
 	var mark := _marked(player["seat"])
 	if mark != "":
-		return GOLD if mark == "win" else Palette.LAST
-	return TURN if _to_act(player) else Color.TRANSPARENT
+		return CHOICE
+	return CHOICE if _to_act(player) else Color.TRANSPARENT
 
 
 func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
@@ -632,19 +663,21 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var mark := _marked(seat)
 	var alpha := 1.0 if mark != "" or _connected(seat) and not player["out"] else 0.7
 	var rim := _rim(player)
-	_panel(canvas, box, Color(INK, 0.86 * alpha), rim, 3 if rim.a > 0.0 else 0)
+	Wood.slip(canvas, box, -0.012)
+	if rim.a > 0.0:
+		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
 	var middle := box.get_center().x
 	var room := box.size.x - 8.0
 	var lines := _name_lines(seat, 16.0, room) if box.size.y >= 90.0 else PackedStringArray([_name_of(seat, 16.0, room)])
 	for i in lines.size():
-		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 16.0, Color(TEXT, alpha))
+		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 16.0, Color(INK_WOOD, alpha))
 	var below := NAME_STEP * (lines.size() - 1)
 	var at := Vector2(middle, box.position.y + 37.0 + below)
 	if _gains.has(seat) and mark == "" and not player["out"]:
-		_tag(canvas, at, _note(player), GOLD if _gains[seat] == 0 else DANGER, INK if _gains[seat] == 0 else TEXT, 15.0)
+		_text(canvas, at, _note(player), 17.0, CHOICE if _gains[seat] == 0 else BRICK)
 	else:
 		var note := _note(player)
-		_text(canvas, at, note, _fit_size(note, 16.0, box.size.x - 22.0, 13.0), Color(GOLD_SOFT, alpha))
+		_text(canvas, at, note, _fit_size(note, 16.0, box.size.x - 22.0, 13.0), Color(SOFT_INK, alpha))
 	_draw_errors(canvas, Vector2(middle, box.position.y + 61.0 + below), player, alpha)
 
 
@@ -654,24 +687,26 @@ func _draw_mine(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 		_draw_plate(canvas, player, box)
 		return
 	var rim := _rim(player)
-	_panel(canvas, box, PANEL, rim, 3 if rim.a > 0.0 else 0)
+	Wood.slip(canvas, box, 0.006)
+	if rim.a > 0.0:
+		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
 	var middle := box.get_center().y
 	var note := ", " + _note(player)
 	# The errors take the right end; the name gets what the note leaves.
 	var line := _name_of(player["seat"], 16.0, box.size.x - 140.0 - _text_width(note, 16.0)) + note
-	_text(canvas, Vector2(box.position.x + 12, middle), line, 16.0, TEXT, -1)
+	_text(canvas, Vector2(box.position.x + 12, middle), line, 16.0, INK_WOOD, -1)
 	_draw_errors(canvas, Vector2(box.end.x - 60, middle), player, 1.0)
 
 
 ## The word before the marks: what else the plate has to say of the seat.
 func _errors_label(player: Dictionary) -> Array:
 	if not _connected(player["seat"]):
-		return ["sem conexão", Palette.WARNING]
+		return ["sem conexão", BRICK]
 	if not player["out"] and player["errors"] == _view["limit"] - 1:
-		return ["última", Palette.WARNING]
+		return ["última", BRICK]
 	if _shown["phase"] == "bid" and _shown["opener"] == player["seat"]:
-		return ["abre", GOLD_SOFT]
-	return ["erros", MUTED]
+		return ["abre", CHOICE]
+	return ["erros", SOFT_INK]
 
 
 ## The errors so far, a mark each up to the limit that puts a seat out. With one to go, the last mark is ringed.
@@ -688,11 +723,11 @@ func _draw_errors(canvas: Node2D, at: Vector2, player: Dictionary, alpha: float)
 	for i in limit:
 		var centre := Vector2(left + label + 12.0 + i * 14.0, at.y)
 		if i < errors:
-			canvas.draw_circle(centre, 5.5, Color(DANGER.lightened(0.25), alpha), true, -1.0, true)
+			canvas.draw_circle(centre, 5.5, Color(BRICK, alpha), true, -1.0, true)
 		elif errors == limit - 1:
-			canvas.draw_arc(centre, 5.0, 0.0, TAU, 20, Color(Palette.WARNING, alpha), 2.5, true)
+			canvas.draw_arc(centre, 5.0, 0.0, TAU, 20, Color(BRICK, alpha), 2.5, true)
 		else:
-			canvas.draw_arc(centre, 5.0, 0.0, TAU, 20, Color(MUTED, 0.7 * alpha), 1.5, true)
+			canvas.draw_arc(centre, 5.0, 0.0, TAU, 20, Color(SOFT_INK, 0.7 * alpha), 1.5, true)
 
 
 func _draw_over(canvas: Node2D) -> void:
@@ -701,14 +736,14 @@ func _draw_over(canvas: Node2D) -> void:
 	for id: String in _at_rest():
 		var node: Node2D = _nodes[id]
 		var card: String = node.card
-		if id != "vira" and card.left(card.length() - 1) == _shown["manilha"]:
+		if id != "vira" and node.face_up == 1.0 and card.left(card.length() - 1) == _shown["manilha"]:
 			_star_on(canvas, node, 9.0)
 	for entry: Dictionary in _shown["trick"]:
 		if entry["seat"] == _won:
 			var half := CardView.size_of(_trick_card()).y / 2.0
-			_tag(canvas, _slot(_won) + Vector2(0, half - 4.0), "Leva!", GOLD, INK)
+			_tag(canvas, _slot(_won) + Vector2(0, half - 4.0), "Leva!", PAPER, INK_WOOD, 19.0)
 	if _tied:
-		_tag(canvas, _metrics["heart"], "Ninguém leva", TEXT, INK)
+		_tag(canvas, _metrics["heart"], "Ninguém leva", PAPER, INK_WOOD, 19.0)
 	var said := _status()
 	_status_pill(canvas, _metrics["status"], said[0], said[1], _ended() and _outcome() == "win")
 	_draw_buttons(canvas)
