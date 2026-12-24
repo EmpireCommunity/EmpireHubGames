@@ -60,7 +60,7 @@ static func _draw_reason(root: Node, check: Callable) -> void:
 			"view": {"mode": "brasileira", "white": 0, "black": 1, "board": _board({0: "W", 63: "B"}), "lastMove": null}})
 	table.apply_result({"result": {"reason": "draw",
 			"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}]}})
-	check.call(table._ending_lines() == ["Empate", "posição", "repetida"], "a draw says why: %s" % str(table._ending_lines()))
+	check.call(table._end_reason() == "posição repetida", "a draw says why: %s" % table._end_reason())
 	table.queue_free()
 
 
