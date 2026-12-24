@@ -836,14 +836,21 @@ func _draw_bottom_name() -> void:
 
 # --- drawing ----------------------------------------------------------------
 
-## A tile face down and lying flat: upright, a small back reads as a playing card.
+## A tile face down as a small mark: lying flat, its middle divided. The full back, with its frame and lozenge, reads
+## as a playing card or a banknote at this size.
 func _back(canvas: CanvasItem, center: Vector2, width: float, alpha := 1.0) -> void:
-	var unit := TileView.scale_for(width)
-	canvas.draw_set_transform(center, PI / 2.0, unit)
-	TileView.draw_shadow(canvas, PI / 2.0, 0.0, alpha)
-	var baked: Dictionary = _art.slab([], PI / 2.0, width)
-	canvas.draw_texture_rect(baked["texture"], Rect2(-baked["size"] / 2.0, baked["size"]), false, Color(1, 1, 1, alpha))
-	canvas.draw_set_transform(Vector2.ZERO)
+	var size := Vector2(width * 2.0, width)
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(maxi(2, int(width * 0.18)))
+	box.bg_color = Color(Tiles.SHADOW, 0.6 * alpha)
+	canvas.draw_style_box(box, Rect2(center - size / 2.0 + Vector2(1, 2), size))
+	box.bg_color = Color(Tiles.BACK, alpha)
+	box.border_color = Color(Tiles.BACK_LINE, 0.8 * alpha)
+	box.set_border_width_all(1)
+	canvas.draw_style_box(box, Rect2(center - size / 2.0, size))
+	var half := Vector2(0, width / 2.0 - 2.0)
+	canvas.draw_line(center - half, center + half, Color(Tiles.BACK_LINE, alpha), maxf(1.0, width * 0.1), true)
+	canvas.draw_circle(center, maxf(1.0, width * 0.12), Color(Tiles.GOLD, alpha), true, -1.0, true)
 
 
 ## A panel that stands above the table.
