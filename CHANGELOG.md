@@ -13,6 +13,8 @@
   marked on the table; the iron hand plays the card that was tapped; a watcher reads who took each trick.
 - Card tables: the felt is a smooth light, a name of one word is cut instead of broken in two, and a free seat is
   "Cadeira".
+- Pool: the end of a match (effect, sound and `animated`) waits for the last shot to stop; the winner is no longer
+  celebrated before the ball drops.
 - Chess: the last move shows on the light squares too, in violet.
 - The end of a match has one effect and one sound on every table (win, loss or tie, by your own outcome), after the
   last move is at rest; a snapshot of a match already over shows none. Chess, checkers and ludo lose their own chime.
@@ -20,7 +22,7 @@
 ### Added
 
 - `DESIGN.md`: the visual and sound language of the eight tables, and `godot/shared/effects.gd` with the effects they
-  share: your turn, capture, points, win, loss and draw. No table calls it yet.
+  share: your turn, capture, points, win, loss and draw, the win with the piece that decided it. No table calls it yet.
 - Checkers: the move that draws a match says which rule did it, in a `draw` event (`repetition`, `king_moves`,
   `material` or `endgame`).
 - Pool rules: the called pocket in the preview and in the shot event, a `tiebreak` event, and `ended` in the view
@@ -34,6 +36,8 @@
 
 ### Changed
 
+- Duno: with nothing left to draw or shuffle, a card that fits must be played, and a whole round of passes ends the
+  match (`blocked`): fewest cards, then fewest points in hand, else a tie (our choice).
 - Captures and points no longer sound like casino chips.
 - The discard game has its name, "Duno - Last Card", in place of the working title.
 - Chess and checkers on a narrow canvas: a thin frame and squares of 44 px on a 360 px phone.
@@ -41,6 +45,7 @@
 
 ### Fixed
 
+- Dominoes: who leaves is no longer listed as having passed.
 - Dominoes in Duplas: the next hand starts with a full clock, also when whoever closed the last one opens it.
 - Pool, Regra brasileira: the black of a tie is no longer judged as a break; its first legal pot or the first foul
   ends the match.

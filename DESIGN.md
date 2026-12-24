@@ -57,8 +57,8 @@ A fonte da mesa, engrossada, nunca abaixo de 13px na tela. Palavras do fim: 34 u
 | Passar | A palavra | 800 ms | `knock` | Igual |
 | Jogada recusada | A peça volta e balança 6 unidades | 160 ms | `refused` | Já no lugar |
 | Fim da mão | A chamada com o placar | até a próxima distribuição | `round` | Sem entrada |
-| Vitória `*` | A luz abre no vencedor, anel dourado, doze losangos | 1,1 s | `win` | Luz, anel e palavras, parados |
-| Derrota `*` | A mesa escurece a partir das bordas | 1,1 s | `loss` | Escura, parada |
+| Vitória `*` | A luz abre no vencedor, a peça que decidiu salta e pousa, anel dourado, losangos em duas levas | 1,1 s | `win` | Luz, anel e palavras, parados |
+| Derrota `*` | A mesa escurece a partir das bordas, e nomes e placar continuam legíveis | 1,1 s | `loss` | Escura, parada |
 | Empate `*` | Duas barras iguais abrem do centro para os dois lados | 1,1 s | `tie` | Barras e palavras, paradas |
 
 `*` feito por `effects.gd`, que também toca o som. O resto é da mesa, com `_sounds.play`.
@@ -66,14 +66,24 @@ A curva é `cubic-bezier(.16, 1, .3, 1)`: chega rápido e assenta devagar. Traje
 
 ### How a match ends
 
-1. O efeito começa quando a última jogada parou. A mesa só envia `animated` depois dele: 1,2 s de alvo, 2 s no máximo.
+1. O efeito começa quando a última jogada parou. A mesa segura `animated` por `delay + LIFE[momento]`: 1,2 s de alvo, 2 s
+   no máximo.
 2. Quem dispara é o `result`, nunca a `view`: desistência e tempo esgotado não têm evento próprio. Nesses casos `animated`
    já foi enviado, e o efeito cabe no 1,2 s que o hub espera.
-3. Quem jogou é `_match_seat`. Quem assiste vê e ouve a vitória, com o nome de quem venceu.
+3. O momento sai do `outcome` do lugar `_match_seat`: `win`, `loss`, ou `draw`, que é `tie`. Nunca de `_winner_seat()`, que
+   é só o primeiro vencedor. Quem assiste vê e ouve a vitória, ou o empate quando ninguém venceu.
 4. Um retrato (`animate: false`) mostra o estado final, sem efeito nem som.
-5. A próxima atualização interrompe o efeito.
+5. A próxima atualização interrompe o efeito. Mudar o tamanho da janela não: o fim continua no meio da mesa.
 
-As palavras são "Você venceu!", "Bia venceu" e "Empate". O fim toca um som só: `win`, `loss` ou `tie`, sem `points` junto.
+| Para quem | Palavras |
+|---|---|
+| Venceu | "Você venceu!"; em dupla, "Sua dupla venceu!" |
+| Perdeu | "Bia venceu"; em dupla, "A outra dupla venceu"; se outros empataram, "Bia e Caio empataram" |
+| Empatou | "Empate" |
+| Assiste | "Bia venceu"; em dupla, "Bia e Duda venceram" |
+
+O nome entra já cortado na largura, como em `_winner(34, largura)`: numa frase longa demais, o corte cairia no verbo.
+O fim toca um som só: `win`, `loss` ou `tie`, sem `points` junto.
 
 ### Reduced motion and mute
 
@@ -90,6 +100,7 @@ não muda a imagem: nenhuma informação está só no som.
 ### Do:
 - **Do** passar em `text` as palavras do fim, exceto onde a mesa já as mostra grandes.
 - **Do** chamar `stop()` quando chega uma atualização.
+- **Do** abrir a linha da vez logo acima da sua mão ou do seu lado, longe da borda e da faixa dos jogadores.
 - **Do** contornar com `ink` a marca que pode cair sobre a própria cor.
 
 ### Don't:
