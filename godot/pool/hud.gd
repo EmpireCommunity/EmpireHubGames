@@ -98,8 +98,8 @@ func _draw() -> void:
 		var left := rect.position.x + 8.0
 		var title := maxf(14.0, _font)
 		var small := maxf(12.5, _font)
-		var up := middle - (_font * 0.58 if _font > 0.0 else 8.0)
-		var down := middle + (_font * 0.58 if _font > 0.0 else 9.0)
+		var up := middle - (_font * 0.52 if _font > 0.0 else 8.0)
+		var down := middle + (_font * 0.52 if _font > 0.0 else 9.0)
 		if row.get("keyed", false):
 			_text.call(self, Vector2(left, up), row["label"], title, Color("f4effa"), -1)
 			risk_mark(self, Vector2(left + 6.0, down), 5.5)

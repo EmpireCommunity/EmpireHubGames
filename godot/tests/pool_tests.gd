@@ -14,6 +14,27 @@ static func _key(table: Node2D, code: Key) -> void:
 	table._unhandled_input(event)
 
 
+## The match's last shot has its own end: no "+N" with it, with motion or without.
+static func _last_points(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	var view := {"mode": "regra-brasileira", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 7, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [{"seat": 0, "score": 1}], "fouls": [], "ballOn": 7}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table.apply_table({"yourSeat": 0, "turnSeats": [], "seats": []})
+	update.merge({"seq": 2, "animate": true, "view": view.merged({"scores": [{"seat": 0, "score": 8}]}, true),
+			"events": [{"type": "shot", "durationMs": 100, "tracks": [
+					{"n": 0, "keys": [[0, 450, 500], [100, 700, 500]], "pocket": null},
+					{"n": 3, "keys": [[0, 900, 500], [100, 2000, 0]], "pocket": 2}]}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	check.call(table._effects._shown.map(func(entry: Dictionary) -> String: return entry["moment"]) == ["capture"],
+			"a still ring for what dropped, and no points at the end")
+	table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
@@ -52,7 +73,11 @@ static func run(root: Node, check: Callable) -> void:
 			"view": view.merged({"ended": "eight_wrong_pocket"}, true), "events": [], "animate": false, "secret": null})))
 	table.apply_result({"result": {"reason": "score", "seats": [{"seat": 0, "outcome": "win"}]}})
 	check.call(table._news() == "A 8 caiu na caçapa errada", "why the match ended")
+	table.scale = Vector2.ONE * 2.0 # a dense screen: three canvas pixels to one of the page's
+	table._density = 3.0
+	check.call(table._finger(Rect2(0, 0, 44, 44)).size.x * table.scale.x >= 44.0 * 3.0, "a finger's size is in page pixels")
 	table.queue_free()
+	_last_points(root, check)
 
 	check.call(Modes.ending({"mode": "regra-brasileira", "ended": "points",
 			"scores": [{"seat": 0, "value": 8}, {"seat": 1, "value": 40}]}) == "40 a 8 pontos", "points decide")
