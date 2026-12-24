@@ -281,10 +281,15 @@ func _show_hand_end(errors: Dictionary, last: bool) -> void:
 			sub = "Você acertou!" if more == 0 else "Você errou por %d" % more
 		player["errors"] = errors[seat]
 	if not last:
-		_show_call("Fim da mão", sub, GOLD_SOFT, _metrics["heart"], 34.0, not _reduced)
+		_show_call("Fim da mão", sub, GOLD_SOFT, _call_spot(), 34.0, not _reduced)
 		_later(HAND_HOLD - 0.05, _hide_call)
 		_sounds.play("round")
 	_refresh(false)
+
+
+## Calls stand over the status line, clear of the plates that show what the hand cost.
+func _call_spot() -> Vector2:
+	return _metrics["status"] - Vector2(0, 42)
 
 
 ## Out by the errors, or gone from the match with errors to spare.
@@ -309,7 +314,7 @@ func _show_all_out() -> void:
 
 
 func _fell(title: String, sub: String, color: Color) -> void:
-	_show_call(title, sub, color, _metrics["heart"], 34.0, not _reduced)
+	_show_call(title, sub, color, _call_spot(), 34.0, not _reduced)
 	_later(OUT_HOLD - 0.05, _hide_call)
 	_sounds.play("call")
 	_refresh(false)
