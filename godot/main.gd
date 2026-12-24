@@ -1,15 +1,17 @@
 extends Node
 ## Scene loader: one scene per game, switched by the hub's "load".
 
+# Paths, not preloads: a table's scripts and pictures come into memory when it opens, not with the first screen. The
+# export packs them all the same ("all_resources").
 const SCENES := {
-	"capote": preload("res://capote/capote.tscn"),
-	"domino": preload("res://domino/domino.tscn"),
-	"checkers": preload("res://checkers/checkers.tscn"),
-	"chess": preload("res://chess/chess.tscn"),
-	"discard": preload("res://discard/discard.tscn"),
-	"ludo": preload("res://ludo/ludo.tscn"),
-	"pool": preload("res://pool/pool.tscn"),
-	"truco": preload("res://truco/truco.tscn"),
+	"capote": "res://capote/capote.tscn",
+	"domino": "res://domino/domino.tscn",
+	"checkers": "res://checkers/checkers.tscn",
+	"chess": "res://chess/chess.tscn",
+	"discard": "res://discard/discard.tscn",
+	"ludo": "res://ludo/ludo.tscn",
+	"pool": "res://pool/pool.tscn",
+	"truco": "res://truco/truco.tscn",
 }
 
 const Effects := preload("res://shared/effects.gd")
@@ -21,14 +23,27 @@ var _game: Node
 var _full_ratio := 0.0 # the screen's own pixel ratio while the light quality holds a lower one
 var _table := {}
 var _settings := {}
+var _sign := Label.new() # on screen while a table comes into memory, which holds the frame
+var _held: Array[Dictionary] = [] # what arrived for the table that is still opening
+var _opening := 0 # counts the loads: an older one that wakes up late does nothing
+var _waiting := false
 
 
 func _ready() -> void:
+	_sign.text = "Preparando a mesa"
+	_sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_sign.hide()
+	add_child(_sign)
 	_bridge.received.connect(_on_message)
 	_bridge.start()
 
 
 func _on_message(message: Dictionary) -> void:
+	# The table and the settings are kept as they are; what only the table can take waits for it, in order.
+	if _waiting and message["type"] in ["update", "rejected", "preview", "result"]:
+		_held.append(message)
+		return
 	match message["type"]:
 		"load":
 			_load(message["gameId"])
@@ -81,10 +96,30 @@ func _load(game_id: String) -> void:
 		remove_child(_game)
 		_game.queue_free()
 		_game = null
+	_opening += 1
+	_held.clear()
+	_waiting = false
+	_sign.hide()
 	if not SCENES.has(game_id):
 		_bridge.send_error("unknown game: " + game_id.left(64))
 		return
-	_game = SCENES[game_id].instantiate()
+	# A table not yet in memory holds the frame while it loads (no threads on the web): say so first.
+	if not ResourceLoader.has_cached(SCENES[game_id]):
+		var turn := _opening
+		_waiting = true
+		_show_sign()
+		# Two frames: the sign is drawn in the first, and the page has shown it by the second.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if turn != _opening:
+			return
+		_waiting = false
+		_sign.hide()
+	var scene: PackedScene = load(SCENES[game_id])
+	if scene == null:
+		_bridge.send_error("table did not load: " + game_id)
+		return
+	_game = scene.instantiate()
 	_game.intent.connect(_bridge.send_intent)
 	_game.animated.connect(_bridge.send_animated)
 	_game.preview.connect(_bridge.send_preview)
@@ -94,3 +129,14 @@ func _load(game_id: String) -> void:
 		_game.apply_settings(_settings)
 	if not _table.is_empty():
 		_game.apply_table(_table)
+	var held := _held.duplicate()
+	_held.clear()
+	for message: Dictionary in held:
+		_on_message(message)
+
+
+func _show_sign() -> void:
+	var size := get_viewport().get_visible_rect().size
+	_sign.size = size
+	_sign.add_theme_font_size_override("font_size", roundi(20.0 * DisplayServer.screen_get_scale()))
+	_sign.show()
