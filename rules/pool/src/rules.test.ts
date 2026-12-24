@@ -474,3 +474,22 @@ describe("a whole match", () => {
     }
   });
 });
+
+describe("who breaks", () => {
+  it.each(["bola-8", "bola-9", "regra-brasileira"] as const)("gives `first` the break in %s", (mode) => {
+    const { state } = rules.init({ mode, seats: [4, 2], first: 4 }, seeded(3));
+    expect(rules.toAct(state)).toEqual([4]);
+    expect(rules.legalIntents(state, 4)).not.toBeNull();
+    expect(rules.legalIntents(state, 2)).toBeNull();
+    expect(state.seats).toEqual([2, 4]);
+  });
+
+  it.each(["bola-8", "bola-9", "regra-brasileira"] as const)("is the lowest chair without `first` in %s", (mode) => {
+    const { state } = rules.init({ mode, seats: [4, 2] }, seeded(3));
+    expect(rules.toAct(state)).toEqual([2]);
+  });
+
+  it("refuses a `first` that is not seated", () => {
+    expect(() => rules.init({ mode: "bola-8", seats: [0, 1], first: 2 }, seeded(3))).toThrow("invalid pool setup");
+  });
+});

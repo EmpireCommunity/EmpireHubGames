@@ -90,14 +90,17 @@ export const rules: GameRules<PoolState, PoolPublicView, null, PoolEvent, PoolLe
   modes,
 
   init(setup, ctx) {
-    const [first, second] = [...setup.seats].sort((a, b) => a - b);
+    const [lower, higher] = [...setup.seats].sort((a, b) => a - b);
     const validSeats =
-      setup.seats.length === 2 && first !== second && setup.seats.every((seat) => Number.isInteger(seat) && seat >= 0);
+      setup.seats.length === 2 && lower !== higher && setup.seats.every((seat) => Number.isInteger(seat) && seat >= 0) &&
+      (setup.first === undefined || setup.seats.includes(setup.first));
     // The server builds the setup, so a bad one is a bug and not a player's intent.
     if (!Object.hasOwn(definitions, setup.mode) || !validSeats) throw new Error("invalid pool setup");
 
     const mode = definitions[setup.mode as ModeId];
-    return { state: withCueBall(mode.init([first!, second!], ctx)), events: [] };
+    const state = mode.init([lower!, higher!], ctx);
+    // Every mode gives the break to the lower seat; `first` takes it over.
+    return { state: withCueBall({ ...state, turn: setup.first ?? state.turn }), events: [] };
   },
 
   apply(state, seat, raw, ctx) {

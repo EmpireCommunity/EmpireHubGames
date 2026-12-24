@@ -145,6 +145,8 @@ func apply_update(message: Dictionary) -> void:
 		else:
 			_show_reveal(_reveal_id)
 
+	if message["animate"]:
+		_sound_events(events, MOVE if moving else 0.0, maxf(wait, MOVE) if moving else 0.0)
 	var hold := MOVE if moving else 0.0
 	if message["animate"]:
 		if events.any(func(event: Dictionary) -> bool: return event["type"] == "pass"):
@@ -152,6 +154,20 @@ func apply_update(message: Dictionary) -> void:
 		if not ending.is_empty():
 			hold = wait + MOVE + REVEAL_HOLD
 	_settle_after(hold, _seq)
+
+
+## A tile is heard when it lands, a hand's points when its result opens.
+func _sound_events(events: Array[Dictionary], landing: float, opening: float) -> void:
+	for event in events:
+		match event["type"]:
+			"play":
+				_sounds.play("tile", landing)
+			"draw":
+				_sounds.play("draw")
+			"pass":
+				_sounds.play("knock")
+			"round_end":
+				_sounds.play("points", opening)
 
 
 ## The table as the hand ended: what was showing, plus the closing tile, with nothing left to do.
