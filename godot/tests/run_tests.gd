@@ -24,6 +24,7 @@ const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
 const EndTests := preload("res://tests/end_tests.gd")
 const SoundTests := preload("res://tests/sound_tests.gd")
+const DominoTests := preload("res://tests/domino_tests.gd")
 const Cards := preload("res://shared/cards.gd")
 const CardView := preload("res://shared/card_view.gd")
 const TrucoModel := preload("res://truco/model.gd")
@@ -82,6 +83,7 @@ func _run() -> void:
 	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
+	DominoTests.run(root, _check)
 	await _test_sounds()
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
@@ -96,6 +98,8 @@ func _run() -> void:
 	await _test_capote_table()
 	await CardsTests.run(self)
 	await CapoteTests.run(self)
+	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
+	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -1304,7 +1308,7 @@ func _test_duplas() -> void:
 	var ordered := Duplas.teams_in_order(teams, 3)
 	_check(ordered == [{"seats": [3, 1], "score": 1}, {"seats": [0, 2], "score": 3}], "the bottom seat's team first")
 	_check(Duplas.headline("out", "la_e_lo", "Bia") == "Bia bateu lá e lô", "the way of going out is named")
-	_check(Duplas.headline("blocked", "", "") == "Jogo travado", "a blocked hand names nobody")
+	_check(Duplas.headline("blocked", "", "") == "Mesa fechada", "a blocked hand names nobody")
 	_check(Duplas.award(2, "Você + Bia") == "+2 para Você + Bia", "points and who got them")
 	_check(Duplas.award(0, "") == "Empate: ninguém pontua", "a tie gives nothing")
 

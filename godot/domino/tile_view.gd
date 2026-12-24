@@ -132,6 +132,7 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
 
 	var down := Vector2(0.9, 1.3).rotated(-turn) # from a groove to its lit lower wall
 	if back:
+		# The groove of the middle on both sides of the mark: a domino seen from behind, not a playing card.
 		var inlay := StyleBoxFlat.new()
 		inlay.draw_center = false
 		inlay.set_corner_radius_all(int(CORNER) - 4)
@@ -147,6 +148,11 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
 		canvas.draw_polyline(cast, Color(0, 0, 0, 0.35), 6.0, true)
 		canvas.draw_polyline(mark, Palette.BACK_MARK, 6.0, true)
 		canvas.draw_colored_polygon(core.slice(0, 4), Palette.BACK_MARK)
+		for side_x: float in [-1.0, 1.0]:
+			var from := Vector2(side_x * 27.0, 0)
+			var to := Vector2(side_x * 39.0, 0)
+			canvas.draw_line(from + down, to + down, Color(1, 1, 1, 0.5), 5.0, true)
+			canvas.draw_line(from, to, base.darkened(0.45), 5.0, true)
 	else:
 		var left := Vector2(-28, 0)
 		var right := Vector2(28, 0)
