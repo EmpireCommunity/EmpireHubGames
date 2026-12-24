@@ -25,6 +25,7 @@ var visible_area := Rect2():
 var origin := Vector2.ZERO
 var cell := 0.0
 var trays: Array[Rect2] = []
+var _rim := RIM # the frame's sides, in squares
 var _lamp := GradientTexture2D.new()
 
 
@@ -40,8 +41,10 @@ func _init() -> void:
 	_lamp.height = 128
 
 
-func place(at: Vector2, size: float, captured: Array[Rect2]) -> void:
-	if at != origin or size != cell or captured != trays:
+## `rim` is the width of the frame's sides, in squares: thin where the squares need the room.
+func place(at: Vector2, size: float, captured: Array[Rect2], rim := RIM) -> void:
+	if at != origin or size != cell or captured != trays or rim != _rim:
+		_rim = rim
 		origin = at
 		cell = size
 		trays = captured
@@ -54,10 +57,13 @@ func _draw() -> void:
 	for tray in trays:
 		_tray(tray)
 	var squares := Rect2(origin, Vector2.ONE * cell * 8.0)
-	var frame := squares.grow_individual(cell * RIM, cell * RIM, cell * RIM, cell * FRONT)
+	var side := cell * _rim
+	var frame := squares.grow_individual(side, side, side, cell * minf(FRONT, _rim))
 	_slab(frame)
 	_squares()
 	_recess(squares)
+	if _rim < 0.2:
+		return # no room for the corner studs
 	for x: float in [frame.position.x + cell * 0.16, frame.end.x - cell * 0.16]:
 		for y: float in [frame.position.y + cell * 0.16, frame.end.y - cell * 0.13]:
 			_diamond(Vector2(x, y), cell * 0.075)

@@ -2,8 +2,18 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The discard game has its name, "Duno - Last Card", in place of the working title.
+- Chess and checkers on a narrow canvas: a thin frame and squares of 44 px on a 360 px phone.
+- Truco and the discard game: a long name in a side plate takes two lines.
+
 ### Fixed
 
+- Pool and truco say who won when the match ends.
+- No text on any table is under 12 px, the winner's name is no longer cut beside empty room, and the line that names them
+  stays clear of the board.
+- Domino names are cut only when the row or the plate has no room; the shot arrows of pool take a 44 px finger.
 - Every table keeps the names and "Você" of who played when a match is over, also when the freed chair already went to
   whoever was waiting; the winner is no longer named after a newcomer.
 - Chess: a draw on time says why, that there were no pieces left to mate with.

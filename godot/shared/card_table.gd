@@ -21,6 +21,7 @@ const RAISED_FILL := Color("2a2042")
 const VIOLET := Color("5b3e96")
 const DANGER := Color("b3202e")
 
+const NAME_STEP := 17.0 # between the two lines of a name
 const MOVE := 0.24
 
 var _art: Node = Cards.new()
@@ -155,6 +156,26 @@ func _name_of(seat: int, size: float, width: float, you := "Você") -> String:
 	while shown.length() > 1 and _text_width(shown + "…", size) > width:
 		shown = shown.left(shown.length() - 1)
 	return shown + "…"
+
+
+## A name for a narrow plate: on one line or two, broken at a space rather than inside a word.
+func _name_lines(seat: int, size: float, width: float) -> PackedStringArray:
+	var whole := _name_of(seat, size, INF)
+	if _text_width(whole, size) <= width:
+		return PackedStringArray([whole])
+	var cut := whole.length()
+	while cut > 1 and _text_width(whole.left(cut), size) > width:
+		cut -= 1
+	var space := whole.rfind(" ", cut)
+	# After a very short first word, only when the rest then fits.
+	if space >= 3 or space > 0 and _text_width(whole.substr(space + 1), size) <= width:
+		cut = space
+	var rest := whole.substr(cut).strip_edges()
+	if _text_width(rest, size) > width:
+		while rest.length() > 1 and _text_width(rest + "…", size) > width:
+			rest = rest.left(rest.length() - 1)
+		rest += "…"
+	return PackedStringArray([whole.left(cut).strip_edges(), rest])
 
 
 func _connected(seat: int) -> bool:

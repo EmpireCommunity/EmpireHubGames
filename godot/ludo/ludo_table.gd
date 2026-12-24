@@ -438,7 +438,12 @@ func _draw_underlay() -> void:
 	var turn := Model.player(_view["players"], _view["turn"])
 	if not turn.is_empty():
 		Art.symbol(_underlay, _metrics["symbol"], 13.0, turn["colour"], Art.COLOURS[turn["colour"]], Art.PAPER)
-	var said := _note if _busy or _result.is_empty() else _winner(17.0, 110.0 if _wide else 200.0)
+	if _wide and not _busy and not _result.is_empty():
+		var lines := _winner_lines(17.0, 140.0) # beside the board: a line for the name
+		for i in lines.size():
+			_text(_underlay, _metrics["note"] + Vector2(0, 21.0 * i), lines[i], 17, Palette.TEXT)
+		return
+	var said := _note if _busy or _result.is_empty() else _winner(17.0, 200.0)
 	if said != "":
 		_text(_underlay, _metrics["note"], said, 17 if _wide else 16, Palette.TEXT)
 

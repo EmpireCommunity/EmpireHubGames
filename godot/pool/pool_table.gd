@@ -531,6 +531,11 @@ func _press_key(event: InputEventKey) -> void:
 	_redraw()
 
 
+## A control's touch area: what is drawn, grown to 44 px on screen.
+func _finger(control: Rect2) -> Rect2:
+	return control.grow(maxf(0.0, (44.0 / scale.x - control.size.x) / 2.0))
+
+
 func _press_at(at: Vector2) -> void:
 	if not _play.is_empty():
 		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
@@ -550,9 +555,9 @@ func _press_at(at: Vector2) -> void:
 	elif at.distance_to(_metrics["spin"]) <= _metrics["spin_radius"] + 8.0:
 		_spin_open = true
 		_drag = "spin_button"
-	elif _metrics["left"].has_point(at):
+	elif _finger(_metrics["left"]).has_point(at):
 		_angle = Aim.fine(_angle, -1)
-	elif _metrics["right"].has_point(at):
+	elif _finger(_metrics["right"]).has_point(at):
 		_angle = Aim.fine(_angle, 1)
 	elif _must_call() and _pocket_under(at) >= 0 and not _metrics["bar"].has_point(at):
 		_pocket = _pocket_under(at)
@@ -883,10 +888,19 @@ func _draw_controls() -> void:
 		_text(_over, Vector2(bar.get_center().x, 485), "%d%%" % percent, 15, Palette.TEXT)
 
 
+## Who won, once the last balls are at rest.
+func _ended_line() -> String:
+	return _winner(_panel_size(18), 220.0) if _finished and _play.is_empty() else ""
+
+
 ## The line between the table and the strip: why the turn passed and, on a narrow table, the pocket to call.
 func _draw_status() -> void:
 	var line := ""
 	var colour := Palette.TEXT
+	var ended := _ended_line()
+	if not ended.is_empty(): # where the controls were
+		_text(_over, Vector2(400, 446) if _wide else Vector2(190, 514), ended, _panel_size(18), Palette.TURN)
+		return
 	if not _foul.is_empty() and _play.is_empty():
 		var who := "" if _foul["seat"] == _your_seat else _player_name(_foul["seat"], 110.0, 14.0)
 		line = Modes.foul_line(_foul["code"], who)

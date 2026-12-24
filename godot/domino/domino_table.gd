@@ -544,6 +544,14 @@ func _reveal_row(panel: Rect2, index: int) -> Rect2:
 			panel.size.x - 12, _row_step() - 4.0)
 
 
+## The names' column in the list of hands: what the longest hand leaves, so that no name is cut beside empty room.
+func _name_column(panel: Rect2) -> float:
+	var most := 1
+	for hand: Dictionary in _reveal["hands"]:
+		most = maxi(most, hand["tiles"].size())
+	return clampf(_reveal_row(panel, 0).size.x - _pips_width() - most * 22.0, 124.0 if _wide else 84.0, 220.0)
+
+
 ## Width of the column with the pips left in a hand; in Duplas "pts" would read as match points.
 func _pips_width() -> float:
 	return 82.0 if _pairs() else 64.0
@@ -553,7 +561,7 @@ func _build_reveal() -> void:
 	if _reveal.is_empty() or not _reveal_shown:
 		return
 	var panel := _reveal_panel()
-	var names := 124.0 if _wide else 84.0
+	var names := _name_column(panel)
 	var hands := _reveal_hands()
 	for i in hands.size():
 		var row := _reveal_row(panel, i)
@@ -673,7 +681,9 @@ func _draw_chip(seat: int, chip: Dictionary) -> void:
 	var upright: bool = chip["upright"]
 	var connected: bool = _seats.get(seat, {}).get("connected", true)
 	var alpha := 1.0 if connected and not player["out"] else 0.45
-	var size := Vector2(84, 104) if upright else Vector2(110 if _wide else 84, 52 if _wide else 48)
+	# A plate across the top is as wide as its neighbours leave room for.
+	var across: float = 220.0 if _wide else [190.0, 122.0, 84.0][clampi(_view["players"].size() - 2, 0, 2)]
+	var size := Vector2(84, 104) if upright else Vector2(across, 52 if _wide else 48)
 	var turn := _turn_seats.has(seat)
 	_raised_panel(_overlay, Rect2(center - size / 2.0, size), Color(Tiles.INK, 0.82 * alpha),
 			Tiles.TURN if turn else Color.TRANSPARENT, 4 if turn else 0)
@@ -750,7 +760,7 @@ func _draw_reveal() -> void:
 		if _reveal["winners"].has(hand["seat"]):
 			_panel(_overlay, row, Color(Tiles.GOLD, 0.14), Tiles.GOLD, 2)
 		var size := 16.0 if _pairs() else 17.5
-		var shown := _name_fit(hand["seat"], size, (124.0 if _wide else 84.0) - 12.0)
+		var shown := _name_fit(hand["seat"], size, _name_column(panel) - 12.0)
 		_text(_overlay, Vector2(row.position.x + 8, row.get_center().y), shown, size, Tiles.TEXT, -1)
 		var pips: String = ("%d na mão" if _pairs() else "%d pts") % hand["pips"]
 		_text(_overlay, Vector2(row.end.x - 8, row.get_center().y), pips, size, Tiles.TEXT, 1)
