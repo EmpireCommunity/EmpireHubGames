@@ -77,6 +77,7 @@ func apply_update(message: Dictionary) -> void:
 
 	_cancel_input() # a press began on the hand that was: its index means nothing now
 	_seq = message["seq"]
+	_forget_result(_seq)
 	_settle_round += 1
 	_pending = false
 	_covering = false
