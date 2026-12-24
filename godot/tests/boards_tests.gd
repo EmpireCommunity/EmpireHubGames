@@ -8,6 +8,7 @@ static func run(root: Node, check: Callable) -> void:
 	_mandatory_capture(check)
 	_after_the_end(root, check)
 	_draw_reason(root, check)
+	_stalemate(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -56,4 +57,16 @@ static func _draw_reason(root: Node, check: Callable) -> void:
 	table.apply_result({"result": {"reason": "draw",
 			"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}]}})
 	check.call(table._ending_lines() == ["Empate", "posição", "repetida"], "a draw says why: %s" % str(table._ending_lines()))
+	table.queue_free()
+
+
+## Stalemate marks the king of whoever has no move: black after white's queen arrives, not white.
+static func _stalemate(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": null, "turnSeats": [], "seats": []})
+	table.apply_update({"seq": 1, "animate": false, "secret": null, "events": [], "view": {"mode": "xadrez",
+			"white": 0, "black": 1, "board": "k......." + "..Q....." + ".K......" + ".".repeat(40), "check": null,
+			"last": {"from": "c1", "to": "c7"}, "captured": {"white": "", "black": ""}, "end": "stalemate"}})
+	check.call(table._stalemated_king() == 56, "the king with no move is a8: %d" % table._stalemated_king())
 	table.queue_free()

@@ -16,6 +16,7 @@ const LOW_MS := 20_000 # a clock below this warns
 # What ended a match the board itself does not show ending, by the reason of the hub's result.
 const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 const LEAST_PIXELS := 13 # of any text
+const NOTICE := 2.0 # seconds a sentence stays on the table
 const END_SIZE := 34.0 # the words of the end effect (effects.gd)
 
 var _seq := 0
@@ -38,6 +39,8 @@ var _effects := Effects.new(self)
 var _rest_at := 0 # ticks at which the last update is at rest on screen
 var _replayed := false # the match on screen ended before this table saw it
 var _announced := false # this person was told that the turn is theirs
+var _notice := "" # a sentence on the table, see _notify
+var _notice_round := 0
 var _pulse := 1.0 # the size of the clock's digits, which beat in the last seconds
 var _turn_left := 0 # ms on the running clock when the hub last said
 var _turn_at := -1 # ticks of that moment, -1 when nothing runs
@@ -110,6 +113,7 @@ func _on_settled() -> void:
 ## over is remembered, as its result shows none (DESIGN.md, "How a match ends").
 func before_update(message: Dictionary) -> void:
 	_effects.stop()
+	_notice = ""
 	_replayed = not message["animate"] and _turn_seats.is_empty()
 
 
@@ -450,6 +454,28 @@ func _name_plate(canvas: CanvasItem, at: Vector2, text: String, on_turn: bool, s
 		var half := Vector2(_text_width(text, size) / 2.0 + 8.0, size * 0.8)
 		_panel(canvas, Rect2(at - half, half * 2.0), Palette.TURN)
 	_text(canvas, at, text, size, Palette.INK if on_turn else Palette.TEXT)
+
+
+## A sentence on the table for a moment; it moves nothing, so reduced motion keeps it. `canvas` is what draws it.
+func _notify(canvas: CanvasItem, text: String) -> void:
+	_notice = text
+	_notice_round += 1
+	canvas.queue_redraw()
+	get_tree().create_timer(NOTICE).timeout.connect(_unnotify.bind(canvas, _notice_round))
+
+
+func _unnotify(canvas: CanvasItem, round_id: int) -> void:
+	if round_id == _notice_round:
+		_notice = ""
+		canvas.queue_redraw()
+
+
+func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
+	if _notice.is_empty():
+		return
+	var half := Vector2(_text_width(_notice, 19.0) / 2.0 + 14.0, 19.0)
+	_panel(canvas, Rect2(at - half, half * 2.0), Color(Palette.INK, 0.92))
+	_text(canvas, at, _notice, 19.0, Palette.TEXT)
 
 
 func _panel(canvas: CanvasItem, rect: Rect2, fill: Color, border := Color.TRANSPARENT, border_width := 0) -> void:

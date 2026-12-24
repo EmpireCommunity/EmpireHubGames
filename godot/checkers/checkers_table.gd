@@ -35,7 +35,6 @@ const DRAWS := {
 	"repetition": ["posição", "repetida"], "king_moves": ["15 jogadas", "só de dama"],
 	"material": ["peças sem", "mudança"], "endgame": ["final sem", "vitória"],
 }
-const NOTICE := 2.0 # seconds a sentence stays on the board
 const DRAG_START := 8.0
 const MOVE := 0.22 # one step of the path
 const PATH_MAX := 0.9 # a long capture shortens its steps
@@ -63,8 +62,6 @@ var _board_art: Node2D # the board, drawn once
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _draw_reason := ""
 var _taken_squares: Array = [] # what a move shown without motion took, marked until the next update
-var _notice := "" # a sentence on the board
-var _notice_round := 0
 
 
 func _ready() -> void:
@@ -187,7 +184,6 @@ func apply_update(message: Dictionary) -> void:
 	for event: Dictionary in message["events"]:
 		if event["type"] == "draw" and event.get("reason") is String:
 			_draw_reason = event["reason"]
-	_notice = ""
 	_seq = message["seq"]
 	_forget_result(_seq)
 	_view = view
@@ -222,27 +218,13 @@ func apply_update(message: Dictionary) -> void:
 					{"delay": duration + 0.1})
 	# A board nobody has moved on yet: each player is told which pieces are theirs.
 	if fresh and _match_seat != null and [_view["white"], _view["black"]].has(_match_seat):
-		_say("Você joga de %s" % ("roxas" if _view["black"] == _match_seat else "brancas"))
+		_notify(_overlay, "Você joga de %s" % ("roxas" if _view["black"] == _match_seat else "brancas"))
 	_settle_after(duration, _seq)
 
 
 func _on_settled() -> void:
 	_busy = false
 	_redraw()
-
-
-## A sentence on the board for a moment; it moves nothing, so reduced motion keeps it.
-func _say(text: String) -> void:
-	_notice = text
-	_notice_round += 1
-	_overlay.queue_redraw()
-	get_tree().create_timer(NOTICE).timeout.connect(_unsay.bind(_notice_round))
-
-
-func _unsay(round_id: int) -> void:
-	if round_id == _notice_round:
-		_notice = ""
-		_overlay.queue_redraw()
 
 
 func _end_pause() -> float:
@@ -543,11 +525,8 @@ func _draw_piles() -> void:
 
 ## The squares of a multiple capture carry their order along the path.
 func _draw_overlay() -> void:
-	if not _notice.is_empty():
-		var middle: Vector2 = _metrics["origin"] + Vector2.ONE * _metrics["cell"] * 4.0
-		var half := Vector2(_text_width(_notice, 19.0) / 2.0 + 14.0, 19.0)
-		_panel(_overlay, Rect2(middle - half, half * 2.0), Color(Palette.INK, 0.92))
-		_text(_overlay, middle, _notice, 19.0, Palette.TEXT)
+	if not _metrics.is_empty():
+		_draw_notice(_overlay, _metrics["origin"] + Vector2.ONE * _metrics["cell"] * 4.0)
 	if _prefix.is_empty() or _busy:
 		return
 	var offered := PathChoice.options(_legal, _prefix)
@@ -597,7 +576,7 @@ func _press_at(at: Vector2) -> void:
 	if _nodes.has(square) and _nodes[square].side == mine:
 		_sounds.play("refused")
 		if PathChoice.captures(_legal, _view["board"]):
-			_say("Você precisa capturar")
+			_notify(_overlay, "Você precisa capturar")
 		if not _reduced:
 			_shake(_nodes[square], _center(square), 0.0)
 	_auto_select()

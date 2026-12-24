@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Chess: whoever plays has their name on the yellow plate, the colour of your pieces is said when a board opens, a move
+  waiting for the server keeps its squares marked, the square under a dragged piece lights up, lost pieces are drawn
+  larger, offers and the ending wait for the move to land, and "Seu rei está em xeque" answers a piece that cannot move.
+- Chess: a stalemate rings the king that has no move; a check sounds as a call and a mate only as the end.
+
 ### Added
 
 - Checkers says on the board why a match was drawn, that a capture is mandatory when a blocked piece is tapped, and which
