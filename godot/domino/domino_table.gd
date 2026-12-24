@@ -11,6 +11,7 @@ const Duplas := preload("res://domino/duplas.gd")
 const TileArt := preload("res://domino/tile_art.gd")
 const Baked := preload("res://baked.gd")
 const Wood := preload("res://shared/wood/wood.gd")
+const Ending := preload("res://shared/wood/ending.gd")
 
 # Safe areas (ux.md): wide when the canvas is at least as wide as it is tall.
 const WIDE := {
@@ -77,6 +78,7 @@ var _hand_top := 0.0
 var _motion: Tween
 var _note := "" # why the last tap did nothing
 var _pill := Node2D.new()
+var _ending := Ending.new() # how the match ends on the wood
 var _said: Array = ["", false]
 var _art := TileArt.new()
 var _table_art: Node2D # the wooden table, drawn once
@@ -93,6 +95,7 @@ func _ready() -> void:
 	_bold.base_font = Wood.FACE # the wood's one type
 	_bold.variation_embolden = 0.0
 	add_child(_pill) # over the tiles of a result too
+	add_child(_ending)
 	super()
 
 
@@ -181,6 +184,7 @@ func apply_update(message: Dictionary) -> void:
 
 	_seq = message["seq"]
 	_forget_result(_seq)
+	_ending.stop()
 	_settle_round += 1
 	if not ending.is_empty():
 		_reveal = ending
@@ -198,7 +202,7 @@ func apply_update(message: Dictionary) -> void:
 	var over: bool = not ending.is_empty() and not _reveal_closes
 	if message["animate"] and not ending.is_empty():
 		# A match that ends plays its effect over the chain first, then opens the result (DESIGN.md).
-		wait = MOVE + (Effects.LIFE["win"] if over else CLOSE_HOLD)
+		wait = MOVE + (Ending.LIFE["win"] if over else CLOSE_HOLD)
 	if wait > 0.0 and dealt:
 		_show_closing(closing)
 		get_tree().create_timer(wait).timeout.connect(
@@ -390,6 +394,7 @@ func _show_reveal(id: int, moving := false, live := false) -> void:
 	if id != _reveal_id or _reveal.is_empty():
 		return
 	_reveal_shown = true
+	_ending.stop() # the panel says the same words, with the hands under them
 	_clear_reveal()
 	_build_reveal()
 	_overlay.queue_redraw()
@@ -528,6 +533,7 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 	_build_reveal()
 	_underlay.queue_redraw()
 	_overlay.queue_redraw()
+	_ending.place(_metrics["chain"].get_center())
 
 
 func _lift_of(key: int) -> float:
@@ -745,6 +751,51 @@ func _end_line(size: float, width: float) -> String:
 	return "%s venceram" % " e ".join(seats.map(func(seat: int) -> String: return _name_fit(seat, size, each)))
 
 
+## The end is heard and seen on the wood (shared/wood/ending.gd), once the last tile rests; no shared light.
+func _play_end() -> void:
+	var delay := 0.0 if _replayed else maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
+	if delay > 0.0:
+		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round))
+	else:
+		_throw_end(_settle_round)
+
+
+func _throw_end(round_id: int) -> void:
+	if round_id != _settle_round or _result.is_empty() or (_reveal_shown and not _reveal.is_empty()):
+		return
+	var outcome := ""
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			outcome = entry["outcome"]
+	var moment := "win" if _winner_seat() >= 0 else "tie"
+	if outcome != "":
+		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
+	var piece: Node2D = _nodes.get(_last_play)
+	var options := {"small": ENDED.get(_result.get("reason", ""), ""), "room": _metrics["size"].x - 40.0,
+			"motion": not _reduced and not _replayed}
+	if piece:
+		options["piece"] = piece
+		options["others"] = _beside(piece)
+		options["reach"] = Vector2.ONE * piece.rest_width
+	if not _replayed:
+		options["sound"] = _sounds.play.bind(moment)
+	_ending.play(moment, _end_words(outcome), _metrics["chain"].get_center(), options)
+	_overlay.queue_redraw()
+
+
+## The tiles of the chain nearest the deciding one: they give way to its blow.
+func _beside(piece: Node2D) -> Array:
+	var chain: Array = _view["chain"].map(func(tile: Array) -> Node2D: return _nodes.get(Model.key(tile))) \
+			.filter(func(node: Node2D) -> bool: return node != null and node != piece)
+	chain.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return a.position.distance_squared_to(piece.position) < b.position.distance_squared_to(piece.position))
+	return chain.slice(0, 4)
+
+
+func _end_pause() -> float:
+	return Ending.LIFE["win"] - 1.1 # the paper rests a little after the shared effect's length
+
+
 ## For the end effect of game_table.gd: pairs have their own words.
 func _end_words(outcome: String) -> String:
 	if not _pairs():
@@ -757,15 +808,9 @@ func _end_piece() -> Node2D:
 	return _nodes.get(_last_play)
 
 
-## The light opens on the winner: their chip, or the hand.
-func _winner_spot(seat: int) -> Vector2:
-	var chips := _chips()
-	return chips[seat]["center"] if chips.has(seat) else Vector2(_metrics["hand_x"], _hand_top)
-
-
 ## [sentence, whether it is this person's turn].
 func _status() -> Array:
-	if _view.is_empty() or _closing:
+	if _view.is_empty() or _closing or _ending._moment != "": # the paper of the end says it
 		return ["", false]
 	if _reveal_shown and not _reveal.is_empty() and not _reveal_closes:
 		return ["", false] # the panel stands there
