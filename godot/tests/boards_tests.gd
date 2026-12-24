@@ -2,6 +2,7 @@ extends RefCounted
 ## What the board tables must keep saying when a match is over or a move is refused.
 
 const PathChoice := preload("res://checkers/path_choice.gd")
+const DieFilm := preload("res://ludo/die_film.gd")
 
 
 static func run(root: Node, check: Callable) -> void:
@@ -92,7 +93,7 @@ static func _ludo_die(root: Node, check: Callable) -> void:
 		table._die.aim(face)
 		table._die.tumble(0.5, face + 1, 1.0)
 		table._die.tumble(1.0, face + 1, 1.0)
-		check.call(table._die.value == face + 1 and not table._die.is_rolling(),
+		check.call(table._die.value == face + 1 and not table._die.is_rolling() and DieFilm.cell(DieFilm.LIFE, face + 1) < 0,
 				"a throw rests on the server's face: %d" % table._die.value)
 	table.apply_update({"seq": 2, "view": view, "animate": false, "secret": null, "events": [
 			{"type": "roll", "seat": 0, "value": 6}, {"type": "move", "seat": 0, "pawn": 0, "from": -1, "to": 0}]})
