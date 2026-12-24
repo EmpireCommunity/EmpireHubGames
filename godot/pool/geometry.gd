@@ -30,12 +30,15 @@ const WIDE := {
 	"bar": Rect2(290, 411, 450, 58),
 	# The pocketed balls, one place per row: side by side under the controls, or one row across.
 	"trays": [Rect2(4, 504, 392, 42), Rect2(404, 504, 392, 42)], "tray": Rect2(4, 504, 792, 42),
+	# Bola 9 and Regra brasileira: a player at each end and every ball between them.
+	"versus": [Rect2(4, 504, 188, 42), Rect2(608, 504, 188, 42)], "sequence": Rect2(198, 504, 404, 42),
 }
 const TALL := {
 	"size": Vector2(380, 610), "table_at": Vector2(272, 6), "table_angle": PI / 2.0, "table_scale": 0.488,
 	"spin": Vector2(326, 44), "spin_radius": 31.0, "left": Rect2(280, 112, 44, 44), "right": Rect2(330, 112, 44, 44),
 	"bar": Rect2(304, 176, 44, 270),
 	"trays": [Rect2(4, 528, 372, 40), Rect2(4, 570, 372, 40)], "tray": Rect2(4, 528, 372, 40),
+	"versus": [Rect2(4, 528, 184, 40), Rect2(192, 528, 184, 40)], "sequence": Rect2(4, 570, 372, 40),
 }
 
 

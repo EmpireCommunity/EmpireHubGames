@@ -1,5 +1,5 @@
 extends Node2D
-## The strip with the pocketed balls (pool/modes.gd trays): whose group is whose and what each has left to pot.
+## The strip under the controls (pool/modes.gd trays and versus): who has what, and the balls on and off the table.
 
 const Ball := preload("res://pool/ball.gd")
 const Modes := preload("res://pool/modes.gd")
@@ -18,7 +18,7 @@ func setup(text: Callable) -> void:
 	_text = text
 
 
-## rows: from the table, each {rect, border, label, note, balls: [{n, down}]}.
+## rows: from the table, each {rect, border, label, note, balls: [{n, down, on (optional)}]}.
 func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float) -> void:
 	for ball in _balls:
 		ball.queue_free()
@@ -27,6 +27,7 @@ func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float
 	for row: Dictionary in rows:
 		var rect: Rect2 = row["rect"]
 		var sockets: Array = []
+		var marked: Array = [] # the next ball to play
 		var step := minf(RADIUS * 2.0 + 3.0, (rect.size.x - label_width - 8.0) / maxi(row["balls"].size(), 1))
 		for i in row["balls"].size():
 			var entry: Dictionary = row["balls"][i]
@@ -41,7 +42,10 @@ func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float
 			_balls.append(ball)
 			if entry["down"]:
 				sockets.append([at, radius])
+			elif entry.get("on", false):
+				marked.append([at, radius])
 		row["sockets"] = sockets
+		row["marked"] = marked
 	queue_redraw()
 
 
@@ -57,6 +61,8 @@ func _draw() -> void:
 		for socket: Array in row["sockets"]:
 			draw_circle(socket[0], socket[1], SOCKET, true, -1.0, true)
 			draw_arc(socket[0], socket[1], 0.0, TAU, 24, RING, 1.6, true)
+		for mark: Array in row["marked"]:
+			draw_arc(mark[0], mark[1] + 1.8, 0.0, TAU, 24, Color("ffcc00"), 2.0, true)
 		var middle := rect.get_center().y
 		var left := rect.position.x + 8.0
 		if row["note"].is_empty():
