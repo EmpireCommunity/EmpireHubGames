@@ -50,7 +50,7 @@ const SEE_HOLD := 0.3
 const TRICK_HOLD := 0.65
 const BIDS_HOLD := 0.8
 const HAND_HOLD := 2.4 # the server holds 4 s after a hand: the errors are read before the next deal
-const LAST_HOLD := 1.7 # the last hand, before the end effect
+const LAST_HOLD := 0.6 # the last hand, before the end effect
 const OUT_HOLD := 1.2
 
 var _metrics: Dictionary = WIDE

@@ -44,6 +44,7 @@ const SEE_HOLD := 0.3 # the last card is seen before the trick is judged
 const TRICK_HOLD := 0.65
 const SAY_HOLD := 0.8
 const POINTS_HOLD := 1.7
+const LAST_HOLD := 0.7 # the deciding hand: the end effect follows within 2 s (DESIGN.md)
 const CALL_STAY := 1.3
 
 var _metrics: Dictionary = WIDE
@@ -146,7 +147,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return at + (SAY_HOLD if not event["play"] else 0.0)
 		"hand_end":
 			_later(at, _show_points.bind(event["winner"], event["points"], after["phase"] == "over"))
-			return at + POINTS_HOLD
+			return at + (LAST_HOLD if after["phase"] == "over" else POINTS_HOLD)
 		"deal":
 			_later(at, _show_deal.bind(after))
 			return at + MOVE + DEAL_STEP * 2.0
@@ -237,7 +238,7 @@ func _show_points(winner: int, points: int, last: bool) -> void:
 		title = "%s +%d" % [_side_name(winner, 46.0, 170.0), points]
 		sub = "%d x %d" % [score[_first_side()], score[1 - _first_side()]]
 	_show_call(title, sub, GOLD_SOFT if winner == _first_side() else MUTED, _metrics["call"], 46.0, not _reduced)
-	_later(POINTS_HOLD - 0.05, _hide_call)
+	_later((LAST_HOLD if last else POINTS_HOLD) - 0.05, _hide_call)
 	if not last:
 		if winner >= 0: # it rises to the score it has just changed
 			var box: Rect2 = _metrics["score"]
