@@ -25,7 +25,7 @@ const CREAM := Color("fbf6e6")
 const INK := Color("14101c")
 
 ## The four colours of the discard game, in the order of the contract: leaf, drop, sun, flame.
-const COLOURS := [Color("17794a"), Color("2457b8"), Color("e8ac12"), Color("b9322a")]
+const COLOURS := [Color("17794a"), Color("2457b8"), Color("e07b10"), Color("b9322a")]
 const COLOUR_NAMES := ["Folha", "Gota", "Sol", "Chama"]
 
 var _unit := 1.0

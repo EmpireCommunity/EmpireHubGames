@@ -39,6 +39,9 @@
 
 ### Changed
 
+- Duno - Last Card: at the end every hand is shown where yours was, the winner first and marked, and the table's own
+  banner gives way to the shared effect, so a loss no longer looks like a win first. Sol is more orange, apart from
+  the yellow of the turn.
 - Chess: whoever plays has their name on the yellow plate, the colour of your pieces is said when a board opens, a move
   waiting for the server keeps its squares marked, the square under a dragged piece lights up, lost pieces are drawn
   larger, offers and the ending wait for the move to land, and "Seu rei está em xeque" answers a piece that cannot move.
@@ -76,6 +79,9 @@
 
 ### Fixed
 
+- Duno - Last Card: a match that ends with no winner shows its hands; "Nada para comprar: passe" when the pile is
+  dry; a refused card goes back down; the winning card keeps flying; the choice of colour no longer covers the
+  hand; with two players there is no direction to announce.
 - Capote: who won is told once the last card is at rest and marked on the plates, someone who left reads "saiu"
   and not "capotou", the errors of a hand show on every plate, and the cards of the trick are bigger.
 - Truco: the winner is told once the last card is at rest, in the words of pairs when there are pairs, and stays
