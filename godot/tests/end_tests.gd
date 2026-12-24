@@ -12,6 +12,7 @@ static func run(root: Node, check: Callable) -> void:
 	_floor_by_density(root, check)
 	_paper_after_turning(root, check, "chess")
 	_paper_after_turning(root, check, "checkers")
+	_paper_after_turning(root, check, "ludo")
 	var heard := _end(root, 0, "win", "loss", false)
 	check.call(heard.is_empty(), "a snapshot of a match already over is silent: %s" % str(heard))
 
@@ -50,7 +51,8 @@ static func _paper_after_turning(root: Node, check: Callable, game: String) -> v
 	window.size = Vector2i(390, 844)
 	var design: Vector2 = table._design_size()
 	var paper: Vector2 = table._ending._paper.position
-	check.call(design.x < design.y and paper.x + table._ending._paper_size().x / 2.0 <= design.x,
+	var half: float = table._ending._paper_size().x / 2.0
+	check.call(design.x < design.y and paper.x + half <= design.x and paper.x - half >= 0.0,
 			"%s: the paper follows a turned phone: %s in %s" % [game, paper, design])
 	check.call(heard == ["win"], "%s: and says nothing twice: %s" % [game, heard])
 	table.queue_free()

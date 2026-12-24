@@ -52,6 +52,10 @@
 
 ### Changed
 
+- Ludo on the wooden table: a printed board in a walnut frame, the classic pawns with a sign on the head, a die that
+  rolls onto the server's face, every word on paper and the shared end.
+- Chess and checkers on the wooden table: maple and walnut boards, baked pieces, the taken ones beside the board, paper
+  slips and the shared end.
 - Capote is laid on the wooden table, with paper plates, painted bid blocks and the trick gathered into the deck.
 - A table's scripts and pictures load when it opens, not with the first screen: `ready` comes about 2 s sooner on a
   slowed processor, and the first opening of a table shows "Preparando a mesa" while it loads.

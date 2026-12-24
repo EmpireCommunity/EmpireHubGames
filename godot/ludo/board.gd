@@ -1,14 +1,16 @@
 extends Node2D
-## The ludo board and the cloth around it, drawn in code and turned by whole quarter turns. It does not move: the
-## table bakes it into a texture.
+## The ludo board: printed paper in a walnut frame, lying on the wooden table, turned by whole quarter turns. It does
+## not move: the table bakes it into a texture.
 
 const Geometry := preload("res://ludo/geometry.gd")
 const Art := preload("res://ludo/art.gd")
+const Wood := preload("res://shared/wood/wood.gd")
 
-const CLOTH := Color("3a2761")
-const FRAME := Color("6b4a32")
-const CELL_FILL := Color("f3e7d1")
-const LINE := Color("7a5c3e")
+const CELL_FILL := Color("f3e6c8")
+const LINE := Color("8a6a45")
+const FRAME_SHADE := Color(0.75, 0.75, 0.75)
+const EDGE_SHADE := Color(0.45, 0.42, 0.42)
+const RIM := 0.25 # the frame's width, in squares
 
 var visible_area := Rect2():
 	set(value):
@@ -18,19 +20,12 @@ var visible_area := Rect2():
 var origin := Vector2.ZERO
 var cell := 0.0
 var turns := 0
-var _lamp := GradientTexture2D.new()
+var _walnut: Texture2D
 
 
-func _init() -> void:
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(1, 0.96, 1, 0.09), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.3)])
-	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	_lamp.gradient = gradient
-	_lamp.fill = GradientTexture2D.FILL_RADIAL
-	_lamp.fill_from = Vector2(0.4, 0.38)
-	_lamp.fill_to = Vector2(1.05, 0.95)
-	_lamp.width = 128
-	_lamp.height = 128
+func _ready() -> void:
+	_walnut = load("res://shared/wood/walnut.webp")
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func place(at: Vector2, size: float, quarter_turns: int) -> void:
@@ -42,16 +37,13 @@ func place(at: Vector2, size: float, quarter_turns: int) -> void:
 
 
 func _draw() -> void:
-	draw_rect(visible_area, CLOTH)
-	draw_texture_rect(_lamp, visible_area, false)
+	Wood.table(self, visible_area)
 	var board := Rect2(origin, Vector2.ONE * cell * Geometry.SIZE)
-	var box := StyleBoxFlat.new()
-	box.bg_color = FRAME
-	box.set_corner_radius_all(int(cell * 0.4))
-	box.shadow_color = Color(0, 0, 0, 0.45)
-	box.shadow_size = maxi(1, int(cell * 0.3))
-	box.shadow_offset = Vector2(cell * 0.1, cell * 0.15)
-	draw_style_box(box, board.grow(cell * 0.25))
+	var frame := board.grow(cell * RIM)
+	var front := Rect2(Vector2(frame.position.x, frame.end.y), Vector2(frame.size.x, maxf(3.0, cell * 0.12)))
+	Wood.shadow(self, frame.merge(front), 7.0)
+	draw_texture_rect_region(_walnut, front, Rect2(Vector2.ZERO, front.size / cell * 64.0), EDGE_SHADE)
+	draw_texture_rect_region(_walnut, frame, Rect2(Vector2.ZERO, frame.size / cell * 64.0), FRAME_SHADE)
 	draw_rect(board, CELL_FILL)
 	for colour in 4:
 		_yard(colour)
@@ -59,6 +51,7 @@ func _draw() -> void:
 	for index in Geometry.TRACK_CELLS:
 		_track_cell(index)
 	_centre()
+	draw_rect(board, LINE, false, 1.5)
 
 
 func _rect(grid: Vector2i, size := 1) -> Rect2:
@@ -76,8 +69,8 @@ func _yard(colour: int) -> void:
 	draw_rect(rect, Art.COLOURS[colour])
 	var inner := rect.grow(-cell * 0.55)
 	draw_rect(inner, CELL_FILL)
-	draw_rect(inner, Art.INK, false, 1.5)
-	# A large pale symbol behind the pawns that wait there.
+	draw_rect(inner, LINE, false, 1.5)
+	# A large pale sign behind the discs that wait there.
 	Art.symbol(self, rect.get_center(), cell * 2.0, colour, Color(Art.COLOURS[colour], 0.22))
 
 
@@ -86,7 +79,7 @@ func _home(colour: int) -> void:
 		var rect := _rect(Geometry.cell(colour, pos))
 		draw_rect(rect, Art.COLOURS[colour])
 		draw_rect(rect, LINE, false, 1.0)
-		Art.symbol(self, rect.get_center(), cell * 0.2, colour, Color(Art.PAPER, 0.75))
+		Art.symbol(self, rect.get_center(), cell * 0.2, colour, Color(CELL_FILL, 0.8))
 
 
 func _track_cell(index: int) -> void:
@@ -95,17 +88,10 @@ func _track_cell(index: int) -> void:
 	draw_rect(rect, Art.COLOURS[index / 13] if start else CELL_FILL)
 	draw_rect(rect, LINE, false, 1.0)
 	if start:
-		# Where a colour comes out: its symbol, and it is safe like the starred cells.
-		Art.symbol(self, rect.get_center(), cell * 0.3, index / 13, Art.PAPER, Art.INK)
+		# Where a colour comes out: its sign, and it is safe like the ringed cells.
+		Art.symbol(self, rect.get_center(), cell * 0.3, index / 13, CELL_FILL)
 	elif Geometry.SAFE.has(index):
-		_star(rect.get_center(), cell * 0.4)
-
-
-func _star(at: Vector2, size: float) -> void:
-	var points := PackedVector2Array()
-	for i in 10:
-		points.append(at + Vector2.from_angle(TAU * i / 10.0 - PI / 2.0) * size * (1.0 if i % 2 == 0 else 0.45))
-	draw_colored_polygon(points, Color("8d7458"))
+		draw_circle(rect.get_center(), cell * 0.32, LINE, false, cell * 0.09, true)
 
 
 func _centre() -> void:

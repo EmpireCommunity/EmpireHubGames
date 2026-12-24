@@ -1,52 +1,47 @@
 extends Node2D
-## The die, SIDE units wide before scaling, in the colour of whoever rolls it. It tumbles for TUMBLE seconds.
+## The die, SIDE units wide before scaling: thrown, it rolls in from the left and rests on the server's face
+## (die_film.gd). Before a roll it shows nothing: the table puts a block or the player's disc in its place.
 
-const Art := preload("res://ludo/art.gd")
+const Film := preload("res://ludo/die_film.gd")
 
-const SIDE := 100.0
-const TUMBLE := 0.7
-const PIPS := {
-	1: [Vector2.ZERO],
-	2: [Vector2(-1, -1), Vector2(1, 1)],
-	3: [Vector2(-1, -1), Vector2.ZERO, Vector2(1, 1)],
-	4: [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)],
-	5: [Vector2(-1, -1), Vector2(1, -1), Vector2.ZERO, Vector2(-1, 1), Vector2(1, 1)],
-	6: [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)],
-}
-const FACES := [3, 5, 1, 6, 2, 4] # what shows while it tumbles
+const SIDE := 60.0
+const TUMBLE := Film.LIFE
+const REST_AT := 0.8 # of the throw: from here the die lies on its face
 
 var value := 0: # 0 before anything was rolled
 	set(next):
 		if next != value:
 			value = next
 			queue_redraw()
-var colour := 0:
-	set(next):
-		if next != colour:
-			colour = next
-			queue_redraw()
+var _age := Film.LIFE # seconds of the throw gone by
+var _spot := Vector2.ZERO # a few units from the middle of its place, another each throw
 
 
-## One moment of a roll that ends on `result`: t from 0 to 1. `size` is the scale at rest.
+## The throw of update `seq`: a slightly different spot each time, and the same one for everyone who watches it.
+func aim(seq: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seq
+	_spot = Vector2(rng.randf_range(-7.0, 7.0), rng.randf_range(-5.0, 5.0))
+
+
+## One moment of the throw that ends on `result`: t from 0 to 1. `size` is the scale at rest.
 func tumble(t: float, result: int, size: float) -> void:
-	value = result if t >= 1.0 else FACES[int(t * 11.0) % FACES.size()]
-	rotation = sin(t * PI * 5.0) * 0.5 * (1.0 - t)
-	scale = Vector2.ONE * size * (1.0 + 0.18 * sin(PI * t))
+	value = result
+	scale = Vector2.ONE * size
+	_age = t * Film.LIFE
+	queue_redraw()
+
+
+## Lies where it rests, as after any throw.
+func rest() -> void:
+	_age = Film.LIFE
+	queue_redraw()
+
+
+func is_rolling() -> bool:
+	return value > 0 and Film.cell(_age, value) >= 0
 
 
 func _draw() -> void:
-	var rect := Rect2(Vector2.ONE * -SIDE / 2.0, Vector2.ONE * SIDE)
-	var box := StyleBoxFlat.new()
-	box.bg_color = Art.PAPER
-	box.border_color = Art.COLOURS[colour]
-	box.set_border_width_all(9)
-	box.set_corner_radius_all(18)
-	box.shadow_color = Color(0, 0, 0, 0.45)
-	box.shadow_size = 8
-	box.shadow_offset = Vector2(4, 8)
-	draw_style_box(box, rect)
-	if value == 0:
-		Art.symbol(self, Vector2.ZERO, 20.0, colour, Art.COLOURS[colour], Art.INK)
-		return
-	for pip: Vector2 in PIPS[value]:
-		draw_circle(pip * 24.0, 9.5, Art.INK, true, -1.0, true)
+	if value > 0:
+		Film.paint(self, _spot, value, _age)
