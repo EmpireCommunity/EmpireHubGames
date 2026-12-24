@@ -391,7 +391,7 @@ func _sheet_box() -> Rect2:
 func _end_at() -> Vector2:
 	if _shown.is_empty() or _shown["trick"].is_empty(): # a result may also come before any update
 		return Vector2(_design_size().x / 2.0, _metrics["hand"].y)
-	return _metrics["heart"] + Vector2(0, CardView.size_of(_trick_card()).y * 0.95) # under the side plates
+	return _metrics["heart"] + Vector2(0, CardView.size_of(_trick_card()).y * 1.35) # under the side plates
 
 
 func _end_neighbours() -> Array:
