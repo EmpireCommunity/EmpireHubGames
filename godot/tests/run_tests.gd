@@ -11,6 +11,8 @@ const Duplas := preload("res://domino/duplas.gd")
 const DominoTable := preload("res://domino/domino_table.gd")
 const PathChoice := preload("res://checkers/path_choice.gd")
 const Geometry := preload("res://checkers/geometry.gd")
+const Ludo := preload("res://ludo/model.gd")
+const LudoGeometry := preload("res://ludo/geometry.gd")
 const PoolTable := preload("res://pool/geometry.gd")
 const Aim := preload("res://pool/aim.gd")
 const Tracks := preload("res://pool/tracks.gd")
@@ -59,6 +61,8 @@ func _run() -> void:
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
 	await _test_mode_looks()
+	_test_ludo_board()
+	await _test_ludo_table()
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -304,6 +308,109 @@ func _test_truco_review() -> void:
 	_check(sent.is_empty(), "a press on the last hand plays nothing of this one: %s" % str(sent))
 	table.queue_free()
 	await create_timer(0.2).timeout
+
+
+## The track closes on itself, the four colours are the same turned, and the safe cells are where the rules say.
+func _test_ludo_board() -> void:
+	var seen := {}
+	for index in 52:
+		var cell := LudoGeometry.track(index)
+		var next := LudoGeometry.track((index + 1) % 52)
+		_check(maxi(absi(cell.x - next.x), absi(cell.y - next.y)) == 1, "track cell %d touches the next" % index)
+		seen[cell] = true
+	_check(seen.size() == 52, "52 different cells")
+	for colour in 4:
+		_check(LudoGeometry.cell(colour, 0) == LudoGeometry.turned(LudoGeometry.cell(0, 0), colour), "start of %d" % colour)
+		_check(LudoGeometry.cell(colour, 13) == LudoGeometry.cell((colour + 1) % 4, 0), "13 cells to the next colour")
+		var last := LudoGeometry.cell(colour, 50)
+		var home := LudoGeometry.cell(colour, 51)
+		_check(absi(last.x - home.x) + absi(last.y - home.y) == 1, "the home column of %d leaves the track" % colour)
+		_check(LudoGeometry.turned(LudoGeometry.yard(colour) + Vector2i(2, 2), LudoGeometry.turns_for(colour)).x < 6
+				and LudoGeometry.turned(LudoGeometry.yard(colour) + Vector2i(2, 2), LudoGeometry.turns_for(colour)).y > 8,
+				"colour %d turns to the bottom left" % colour)
+	_check(Ludo.destination(-1, 5) == -2 and Ludo.destination(-1, 6) == 0, "only a six leaves the yard")
+	_check(Ludo.destination(53, 3) == 56 and Ludo.destination(53, 4) == -2, "the centre needs the exact number")
+
+
+## The die sends the roll, a tap on a pawn or on where it would land sends the move, and malformed data is refused.
+func _test_ludo_table() -> void:
+	var table: Node2D = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	var sent: Array = []
+	table.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move))
+	var errors: Array = []
+	table.failed.connect(func(message: String) -> void: errors.append(message))
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [0],
+		"turnMsLeft": 9000, "seats": [{"seat": 0, "name": "a", "connected": true},
+			{"seat": 1, "name": "b", "connected": true}]})))
+	var view := {"mode": "ludo", "turn": 0, "phase": "roll", "die": null, "sixes": 0, "players": [
+		{"seat": 0, "colour": 0, "pawns": [-1, 4, -1, -1], "out": false},
+		{"seat": 1, "colour": 2, "pawns": [-1, -1, -1, -1], "out": false}]}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false,
+		"secret": {"view": null, "legal": {"roll": true, "pawns": []}}}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	var die: Vector2 = table._metrics["die"]
+	table._press_at(die)
+	table._press_at(die)
+	_check(sent == [{"type": "roll"}], "the die rolls once: %s" % str(sent))
+
+	view.merge({"phase": "move", "die": 6}, true)
+	update.merge({"seq": 2, "view": view, "secret": {"view": null, "legal": {"roll": false, "pawns": [0, 1]}},
+		"events": [{"type": "roll", "seat": 0, "value": 6}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._die.value == 6 and table._die.colour == 0, "the die shows what was rolled")
+	table._press_at(table._cell_center(0, 10))
+	_check(sent.back() == {"type": "move", "pawn": 1}, "where it would land moves the pawn: %s" % str(sent))
+	table.apply_rejected({"type": "rejected", "seq": 2, "code": "bad_intent"})
+	table._press_at(table._yard_spot(0, 0))
+	_check(sent.back() == {"type": "move", "pawn": 0}, "a pawn in the yard is tapped: %s" % str(sent))
+
+	view.merge({"phase": "roll", "die": null, "turn": 1}, true)
+	view["players"][0]["pawns"] = [-1, 10, -1, -1]
+	update.merge({"seq": 3, "view": view, "secret": null, "animate": true,
+		"events": [{"type": "move", "seat": 0, "pawn": 1, "from": 4, "to": 10}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._busy, "the move is being shown")
+	await create_timer(1.3).timeout
+	_check(not table._busy and table._nodes["0:1"].position.is_equal_approx(table._cell_center(0, 10)),
+			"the pawn ends on its cell")
+
+	for wrong: Dictionary in [{"die": 7}, {"phase": "nap"}, {"players": [{"seat": 0, "colour": 4, "pawns": [0], "out": false}]},
+			{"players": [{"seat": 0, "colour": 0, "pawns": [57], "out": false}]}]:
+		_check(Ludo.view(view.merged(wrong, true)).is_empty(), "a malformed view is refused: %s" % str(wrong))
+	_check(Ludo.secret({"legal": {"roll": true, "pawns": [4]}}).is_empty(), "a malformed offer is refused")
+	view.merge({"phase": "roll", "die": null, "turn": 0}, true)
+	view["players"][0]["pawns"] = [10, 10, -1, -1]
+	update.merge({"seq": 4, "view": view, "animate": false, "events": []}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	var pawns: Dictionary = table._layout()["pawns"]
+	_check(pawns["0:0"]["at"].distance_to(pawns["0:1"]["at"]) > table._metrics["cell"] * 0.3,
+			"two pawns on one cell stand apart")
+	# Pawns at 4 and 10 with a six: the second stands where the first would land.
+	view.merge({"phase": "move", "die": 6, "turn": 0}, true)
+	view["players"][0]["pawns"] = [4, 10, -1, -1]
+	update.merge({"seq": 5, "view": view,
+		"secret": {"view": null, "legal": {"roll": false, "pawns": [0, 1]}}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._press_at(table._cell_center(0, 10))
+	_check(sent.back() == {"type": "move", "pawn": 1}, "a tap on a pawn is that pawn: %s" % str(sent.back()))
+
+	view.merge({"phase": "roll", "die": null, "turn": 1}, true)
+	update.merge({"seq": 6, "view": view, "secret": null, "animate": true,
+		"events": [{"type": "roll", "seat": 0, "value": 2}, {"type": "pass", "seat": 0, "reason": "no_move"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	await create_timer(0.2).timeout
+	table._refresh(false)
+	_check(table._die.value == 2, "a roll cut by a resize rests on the number rolled: %d" % table._die.value)
+	update.merge({"seq": 7, "events": [{"type": "roll", "seat": 1, "value": 5}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	await create_timer(0.2).timeout
+	update.merge({"seq": 8, "animate": false, "events": []}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._die.value == 5, "and so does one cut by a resync: %d" % table._die.value)
+	_check(errors.is_empty(), "nothing failed on the way")
+	table.queue_free()
+	await create_timer(0.3).timeout
 
 
 ## What sets Relâmpago and Bloqueio apart is kept by the table: the two clocks and who passed.

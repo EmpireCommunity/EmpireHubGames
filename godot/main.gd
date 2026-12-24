@@ -4,6 +4,7 @@ extends Node
 const SCENES := {
 	"domino": preload("res://domino/domino.tscn"),
 	"checkers": preload("res://checkers/checkers.tscn"),
+	"ludo": preload("res://ludo/ludo.tscn"),
 	"pool": preload("res://pool/pool.tscn"),
 	"truco": preload("res://truco/truco.tscn"),
 }
