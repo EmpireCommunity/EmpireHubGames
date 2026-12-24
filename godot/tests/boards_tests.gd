@@ -1,0 +1,137 @@
+extends RefCounted
+## What the board tables must keep saying when a match is over or a move is refused.
+
+const PathChoice := preload("res://checkers/path_choice.gd")
+
+
+static func run(root: Node, check: Callable) -> void:
+	_mandatory_capture(check)
+	_after_the_end(root, check)
+	_draw_reason(root, check)
+	_stalemate(root, check)
+	_ludo_die(root, check)
+	_at_rest_before_reported(root, check)
+	_ludo_end(root, check)
+
+
+static func _board(pieces: Dictionary) -> String:
+	var board := ".".repeat(64)
+	for square: int in pieces:
+		board[square] = pieces[square]
+	return board
+
+
+static func _mandatory_capture(check: Callable) -> void:
+	var board := _board({18: "w", 27: "b"})
+	check.call(PathChoice.captures([[18, 36]], board), "a jump over a piece is a capture")
+	check.call(not PathChoice.captures([[18, 25]], board), "a step is not")
+	check.call(not PathChoice.captures([[0, 45]], _board({0: "W"})), "nor is a king's flight over empty squares")
+
+
+static func _seats(second: String, bank: int, turn: Array) -> Dictionary:
+	return {"yourSeat": 1, "turnSeats": turn, "seats": [{"seat": 0, "name": "Ana", "connected": true, "bankMs": 60_000},
+			{"seat": 1, "name": second, "connected": true, "bankMs": bank}]}
+
+
+## The loser's chair goes to the next in line in the same message that ends the match.
+static func _after_the_end(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table(_seats("Bia", 42_000, [0]))
+	table.apply_update({"seq": 1, "animate": false, "events": [], "secret": null,
+			"view": {"mode": "relampago", "white": 0, "black": 1, "board": _board({0: "w", 63: "b"}), "lastMove": null}})
+	var next := _seats("Caio", 0, [])
+	next["yourSeat"] = null
+	table.apply_table(next)
+	check.call(table._time_left(1, 0) == 42_000, "the clock of who played stays: %d" % table._time_left(1, 0))
+	table.apply_update({"seq": 2, "animate": false, "events": [], "secret": null,
+			"view": {"mode": "relampago", "white": 0, "black": 1, "board": _board({0: "w", 63: "b"}), "lastMove": null}})
+	check.call(table._flipped, "and black's board does not turn round under them")
+	table.queue_free()
+
+
+static func _draw_reason(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table(_seats("Bia", 0, []))
+	table.apply_update({"seq": 1, "animate": false, "secret": null,
+			"events": [{"type": "draw", "reason": "repetition"}],
+			"view": {"mode": "brasileira", "white": 0, "black": 1, "board": _board({0: "W", 63: "B"}), "lastMove": null}})
+	table.apply_result({"result": {"reason": "draw",
+			"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}]}})
+	check.call(table._ending_lines() == ["Empate", "posição", "repetida"], "a draw says why: %s" % str(table._ending_lines()))
+	table.queue_free()
+
+
+## Stalemate marks the king of whoever has no move: black after white's queen arrives, not white.
+static func _stalemate(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": null, "turnSeats": [], "seats": []})
+	table.apply_update({"seq": 1, "animate": false, "secret": null, "events": [], "view": {"mode": "xadrez",
+			"white": 0, "black": 1, "board": "k......." + "..Q....." + ".K......" + ".".repeat(40), "check": null,
+			"last": {"from": "c1", "to": "c7"}, "captured": {"white": "", "black": ""}, "end": "stalemate"}})
+	check.call(table._stalemated_king() == 56, "the king with no move is a8: %d" % table._stalemated_king())
+	table.queue_free()
+
+
+## The die never shows the next person a number they did not roll, and whoever goes again keeps theirs.
+static func _ludo_die(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Ana", "connected": true},
+			{"seat": 1, "name": "Bia", "connected": true}]})
+	var view := {"mode": "ludo", "turn": 0, "phase": "roll", "die": null, "players": [
+			{"seat": 0, "colour": 0, "pawns": [0, -1, -1, -1], "out": false},
+			{"seat": 1, "colour": 2, "pawns": [-1, -1, -1, -1], "out": false}]}
+	table.apply_update({"seq": 1, "view": view, "animate": false, "secret": null, "events": [
+			{"type": "pass", "seat": 1, "reason": "no_move"}]})
+	check.call(table._die.value == 0, "a turn opens with no number on the die: %d" % table._die.value)
+	table.apply_update({"seq": 2, "view": view, "animate": false, "secret": null, "events": [
+			{"type": "roll", "seat": 0, "value": 6}, {"type": "move", "seat": 0, "pawn": 0, "from": -1, "to": 0}]})
+	check.call(table._die.value == 6 and table._note == "Tirou 6: jogue de novo",
+			"the extra roll is said: %d %s" % [table._die.value, table._note])
+	table.queue_free()
+
+
+## The words of the end are on the board while its effect runs: only "animated" waits for the effect.
+static func _at_rest_before_reported(root: Node, check: Callable) -> void:
+	for scene: String in ["checkers", "chess", "ludo"]:
+		var table: Node2D = load("res://%s/%s.tscn" % [scene, scene]).instantiate()
+		root.add_child(table)
+		var reported: Array = []
+		table.animated.connect(func(seq: int) -> void: reported.append(seq))
+		table._busy = true
+		if scene == "ludo":
+			table._view = {"turn": 0, "phase": "over", "players": []}
+			table._metrics = table.WIDE
+		table._settle(table._settle_round, 7, 1.3)
+		check.call(not table._busy and reported.is_empty(), "%s: at rest, and not yet reported" % scene)
+		table.queue_free()
+
+
+## The winning arrival sounds like any other, a capture is marked before it is made, and a long sentence keeps to
+## the column beside the board.
+static func _ludo_end(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	var heard: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.5})
+	table.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Ana", "connected": true},
+			{"seat": 1, "name": "Bia", "connected": true}]})
+	var view := {"mode": "ludo", "turn": 0, "phase": "over", "die": null, "players": [
+			{"seat": 0, "colour": 0, "pawns": [56, 56, 56, 56], "out": false},
+			{"seat": 1, "colour": 2, "pawns": [-1, -1, -1, -1], "out": false}]}
+	table.apply_update({"seq": 1, "view": view, "animate": true, "secret": null,
+			"events": [{"type": "move", "seat": 0, "pawn": 3, "from": 52, "to": 56}]})
+	check.call(heard == ["piece"], "the winning arrival: %s" % str(heard))
+	table._view["players"][1]["pawns"] = [1, -1, -1, -1] # track cell 27
+	check.call(table._would_capture(0, 27), "a pawn on the cell is taken")
+	table._view["players"][1]["pawns"] = [0, -1, -1, -1] # track cell 26, a safe one
+	check.call(not table._would_capture(0, 26), "but not on a safe cell")
+	var said: Dictionary = table._fit_said("Guilherme capturou Fernanda: jogue de novo", 17.0, 152.0)
+	var lines: PackedStringArray = said["lines"]
+	check.call(lines.size() <= 3 and Array(lines).all(func(line: String) -> bool:
+		return table._text_width(line, said["size"]) <= 152.0), "the sentence keeps to its column: %s" % str(said))
+	table.queue_free()

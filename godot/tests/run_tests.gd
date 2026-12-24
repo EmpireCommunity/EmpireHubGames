@@ -22,6 +22,7 @@ const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
+const BoardsTests := preload("res://tests/boards_tests.gd")
 const EndTests := preload("res://tests/end_tests.gd")
 const SoundTests := preload("res://tests/sound_tests.gd")
 const DominoTests := preload("res://tests/domino_tests.gd")
@@ -83,6 +84,7 @@ func _run() -> void:
 	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
+	BoardsTests.run(root, _check)
 	DominoTests.run(root, _check)
 	PoolTests.run(root, _check)
 	await _test_sounds()
@@ -695,13 +697,13 @@ func _test_ludo_table() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	await create_timer(0.2).timeout
 	table._refresh(false)
-	_check(table._die.value == 2, "a roll cut by a resize rests on the number rolled: %d" % table._die.value)
+	_check(table._die.value == 0, "a roll cut by a resize leaves no passing face on the next one's die: %d" % table._die.value)
 	update.merge({"seq": 7, "events": [{"type": "roll", "seat": 1, "value": 5}]}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	await create_timer(0.2).timeout
 	update.merge({"seq": 8, "animate": false, "events": []}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._die.value == 5, "and so does one cut by a resync: %d" % table._die.value)
+	_check(table._die.value == 0, "and so does one cut by a resync: %d" % table._die.value)
 	_check(errors.is_empty(), "nothing failed on the way")
 	table.queue_free()
 	await create_timer(0.3).timeout
@@ -1623,6 +1625,9 @@ func _test_checkers_sounds() -> void:
 	root.add_child(table)
 	var played: Array[String] = []
 	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	# The match goes on: a crowning that ended it would leave the end to speak alone.
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": null, "turnSeats": [1],
+		"seats": []})))
 	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "secret": null, "animate": false}
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	var after := ".".repeat(64)
@@ -1632,7 +1637,8 @@ func _test_checkers_sounds() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(played.is_empty(), "nothing is heard while the piece is in the air")
 	await create_timer(0.8).timeout
-	_check(played == ["tile", "capture", "points"], "landing, capture and crown: %s" % str(played))
+	_check(played.size() == 3 and played.has("piece") and played.has("capture") and played.back() == "call",
+			"landing and capture, then the crown: %s" % str(played))
 	table.queue_free()
 	await create_timer(0.3).timeout
 

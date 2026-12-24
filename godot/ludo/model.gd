@@ -76,7 +76,8 @@ static func events(list: Array) -> Array:
 				if not _within(entry.get("pawn"), 0, 3) or not _within(entry.get("from"), -1, 56) \
 						or not _within(entry.get("to"), 0, 56):
 					continue
-				read.merge({"pawn": int(entry["pawn"]), "from": int(entry["from"]), "to": int(entry["to"])})
+				read.merge({"pawn": int(entry["pawn"]), "from": int(entry["from"]), "to": int(entry["to"]),
+						"auto": entry.get("auto") == true})
 			"capture":
 				if not _within(entry.get("pawn"), 0, 3) or not Messages.is_natural(entry.get("victim")):
 					continue

@@ -1,7 +1,7 @@
 extends RefCounted
 ## The four colours and their symbols, so that no one needs to see colour, and the pawn token. Drawn in code.
 
-const COLOURS := [Color("d0453a"), Color("23894f"), Color("e9ae12"), Color("2f63c9")]
+const COLOURS := [Color("d0453a"), Color("23894f"), Color("e8890c"), Color("2f63c9")]
 const SYMBOLS := ["triangle", "square", "circle", "diamond"]
 const INK := Color("14101c")
 const PAPER := Color("f7f2ea")
@@ -33,5 +33,5 @@ static func pawn(canvas: CanvasItem, at: Vector2, radius: float, colour: int) ->
 	canvas.draw_circle(at + Vector2(radius * 0.12, radius * 0.22), radius, Color(0, 0, 0, 0.35), true, -1.0, true)
 	canvas.draw_circle(at, radius, PAPER, true, -1.0, true)
 	canvas.draw_circle(at, radius * 0.84, COLOURS[colour], true, -1.0, true)
-	canvas.draw_circle(at, radius, INK, false, maxf(1.0, radius * 0.11), true)
+	canvas.draw_circle(at, radius, INK, false, maxf(1.0, radius * 0.16), true)
 	symbol(canvas, at, radius * 0.52, colour, PAPER, INK)
