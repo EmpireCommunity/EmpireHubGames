@@ -60,6 +60,15 @@ static func run(root: Node, check: Callable) -> void:
 	check.call(tied._legal.is_empty(), "no move is offered once the match has its result")
 	tied.queue_free()
 
+	# The queue takes the loser's chair with the last update: the table does not turn round.
+	var turned: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(turned)
+	turned.apply_table({"yourSeat": 2, "turnSeats": [2], "seats": seats})
+	turned.apply_update({"v": 1, "type": "update", "seq": 1, "events": [], "animate": false, "view": view, "secret": null})
+	turned.apply_table({"yourSeat": null, "turnSeats": [], "seats": seats})
+	check.call(turned._seating()[0]["seat"] == 2, "who played stays at the bottom")
+	turned.queue_free()
+
 	# Reduced motion and mute: the hand is simply there, and nothing is heard.
 	var still: Node2D = load("res://domino/domino.tscn").instantiate()
 	root.add_child(still)

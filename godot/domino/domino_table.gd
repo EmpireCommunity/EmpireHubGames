@@ -31,7 +31,7 @@ const MOVE := 0.22
 const PASS_HOLD := 0.6
 const PASS_SHOW := 0.8 # DESIGN.md, "Passar"
 const REVEAL_HOLD := 1.1
-const FINAL_STAY := 0.6 # the last result on its own, before the hub's window
+const FINAL_STAY := 1.5 # the last hands on their own before "animated": they alone explain the result (2.8 s in all)
 const CLOSE_HOLD := 0.5 # the finished chain stays this long before the next hand takes the table
 const REVEAL_STAY := 6.0 # a Duplas hand's result, over the next hand, unless tapped before
 const TALL_MOST := 640.0 # a tall canvas is used up to here: more room for the chain
@@ -446,7 +446,7 @@ func _pairs() -> bool:
 
 
 func _seating() -> Array:
-	return Seats.order(_view.get("players", []), _your_seat)
+	return Seats.order(_view.get("players", []), _match_seat)
 
 
 ## seat -> {center, upright, player}: where each other seat's chip sits.
@@ -836,13 +836,21 @@ func _draw_bottom_name() -> void:
 
 # --- drawing ----------------------------------------------------------------
 
+## A tile face down as a small mark: lying flat, its middle divided. The full back, with its frame and lozenge, reads
+## as a playing card or a banknote at this size.
 func _back(canvas: CanvasItem, center: Vector2, width: float, alpha := 1.0) -> void:
-	var unit := TileView.scale_for(width)
-	canvas.draw_set_transform(center, 0.0, unit)
-	TileView.draw_shadow(canvas, 0.0, 0.0, alpha)
-	var baked: Dictionary = _art.slab([], 0.0, width)
-	canvas.draw_texture_rect(baked["texture"], Rect2(-baked["size"] / 2.0, baked["size"]), false, Color(1, 1, 1, alpha))
-	canvas.draw_set_transform(Vector2.ZERO)
+	var size := Vector2(width * 2.0, width)
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(maxi(2, int(width * 0.18)))
+	box.bg_color = Color(Tiles.SHADOW, 0.6 * alpha)
+	canvas.draw_style_box(box, Rect2(center - size / 2.0 + Vector2(1, 2), size))
+	box.bg_color = Color(Tiles.BACK, alpha)
+	box.border_color = Color(Tiles.BACK_LINE, 0.8 * alpha)
+	box.set_border_width_all(1)
+	canvas.draw_style_box(box, Rect2(center - size / 2.0, size))
+	var half := Vector2(0, width / 2.0 - 2.0)
+	canvas.draw_line(center - half, center + half, Color(Tiles.BACK_LINE, alpha), maxf(1.0, width * 0.1), true)
+	canvas.draw_circle(center, maxf(1.0, width * 0.12), Color(Tiles.GOLD, alpha), true, -1.0, true)
 
 
 ## A panel that stands above the table.
@@ -871,10 +879,10 @@ func _draw_underlay() -> void:
 		var spot: Rect2 = _metrics["boneyard"]
 		var left: int = _view["boneyard"]
 		# Backs above the count, both centred in the spot.
-		var width := 28.0 if _wide else 12.0
+		var width := 28.0 if _wide else 14.0
 		var center := Vector2(spot.get_center().x, spot.position.y + width + 6.0)
-		for i in mini(left, 4): # a pile
-			_back(_underlay, center + Vector2((i - 1.5) * width / 5.0, (1.5 - i) * width * 0.11), width)
+		for i in mini(left, 3): # a pile, each a little off the one below
+			_back(_underlay, center + Vector2((i % 2) * width * 0.2, (1 - i) * width * 0.4), width)
 		var label := Vector2(center.x, spot.end.y - (14.0 if _wide else 11.0))
 		_text(_underlay, label, "Monte: %d" % left, 18.0 if _wide else 14.0, Tiles.TEXT)
 		if _offers("draw") or _sent == "draw":
