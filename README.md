@@ -65,7 +65,7 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 
 ## Créditos
 
-- Sons: Casino Audio, Impact Sounds, Interface Sounds e Music Jingles, de [Kenney](https://kenney.nl) (CC0 1.0); licenças do [Casino Audio](godot/sounds/License-casino-audio.txt), do [Impact Sounds](godot/sounds/License-impact-sounds.txt), do [Interface Sounds](godot/sounds/License-interface-sounds.txt) e do [Music Jingles](godot/sounds/License-music-jingles.txt).
+- Sons: Casino Audio, Impact Sounds, Interface Sounds, Music Jingles e RPG Audio, de [Kenney](https://kenney.nl) (CC0 1.0); licenças do [Casino Audio](godot/sounds/License-casino-audio.txt), do [Impact Sounds](godot/sounds/License-impact-sounds.txt), do [Interface Sounds](godot/sounds/License-interface-sounds.txt), do [Music Jingles](godot/sounds/License-music-jingles.txt) e do [RPG Audio](godot/sounds/License-rpg-audio.txt).
 - Lances de xadrez: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
 
 ## Criar um jogo

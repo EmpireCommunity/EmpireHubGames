@@ -14,6 +14,8 @@
 
 ### Changed
 
+- Cards slap the wood and calls land as paper; card, deal and draw sounds now start with the movement.
+
 - Captures and points no longer sound like casino chips.
 
 - The discard game has its name, "Duno - Last Card", in place of the working title.
