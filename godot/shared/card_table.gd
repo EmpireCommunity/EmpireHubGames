@@ -146,7 +146,7 @@ func _side_of(seat: int, seats: Array) -> String:
 func _name_of(seat: int, size: float, width: float, you := "Você") -> String:
 	if seat == _your_seat:
 		return you
-	var shown: String = _seats.get(seat, {}).get("name", "Lugar %d" % (seat + 1))
+	var shown: String = _names.get(seat, "Lugar %d" % (seat + 1))
 	shown = shown.replace("\n", " ")
 	var whole := shown.length() <= 32
 	shown = shown.left(32)

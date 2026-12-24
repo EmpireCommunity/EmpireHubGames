@@ -59,6 +59,7 @@ func _run() -> void:
 	_test_discard_hand()
 	await _test_discard_table()
 	await _test_discard_moments()
+	await _test_discard_review()
 	await _test_duplas_table()
 	_test_trays()
 	_test_ball_at_rest()
@@ -782,6 +783,32 @@ func _test_discard_moments() -> void:
 			"then what it costs: %s" % str(table._call_text.get("title")))
 	await create_timer(1.3).timeout
 	_check(seen == [2] and table._call_text.is_empty(), "then the table is at rest: %s" % str(seen))
+	table.queue_free()
+	await create_timer(0.2).timeout
+
+
+## A press dragged away plays nothing, and the end of the match closes the colour choice and is said.
+func _test_discard_review() -> void:
+	var made := _discard_scene()
+	var table: Node2D = made[0]
+	var sent: Array = made[1]
+	var hand := ["1-3", "wild"]
+	var turn := _truco_update(1, _discard_view(), _discard_secret(hand, hand))
+	table.apply_update(turn)
+	var felt := Vector2(20, 20)
+	for i in hand.size():
+		table._press_at(table._rests[i])
+		table._release_at(felt, false)
+	_check(sent.is_empty() and table._picking.is_empty(), "a press dragged away plays nothing: %s" % str(sent))
+
+	_tap_at(table, table._rests[1])
+	_check(table._picking == "wild", "the choice of colour is open")
+	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "forfeit",
+		"seats": [{"seat": 0, "outcome": "win", "score": null}, {"seat": 1, "outcome": "loss", "score": null}]}})))
+	_check(table._picking.is_empty() and table._buttons.is_empty(), "the end closes the choice")
+	_check(table._status()[0] == "Você venceu", "a forfeit is said, not the turn: %s" % table._status()[0])
+	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(hand, hand)))
+	_check(table._status()[0].begins_with("Sua vez"), "the next board starts over: %s" % table._status()[0])
 	table.queue_free()
 	await create_timer(0.2).timeout
 

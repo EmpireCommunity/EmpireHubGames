@@ -8,7 +8,7 @@ const HandLayout := preload("res://discard/hand_layout.gd")
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units.
 const WIDE := {
 	"size": Vector2(800, 500), "heart": Vector2(400, 172), "pile": Vector2(336, 166), "top": Vector2(462, 166),
-	"pile_card": 72.0, "top_card": 82.0, "colour": Vector2(400, 256), "status": Vector2(400, 296),
+	"pile_card": 72.0, "top_card": 82.0, "colour": Vector2(400, 260), "status": Vector2(400, 298),
 	"hand": Rect2(118, 318, 564, 176), "hand_card": 76.0, "call": Vector2(400, 162), "call_size": 68.0,
 	"chips": {"top": Rect2(318, 8, 164, 66), "left": Rect2(14, 140, 140, 78), "right": Rect2(646, 140, 140, 78),
 			"bottom": Rect2(318, 372, 164, 66)},
@@ -16,7 +16,7 @@ const WIDE := {
 }
 const SQUARE := {
 	"size": Vector2(500, 500), "heart": Vector2(250, 150), "pile": Vector2(200, 146), "top": Vector2(302, 146),
-	"pile_card": 60.0, "top_card": 70.0, "colour": Vector2(250, 222), "status": Vector2(250, 260),
+	"pile_card": 60.0, "top_card": 70.0, "colour": Vector2(250, 230), "status": Vector2(250, 266),
 	"hand": Rect2(6, 282, 488, 150), "hand_card": 64.0, "call": Vector2(250, 146), "call_size": 58.0,
 	"chips": {"top": Rect2(177, 6, 146, 66), "left": Rect2(6, 108, 100, 78), "right": Rect2(394, 108, 100, 78),
 			"bottom": Rect2(177, 326, 146, 66)},
@@ -72,6 +72,7 @@ func apply_update(message: Dictionary) -> void:
 
 	_cancel_input() # a press began on the hand that was: its index means nothing now
 	_seq = message["seq"]
+	_forget_result(_seq)
 	_settle_round += 1
 	_pending = false
 	_selected = -1
@@ -93,6 +94,13 @@ func apply_update(message: Dictionary) -> void:
 		forced = event["type"] == "draw" and event["forced"]
 	_later(at, _arrive.bind(after, legal, not _reduced))
 	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
+
+
+func apply_result(message: Dictionary) -> void:
+	_picking = ""
+	_selected = -1
+	super(message)
+	_refresh(false)
 
 
 func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
@@ -153,6 +161,7 @@ func _who(seat: int, what: String) -> String:
 
 
 func _show_deal(after: Dictionary) -> void:
+	_hide_call()
 	_clear_cards()
 	_under_top = ""
 	_plays += 1
@@ -243,10 +252,21 @@ func _show_last(seat: int) -> void:
 func _show_end(winner: int, hands: Array) -> void:
 	_shown["reveal"] = hands
 	_shown["winner"] = winner
-	var title := "Você venceu!" if winner == _your_seat else "%s venceu!" % _name_of(winner, 46.0, 220.0)
-	_show_call(title, "", GOLD_SOFT, _metrics["call"], _metrics["call_size"] * 0.7, not _reduced)
+	_title_winner(not _reduced)
 	_sounds.play("points")
 	_refresh(false)
+
+
+func _title_winner(motion: bool) -> void:
+	var winner: int = _shown["winner"]
+	var title := "Você venceu!" if winner == _your_seat else "%s venceu!" % _name_of(winner, 46.0, 220.0)
+	_show_call(title, "", GOLD_SOFT, _metrics["call"], _metrics["call_size"] * 0.7, motion)
+
+
+func _set_visible_area(area: Rect2) -> void:
+	super(area)
+	if not _shown.is_empty() and not _shown["reveal"].is_empty():
+		_title_winner(false)
 
 
 func _on_rejected() -> void:
@@ -378,12 +398,20 @@ func _press_at(at: Vector2) -> void:
 	super(at)
 	if not _pressed.is_empty() or not _can_act() or not _picking.is_empty():
 		return
-	for i in range(_hits.size() - 1, -1, -1):
-		if _hits[i]["rect"].has_point(at):
-			_pressed = "card%d" % _hits[i]["index"]
-			return
+	var index := _card_at(at)
+	if index >= 0:
+		_pressed = "card%d" % index
+		return
 	if _offer()["draw"] and _pile_rect().has_point(at):
 		_pressed = "pile"
+
+
+## The hand index of the card on top at `at`, -1 where there is none.
+func _card_at(at: Vector2) -> int:
+	for i in range(_hits.size() - 1, -1, -1):
+		if _hits[i]["rect"].has_point(at):
+			return _hits[i]["index"]
+	return -1
 
 
 func _release_at(at: Vector2, canceled: bool) -> void:
@@ -397,8 +425,8 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 		return
 	var index := _pressed.substr(4).to_int()
 	_pressed = ""
-	if canceled or not _can_act():
-		return
+	if canceled or not _can_act() or _card_at(at) != index:
+		return # dragged away: the person backed out
 	var card: String = _shown["hand"][index]
 	if not _offer()["play"].has(card):
 		return
@@ -469,7 +497,7 @@ func _draw_pile(canvas: Node2D) -> void:
 		canvas.draw_texture_rect(baked["texture"], Rect2(spot - size / 2.0, size), false)
 	if not _offer().is_empty() and _offer()["draw"]:
 		_panel(canvas, Rect2(at - size / 2.0, size).grow(6.0), Color(TURN, 0.1), TURN, 3)
-	_tag(canvas, at + Vector2(0, size.y / 2.0 + 14.0), "Monte %d" % left, PANEL, TEXT)
+	_tag(canvas, at + Vector2(0, size.y / 2.0 + 8.0), "Monte %d" % left, PANEL, TEXT)
 
 
 ## The colour in force, by its symbol and its name: it is not always the colour of the card on top.
@@ -488,14 +516,15 @@ func _draw_colour(canvas: Node2D) -> void:
 ## Two arrows round the middle, the way play goes: 1 goes to the right first, which is counterclockwise. With
 ## two players it makes no difference and nothing is drawn.
 func _draw_direction(canvas: Node2D) -> void:
-	if _shown["players"].size() < 3:
+	if _shown["players"].filter(func(player: Dictionary) -> bool: return not player["out"]).size() < 3:
 		return
 	var middle: Vector2 = _metrics["heart"]
 	var radius: float = absf(_metrics["top"].x - _metrics["pile"].x) / 2.0 + _metrics["top_card"] * 0.7
 	var turn := -1.0 if _shown["direction"] == 1 else 1.0
-	for start: float in [-0.5, PI - 0.5]:
-		var from := start if turn > 0.0 else start + 1.0
-		var to := from + 1.0 * turn
+	# Both arcs reach higher than low: their lower tips stay clear of the pile's label.
+	for arc: Vector2 in [Vector2(-0.7, 0.2), Vector2(PI - 0.2, PI + 0.7)]:
+		var from := arc.x if turn > 0.0 else arc.y
+		var to := arc.y if turn > 0.0 else arc.x
 		canvas.draw_arc(middle, radius, from, to, 24, Color(GOLD, 0.65), 4.0, true)
 		var tip := middle + Vector2(cos(to), sin(to)) * radius
 		var along := Vector2(-sin(to), cos(to)) * turn
@@ -506,7 +535,7 @@ func _draw_direction(canvas: Node2D) -> void:
 
 func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var seat: int = player["seat"]
-	var turn: bool = _shown["turn"] == seat and not player["out"]
+	var turn: bool = _shown["turn"] == seat and not player["out"] and _result.is_empty()
 	var alpha := 1.0 if _connected(seat) and not player["out"] else 0.5
 	_panel(canvas, box, Color(INK, 0.86 * alpha), TURN if turn else Color.TRANSPARENT, 3 if turn else 0)
 	var middle := box.get_center().x
@@ -520,9 +549,10 @@ func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	elif player["cards"] == 1:
 		note = "ÚLTIMA!"
 	if not player["out"]:
-		var width := 20.0
+		var low := box.size.y < 80.0 # the note below needs the room
+		var width := 16.0 if low else 20.0
 		var size := CardView.size_of(width)
-		var spot := Vector2(middle - 24.0, box.position.y + 28.0)
+		var spot := Vector2(middle - 24.0, box.position.y + (24.0 if low else 28.0))
 		var baked: Dictionary = _art.face("", width)
 		canvas.draw_texture_rect(baked["texture"], Rect2(spot, size), false, Color(1, 1, 1, alpha))
 		_text(canvas, Vector2(middle + 14.0, spot.y + size.y / 2.0), str(player["cards"]), 24.0,
@@ -530,7 +560,7 @@ func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	if not note.is_empty():
 		var y := minf(box.end.y - 10.0, box.position.y + 66.0)
 		if note == "ÚLTIMA!":
-			_tag(canvas, Vector2(middle, y), note, DANGER, TEXT, 13.0)
+			_tag(canvas, Vector2(middle, y), note, DANGER, TEXT, 12.0)
 		else:
 			_text(canvas, Vector2(middle, y), note, 14.0, Color(MUTED, alpha))
 
@@ -541,7 +571,7 @@ func _draw_over(canvas: Node2D) -> void:
 	if not _offer().is_empty() and not _shown["drawn_card"].is_empty():
 		for i: int in _rests:
 			if _shown["hand"][i] == _shown["drawn_card"]:
-				_tag(canvas, _rests[i] - Vector2(0, CardView.size_of(_metrics["hand_card"]).y / 2.0 + 4.0),
+				_tag(canvas, _rests[i] - Vector2(0, CardView.size_of(_nodes[_hand_id(i)].width).y / 2.0 + 4.0),
 						"comprada", GOLD, INK, 14.0)
 				break
 	var said := _status()
@@ -596,8 +626,12 @@ func _status() -> Array:
 		if _selected >= 0:
 			return ["Toque de novo para jogar", true]
 		return ["Sua vez: jogue %s" % _wanted(), true]
+	if not _shown["reveal"].is_empty():
+		return ["", false] # the title and the hands say it
+	if not _result.is_empty():
+		return [_winner(19.0, 180.0), false]
 	var turn: int = _shown["turn"]
-	if turn < 0 or _pending or not _shown["reveal"].is_empty():
+	if turn < 0 or _pending:
 		return ["", false]
 	if turn == _your_seat:
 		return ["Sua vez", true]
