@@ -530,9 +530,12 @@ func _unnotify(canvas: CanvasItem, round_id: int) -> void:
 func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
 	if _notice.is_empty():
 		return
-	var half := Vector2(_text_width(_notice, 19.0) / 2.0 + 14.0, 19.0)
+	var size := 19.0
+	while size > 13.0 and _text_width(_notice, size) > _design_size().x - 48.0:
+		size -= 1.0 # a long sentence keeps clear of the table's edges
+	var half := Vector2(_text_width(_notice, size) / 2.0 + 14.0, 19.0)
 	_panel(canvas, Rect2(at - half, half * 2.0), Color(Palette.INK, 0.92))
-	_text(canvas, at, _notice, 19.0, Palette.TEXT)
+	_text(canvas, at, _notice, size, Palette.TEXT)
 
 
 func _panel(canvas: CanvasItem, rect: Rect2, fill: Color, border := Color.TRANSPARENT, border_width := 0) -> void:
