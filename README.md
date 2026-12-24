@@ -7,7 +7,7 @@ Os jogos do EmpireHub: dominó, damas e sinuca. No workspace do Hub, este reposi
 
 ## Projeto Godot
 
-`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas de dominó, de damas, de sinuca e de ludo, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem ou fonte; os únicos arquivos são os sons. O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
+`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas de dominó, de damas, de sinuca, de xadrez e de ludo, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem ou fonte; os únicos arquivos são os sons. O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
 
 ```bash
 mkdir -p build/web
@@ -21,17 +21,18 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 |---|---|
 | `godot/main.gd` | Carregador: troca de cena a cada `load` |
 | `godot/baked.gd` | O que não se mexe (mesa, tabuleiro) desenhado uma vez numa textura e redesenhado só ao mudar de tamanho. O projeto usa `low_processor_mode`: um quadro só é desenhado quando algo muda |
-| `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente e texto), os sons (`sounds.gd`) e a paleta |
+| `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente, texto e relógios), o tabuleiro 8x8 de damas e xadrez (`board.gd`, `board_geometry.gd`), os sons (`sounds.gd`) e a paleta |
 | `godot/shared/cards.gd`, `card_view.gd` | As cartas de baralho e do jogo de descarte, desenhadas em código e guardadas em textura uma vez por tamanho |
 | `godot/truco/` | Cena do truco, 1 x 1 e duplas: mão, vira e manilha, vazas, valor da mão, pedidos de aumento, mão de onze e de ferro, carta coberta. A base das mesas de cartas (lugares, cartas em movimento, botões, chamada) está em `shared/card_table.gd` |
 | `godot/pool/` | Cena da sinuca: mira, guia, força, efeito, caçapa indicada, bola na mão, lupa, a reprodução dos trajetos do servidor, a faixa das bolas (e, na Bola 9 e na brasileira, faltas ou pontos e a bola da vez), o aviso de falta e a mira do outro jogador (`preview`). As bolas são um shader (`ball.gdshader`). A guia é só desenho: o cliente não simula física |
 | `godot/bridge/` | Cliente da ponte e leitura das mensagens; mensagem malformada é ignorada |
 | `godot/domino/` | Cena do dominó: corrente, mão, monte, lugares, animações; no modo Duplas, o placar de cada dupla e o fim de cada mão (`duplas.gd`; os lugares em `seats.gd`, parceiro à frente). Peças (`tile_view.gd`) e mesa (`board.gd`) são desenhadas em código; cada face é guardada em textura (`tile_art.gd`) |
-| `godot/checkers/` | Cena das damas, para os três modos: tabuleiro virado para quem joga, escolha do caminho, capturadas, animações. A moldura é desenhada em código e as peças são um shader (`disc.gdshader`) |
+| `godot/checkers/` | Cena das damas, para os três modos: tabuleiro virado para quem joga, escolha do caminho, capturadas, animações. O tabuleiro é o de `shared/board.gd` e as peças são um shader (`disc.gdshader`) |
+| `godot/chess/` | Cena do xadrez, para os dois modos: tabuleiro virado para quem joga, casas permitidas, último lance, xeque, peças perdidas de cada lado, escolha na promoção, roque e en passant animados e os dois relógios. As peças são desenhadas em código (`piece.gd`) |
 | `godot/ludo/` | Cena do ludo, para os dois modos: tabuleiro virado para o seu quintal ficar embaixo à esquerda, peões distinguidos também por símbolo, peões na mesma casa lado a lado, casas seguras marcadas, destaque dos que podem andar e de onde cairiam, e o dado |
 | `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho, da orientação, da bola fantasma, dos trajetos e do toque até a intenção: `godot --headless --path godot --import` (num checkout novo, para os sons) e `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
 | `godot/sounds/` | Os sons das mesas, com licenças e `assets.lock.json`; vêm do EmpireAssets por `tools/sounds.sh`, sem edição (quem toca é `shared/sounds.gd`) |
-| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool` e `rules/chess` (fora do export) |
+| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool`, `rules/chess` e `rules/discard` (fora do export) |
 
 Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório com `python3 -m http.server --bind 127.0.0.1` e abra `http://127.0.0.1:8000/godot/dev/`.
 
@@ -43,6 +44,7 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 - `rules/checkers`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](rules/checkers/README.md)).
 - `rules/pool`: sinuca, modos `bola-8`, `bola-9` e `regra-brasileira`; a tacada é simulada no servidor ([mesa, física e regras](rules/pool/README.md)).
 - `rules/chess`: xadrez, modos `xadrez` e `xadrez-relampago` ([regras e uso do chess.js](rules/chess/README.md)).
+- `rules/discard`: o jogo de descarte (título provisório Última Carta), modo `descarte`, de 2 a 4 lugares ([regras](rules/discard/README.md)).
 
 ## Criar um jogo
 
