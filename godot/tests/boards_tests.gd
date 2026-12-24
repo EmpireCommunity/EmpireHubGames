@@ -97,6 +97,12 @@ static func _ludo_die(root: Node, check: Callable) -> void:
 				"a throw rests on the server's face: %d" % table._die.value)
 	table.apply_update({"seq": 2, "view": view, "animate": false, "secret": null, "events": [
 			{"type": "roll", "seat": 0, "value": 6}, {"type": "move", "seat": 0, "pawn": 0, "from": -1, "to": 0}]})
+	table.apply_update({"seq": 3, "view": view, "animate": true, "secret": null, "events": [
+			{"type": "roll", "seat": 1, "value": 3}, {"type": "pass", "seat": 1, "reason": "no_move"}]})
+	table._refresh(false) # the phone is turned while the throw runs
+	check.call(table._note.contains("3"), "a turned phone keeps what was rolled in words: %s" % table._note)
+	table.apply_update({"seq": 4, "view": view, "animate": false, "secret": null, "events": [
+			{"type": "roll", "seat": 0, "value": 6}, {"type": "move", "seat": 0, "pawn": 0, "from": -1, "to": 0}]})
 	check.call(table._die.value == 6 and table._note == "Tirou 6: jogue de novo",
 			"the extra roll is said: %d %s" % [table._die.value, table._note])
 	table.queue_free()
