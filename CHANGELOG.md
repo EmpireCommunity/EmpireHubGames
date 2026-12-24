@@ -4,6 +4,10 @@
 
 ### Changed
 
+- Domino: the table says whose turn it is ("Sua vez", "Vez de …", what to do when nothing fits), who won and why a tap
+  did nothing; a watcher sees the name of the bottom seat. The result says who went out or why the table closed, shows
+  the tiles and pips left in every mode, waits for the last tile and closes with a tap. New hands are dealt in motion,
+  the pairs' points rise at their score, a phone uses its height, and the back of a tile no longer reads as a card.
 - Inter (700, Latin and Latin Extended) is the font of every table, with digits of one width; Godot's own font stays
   behind it for what it lacks. The smallest text on a table is 13 px.
 

@@ -22,7 +22,7 @@ static func teams_in_order(teams: Array, bottom_seat: int) -> Array:
 ## who is whoever went out; ignored when the table is blocked.
 static func headline(reason: String, knock: String, who: String) -> String:
 	if reason == "blocked":
-		return "Jogo travado"
+		return "Mesa fechada"
 	return "%s bateu%s" % [who, KNOCKS.get(knock, "")]
 
 
