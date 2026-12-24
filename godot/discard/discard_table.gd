@@ -74,6 +74,8 @@ func apply_update(message: Dictionary) -> void:
 		_end = {"seq": message["seq"], "reveal": after["reveal"], "winner": after["winner"]}
 	elif message["seq"] == _end.get("seq"):
 		after.merge({"reveal": _end["reveal"], "winner": _end["winner"]}, true)
+	else:
+		_end = {} # another board: a number that comes round again must not bring the hands back
 	var legal: Dictionary = secret.get("legal", {})
 
 	_cancel_input() # a press began on the hand that was: its index means nothing now

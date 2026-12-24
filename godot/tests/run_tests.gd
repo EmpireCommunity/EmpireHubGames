@@ -892,6 +892,8 @@ func _test_discard_end() -> void:
 			"and stay when the board is sent again")
 	table.apply_update(_truco_update(3, _discard_view(), _discard_secret(["1-3"])))
 	_check(table._shown["reveal"].is_empty() and table._call_text.is_empty(), "the next match starts clean")
+	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(["1-3"])))
+	_check(table._shown["reveal"].is_empty(), "also if its count comes round to the old one")
 	table.queue_free()
 	await create_timer(0.2).timeout
 
