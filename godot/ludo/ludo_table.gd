@@ -34,6 +34,8 @@ var _view := {}
 var _turns := 0
 var _nodes := {} # "seat:pawn" -> Pawn
 var _die := Die.new()
+var _face := 0 # the last number the server sent: where the die rests
+var _names := {} # seat -> the last name seen there, kept when a player leaves
 var _motion: Tween
 var _busy := false # the last update is still being shown
 var _note := ""
@@ -51,6 +53,12 @@ func _ready() -> void:
 	_underlay.draw.connect(_draw_underlay)
 	_overlay.draw.connect(_draw_overlay)
 	super()
+
+
+func apply_table(message: Dictionary) -> void:
+	for entry: Dictionary in message["seats"]:
+		_names[entry["seat"]] = entry["name"]
+	super(message)
 
 
 func _design_size() -> Vector2:
@@ -77,6 +85,11 @@ func apply_update(message: Dictionary) -> void:
 		return
 	var events := Model.events(message["events"])
 	_stop_motion()
+	for event: Dictionary in events:
+		if event["type"] == "roll":
+			_face = event["value"]
+	if view["die"] > 0:
+		_face = view["die"]
 	_seq = message["seq"]
 	_view = view
 	_legal = []
@@ -107,7 +120,7 @@ func apply_update(message: Dictionary) -> void:
 func _on_settled() -> void:
 	_busy = false
 	_place_die()
-	_die_colour_of_turn()
+	_die_at_rest()
 	_redraw()
 
 
@@ -119,7 +132,7 @@ func _refresh(_animate: bool) -> void:
 	if not _view.is_empty():
 		_turns = _turns_of_view()
 		_busy = false
-		_die_colour_of_turn()
+		_die_at_rest()
 		_arrange(0.0)
 	_place_board()
 	_redraw()
@@ -267,27 +280,26 @@ func _stop_motion() -> void:
 		_motion.kill()
 		_motion = null
 	_sounds.hush()
+	_die.value = _face # a roll cut short must not leave a passing face
 
 
 func _die_scale() -> float:
 	return _metrics["side"] / Die.SIDE
 
 
-func _die_colour_of_turn() -> void:
+## The colour of whoever plays now, showing the last number.
+func _die_at_rest() -> void:
 	var turn := Model.player(_view["players"], _view["turn"])
 	if not turn.is_empty():
 		_die.colour = turn["colour"]
-	if _view["die"] > 0:
-		_die.value = _view["die"]
+	_die.value = _face
 
 
 ## Without motion: the last number rolled and why a turn passed.
 func _show_still(events: Array) -> void:
-	_die_colour_of_turn()
+	_die_at_rest()
 	for event: Dictionary in events:
-		if event["type"] == "roll":
-			_die.value = event["value"]
-		elif event["type"] == "pass":
+		if event["type"] == "pass":
 			_note = PASSED[event["reason"]]
 
 
@@ -310,9 +322,10 @@ func _play(events: Array) -> float:
 			node.scale = Vector2.ONE * (places[key]["radius"] / Pawn.RADIUS)
 	if events.is_empty():
 		_arrange(SETTLE)
-		_die_colour_of_turn()
+		_die_at_rest()
 		return SETTLE
 	_motion = create_tween()
+	var catching := false # the pawns taken by one move fly home together
 	for event: Dictionary in events:
 		var player := Model.player(_view["players"], event["seat"])
 		if player.is_empty():
@@ -332,13 +345,16 @@ func _play(events: Array) -> float:
 				if not _nodes.has(key) or victim.is_empty():
 					continue
 				var node: Node2D = _nodes[key]
-				_motion.tween_callback(func() -> void: node.z_index = 4)
-				_motion.tween_property(node, "position", _yard_spot(victim["colour"], event["pawn"]), HOME_AGAIN) \
+				node.z_index = 4
+				var flight := _motion.parallel() if catching else _motion
+				flight.tween_property(node, "position", _yard_spot(victim["colour"], event["pawn"]), HOME_AGAIN) \
 						.set_trans(Tween.TRANS_QUAD)
 				_motion.parallel().tween_property(node, "scale",
 						Vector2.ONE * (_metrics["cell"] * 0.62 / Pawn.RADIUS), HOME_AGAIN)
-				_sounds.play("capture", duration)
-				duration += HOME_AGAIN
+				if not catching:
+					_sounds.play("capture", duration)
+					duration += HOME_AGAIN
+				catching = true
 			"pass":
 				_motion.tween_callback(_say.bind(PASSED[event["reason"]]))
 			"eliminated":
@@ -395,9 +411,9 @@ func _draw_underlay() -> void:
 			_underlay.draw_rect(Rect2(middle - Vector2.ONE * cell * 3.0, Vector2.ONE * cell * 6.0).grow(-2.0),
 					Palette.TURN, false, maxf(3.0, cell * 0.18))
 		# Whose colour this is. A name is typed by a person: it is drawn as plain text.
-		var name_text: String = _seats.get(player["seat"], {}).get("name", "")
+		var name_text: String = _names.get(player["seat"], "")
 		if player["out"]:
-			name_text = "%s (saiu)" % name_text.left(10)
+			name_text = "Saiu" if name_text.is_empty() else "%s (saiu)" % name_text.left(10)
 		var size := cell * 0.62
 		while name_text.length() > 1 and _text_width(name_text, size) > cell * 4.6:
 			name_text = name_text.left(-2) + "…"
@@ -458,7 +474,7 @@ func _offers() -> Array:
 
 # --- input --------------------------------------------------------------------
 
-## The die rolls; a pawn, or the place it would reach, moves it. Cells are small on a phone, so the nearest wins.
+## The die rolls; a pawn, or the place it would reach, moves it.
 func _press_at(at: Vector2) -> void:
 	if not _can_act() or _busy:
 		return
@@ -468,16 +484,33 @@ func _press_at(at: Vector2) -> void:
 			_emit_intent({"type": "roll"})
 			_redraw()
 		return
+	var best := _pawn_at(at)
+	if best >= 0:
+		_emit_intent({"type": "move", "pawn": best})
+		_redraw()
+
+
+## The pawn a tap means, or -1. Cells are small on a phone, so the nearest wins; but a tap on a pawn that can move is
+## that pawn, even when another one would land there.
+func _pawn_at(at: Vector2) -> int:
+	var cell: float = _metrics["cell"]
 	var places: Dictionary = _layout()["pawns"]
+	var offers := _offers()
 	var best := -1
-	var nearest: float = _metrics["cell"] * 1.4
-	for offer: Dictionary in _offers():
+	var nearest := cell * 0.75
+	for offer: Dictionary in offers:
+		var away: float = at.distance_to(places[offer["key"]]["at"])
+		if away < nearest:
+			nearest = away
+			best = offer["pawn"]
+	if best >= 0:
+		return best
+	nearest = cell * 1.4
+	for offer: Dictionary in offers:
 		var away: float = at.distance_to(places[offer["key"]]["at"])
 		if offer["to"] >= 0:
 			away = minf(away, at.distance_to(offer["at"]))
 		if away < nearest:
 			nearest = away
 			best = offer["pawn"]
-	if best >= 0:
-		_emit_intent({"type": "move", "pawn": best})
-		_redraw()
+	return best

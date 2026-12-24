@@ -141,6 +141,28 @@ func _test_ludo_table() -> void:
 	var pawns: Dictionary = table._layout()["pawns"]
 	_check(pawns["0:0"]["at"].distance_to(pawns["0:1"]["at"]) > table._metrics["cell"] * 0.3,
 			"two pawns on one cell stand apart")
+	# Pawns at 4 and 10 with a six: the second stands where the first would land.
+	view.merge({"phase": "move", "die": 6, "turn": 0}, true)
+	view["players"][0]["pawns"] = [4, 10, -1, -1]
+	update.merge({"seq": 5, "view": view,
+		"secret": {"view": null, "legal": {"roll": false, "pawns": [0, 1]}}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._press_at(table._cell_center(0, 10))
+	_check(sent.back() == {"type": "move", "pawn": 1}, "a tap on a pawn is that pawn: %s" % str(sent.back()))
+
+	view.merge({"phase": "roll", "die": null, "turn": 1}, true)
+	update.merge({"seq": 6, "view": view, "secret": null, "animate": true,
+		"events": [{"type": "roll", "seat": 0, "value": 2}, {"type": "pass", "seat": 0, "reason": "no_move"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	await create_timer(0.2).timeout
+	table._refresh(false)
+	_check(table._die.value == 2, "a roll cut by a resize rests on the number rolled: %d" % table._die.value)
+	update.merge({"seq": 7, "events": [{"type": "roll", "seat": 1, "value": 5}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	await create_timer(0.2).timeout
+	update.merge({"seq": 8, "animate": false, "events": []}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._die.value == 5, "and so does one cut by a resync: %d" % table._die.value)
 	_check(errors.is_empty(), "nothing failed on the way")
 	table.queue_free()
 	await create_timer(0.3).timeout
