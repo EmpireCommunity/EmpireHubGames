@@ -1,6 +1,6 @@
 # EmpireHubGames
 
-Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo e Duno - Last Card, um jogo de cartas de descarte. No workspace do Hub, este repositório é o submodule `source/apps/EmpireGames`.
+Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo, capote e Duno - Last Card, um jogo de cartas de descarte. No workspace do Hub, este repositório é o submodule `source/apps/EmpireGames`.
 
 - `rules/`: as regras, em TypeScript, executadas só no servidor.
 - `godot/`: as mesas, um único projeto Godot exportado para a web, que o Hub abre num `iframe`.
@@ -15,11 +15,12 @@ Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo e Duno - Last
 | Truco Paulista | 2 ou 4 | 1 x 1 (`paulista`), duplas (`paulista-duplas`) | `rules/truco/` | `godot/truco/` |
 | Xadrez | 2 | Xadrez (`xadrez`), Relâmpago (`xadrez-relampago`) | `rules/chess/` | `godot/chess/` |
 | Ludo | 2 a 4 | Ludo (`ludo`), Ludo rápido (`ludo-rapido`) | `rules/ludo/` | `godot/ludo/` |
+| Capote | 2 a 6 | Capote (`capote`) | `rules/capote/` | `godot/capote/` |
 | Duno - Last Card | 2 a 4 | Descarte (`descarte`) | `rules/discard/` | `godot/discard/` |
 
 ## Projeto Godot
 
-`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas dos sete jogos, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem ou fonte; os únicos arquivos são os sons. O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
+`godot/` é o único projeto Godot (4.8-stable, renderizador Compatibility, exportação web sem threads). Tem as mesas dos oito jogos, dirigidas só pela ponte do hub (`window.EmpireBridge`, `contracts.md` seção 8): o jogo desenha `view`, `events` e `secret`, envia intenções e a mira de quem joga (`preview`) e avisa quando a animação acaba (`animated`), sem decidir regra; tudo é desenhado em código e em shaders, sem arquivos de imagem; os únicos arquivos são os sons e a fonte (Inter). O CI (`.github/workflows/godot-export.yml`) roda os testes, exporta o projeto, confere o limite de tamanho (`index.pck` até 2 MiB, download comprimido até 12 MiB), faz a varredura de segredos e, só em push na `main`, guarda o build como artefato. Localmente:
 
 ```bash
 mkdir -p build/web
@@ -33,8 +34,9 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 |---|---|
 | `godot/main.gd` | Carregador: troca de cena a cada `load` |
 | `godot/baked.gd` | O que não se mexe (mesa, tabuleiro) desenhado uma vez numa textura e redesenhado só ao mudar de tamanho. O projeto usa `low_processor_mode`: um quadro só é desenhado quando algo muda |
-| `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente, texto e relógios), o tabuleiro 8x8 de damas e xadrez (`board.gd`, `board_geometry.gd`), os sons (`sounds.gd`) e a paleta |
+| `godot/shared/` | A base das mesas (`game_table.gd`: composição larga e alta, toque, intenção pendente, texto e relógios), a fonte das mesas (`fonts.gd`, carregada antes de qualquer cena), o tabuleiro 8x8 de damas e xadrez (`board.gd`, `board_geometry.gd`), os sons (`sounds.gd`) e a paleta |
 | `godot/shared/cards.gd`, `card_view.gd` | As cartas de baralho e do jogo de descarte, desenhadas em código e guardadas em textura uma vez por tamanho |
+| `godot/fonts/` | Inter 700 recortada para latim e latim estendido (48 KB), com a licença e o `assets.lock.json`; vem do EmpireAssets por `tools/font.sh`. O que ela não tem cai na fonte do próprio Godot |
 | `godot/truco/` | Cena do truco, 1 x 1 e duplas: mão, vira e manilha, vazas, valor da mão, pedidos de aumento, mão de onze e de ferro, carta coberta. A base das mesas de cartas (lugares, cartas em movimento, botões, chamada) está em `shared/card_table.gd` |
 | `godot/capote/` | Cena do capote, de 2 a 6 lugares: palpites de 0 a 3 vazas, a vaza no meio, o que cada lugar fez contra o que disse e os erros. |
 | `godot/discard/` | Cena de Duno - Last Card, o jogo de descarte, de 2 a 4 lugares: a mão em fileiras de qualquer tamanho, monte e descarte, a cor em jogo e o sentido, a escolha de cor do curinga, compra e passe, o aviso de última carta e as mãos abertas no fim |
@@ -46,7 +48,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/ludo/` | Cena do ludo, para os dois modos: tabuleiro virado para o seu quintal ficar embaixo à esquerda, peões distinguidos também por símbolo, peões na mesma casa lado a lado, casas seguras marcadas, destaque dos que podem andar e de onde cairiam, o dado e, no fim, quem venceu |
 | `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho, da orientação, da bola fantasma, dos trajetos e do toque até a intenção: `godot --headless --path godot --import` (num checkout novo, para os sons) e `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
 | `godot/sounds/` | Os sons das mesas, com licenças e `assets.lock.json`; vêm do EmpireAssets por `tools/sounds.sh`, sem edição (quem toca é `shared/sounds.gd`) |
-| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool`, `rules/truco`, `rules/chess`, `rules/ludo` e `rules/discard` (fora do export) |
+| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool`, `rules/truco`, `rules/chess`, `rules/ludo`, `rules/capote` e `rules/discard` (fora do export) |
 
 Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório com `python3 -m http.server --bind 127.0.0.1` e abra `http://127.0.0.1:8000/godot/dev/`.
 
@@ -60,12 +62,13 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 - `rules/truco`: Truco Paulista, modos `paulista` e `paulista-duplas` ([regras](rules/truco/README.md)).
 - `rules/chess`: xadrez, modos `xadrez` e `xadrez-relampago` ([regras e uso do chess.js](rules/chess/README.md)).
 - `rules/ludo`: modos `ludo` e `ludo-rapido`, de 2 a 4 lugares; o dado é rolado no servidor ([regras](rules/ludo/README.md)).
-- `rules/capote`: palpite de vazas com o baralho do truco, de 2 a 6 lugares, ainda sem mesa ([regras](rules/capote/README.md)).
+- `rules/capote`: palpite de vazas com o baralho do truco, de 2 a 6 lugares ([regras](rules/capote/README.md)).
 - `rules/discard`: Duno - Last Card, o jogo de descarte, modo `descarte`, de 2 a 4 lugares ([regras](rules/discard/README.md)).
 
 ## Créditos
 
 - Sons: Casino Audio e Impact Sounds, de [Kenney](https://kenney.nl) (CC0 1.0); licenças do [Casino Audio](godot/sounds/License-casino-audio.txt) e do [Impact Sounds](godot/sounds/License-impact-sounds.txt).
+- Fonte das mesas: [Inter](https://github.com/rsms/inter), dos autores do projeto Inter (OFL 1.1); [licença](godot/fonts/License-inter.txt).
 - Lances de xadrez: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
 
 ## Criar um jogo

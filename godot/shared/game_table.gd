@@ -14,7 +14,7 @@ const CLOCK := Vector2(92, 34)
 const LOW_MS := 20_000 # a clock below this warns
 # What ended a match the board itself does not show ending, by the reason of the hub's result.
 const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
-const LEAST_PIXELS := 12 # of any text
+const LEAST_PIXELS := 13 # of any text
 
 var _seq := 0
 var _your_seat: Variant = null
@@ -38,7 +38,8 @@ var _turn_at := -1 # ticks of that moment, -1 when nothing runs
 
 func _ready() -> void:
 	_bold.base_font = ThemeDB.fallback_font
-	_bold.variation_embolden = 0.8
+	# Digits of one width, so that a clock does not shift as it counts.
+	_bold.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 	add_child(_sounds)
 	get_viewport().size_changed.connect(_resize)
 	_resize()
@@ -317,7 +318,7 @@ func _text(canvas: CanvasItem, at: Vector2, text: String, size: float, color: Co
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
-## A text's size on screen: never under 12 px, however small the table is drawn.
+## A text's size on screen: never under 13 px, however small the table is drawn.
 func _pixels(size: float) -> int:
 	return maxi(LEAST_PIXELS, roundi(size * scale.x))
 

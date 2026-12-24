@@ -36,7 +36,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	# Headless starts at 100 x 100, where the 12 px floor of any text would cut every name. Square, as it was.
+	# Headless starts at 100 x 100, where the 13 px floor of any text would cut every name. Square, as it was.
 	root.size = Vector2i(800, 800)
 	_test_messages()
 	_test_model()
@@ -159,7 +159,7 @@ func _test_reading() -> void:
 	table.apply_result(won)
 	_check(table._status()[0] == "Você venceu", "truco says who won: " + table._status()[0])
 	table.scale = Vector2.ONE * 0.5
-	_check(table._pixels(13.0) == 12 and table._pixels(40.0) == 20, "no text under 12 px")
+	_check(table._pixels(13.0) == 13 and table._pixels(40.0) == 20, "no text under 13 px")
 	table.scale = Vector2.ONE # the names as on a 390 px phone
 	var lines: PackedStringArray = table._name_lines(1, 17.0, 74.0)
 	_check(lines.size() == 1, "a short name stays on one line: %s" % str(lines))

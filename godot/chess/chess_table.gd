@@ -339,6 +339,12 @@ func _square_rect(square: int, inset: float) -> Rect2:
 	return Rect2(_center(square) - Vector2.ONE * cell / 2.0, Vector2.ONE * cell).grow(-cell * inset)
 
 
+## The colour of the last move on a square: the one that shows on its wood.
+static func _last_mark(square: int) -> Color:
+	# a1 is 0 and dark, seen from either side.
+	return Palette.LAST if (square % 8 + square / 8) % 2 == 0 else Palette.LAST_ON_LIGHT
+
+
 ## The squares the chosen piece may go to.
 func _offered() -> Array:
 	return Model.targets(_legal, _selected) if _selected >= 0 and _can_act() else []
@@ -350,8 +356,9 @@ func _draw_underlay() -> void:
 	_draw_notes()
 	var cell: float = _metrics["cell"]
 	for square: int in _view["last"]:
-		_underlay.draw_rect(_square_rect(square, 0.0), Color(Palette.LAST, 0.35))
-		_underlay.draw_rect(_square_rect(square, 0.04), Palette.LAST, false, cell * 0.065)
+		var mark := _last_mark(square)
+		_underlay.draw_rect(_square_rect(square, 0.0), Color(mark, 0.35))
+		_underlay.draw_rect(_square_rect(square, 0.04), mark, false, cell * 0.065)
 	var check: int = _view["check"]
 	if check >= 0:
 		_underlay.draw_rect(_square_rect(check, 0.0), Color(CHECK, 0.8))

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Inter (700, Latin and Latin Extended) is the font of every table, with digits of one width; Godot's own font stays
+  behind it for what it lacks. The smallest text on a table is 13 px.
+
+### Fixed
+
+- Chess: the last move shows on the light squares too, in violet.
+
 ### Added
 
 - Capote table (`godot/capote`), 2 to 6 seats: bids of 0 to 3, the trick in the middle, each seat's tricks against its
@@ -36,13 +45,13 @@
   the eleven and iron hands and covered cards, in three compositions (upright, square and wide frames).
 - Cards drawn in code for truco and the discard game (`godot/shared/cards.gd`, `card_view.gd`): French faces with a large
   index and suits told apart by shape, the back, and the discard faces with leaf, drop, sun and flame. No image file.
-- Discard table (`godot/discard`, working title Última Carta), 2 to 4 seats: the hand in rows however long it grows, the
+- Discard table (`godot/discard`, Duno - Last Card), 2 to 4 seats: the hand in rows however long it grows, the
   colour in play and the direction, the colour choice for a wild, drawing and passing, the last card call and every hand
   shown at the end. Drawn in code.
 - Chess table (`godot/chess`), for Xadrez and Relâmpago: pieces drawn in code, the board turned to whoever plays black,
   legal squares, the last move, the king in check, the pieces each side lost, a choice of piece on promotion, castling and
   en passant animated, and both bank clocks at their ends of the board.
-- Rules of the discard game (`rules/discard`, working title Última Carta), with a recorded match for the table.
+- Rules of the discard game (`rules/discard`, Duno - Last Card), with a recorded match for the table.
 - Chess rules (`rules/chess`): `xadrez` and `xadrez-relampago`, with recorded matches for the table on the development
   page, which now also replays a whole match.
 - Ludo table (`godot/ludo`), for Ludo and Ludo rápido: the board turned so that yours is the bottom left yard, pawns told
