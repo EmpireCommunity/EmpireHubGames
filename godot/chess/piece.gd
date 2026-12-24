@@ -6,8 +6,8 @@ extends Node2D
 const SQUARE := 136.0 # picture pixels to one square
 const SIZE := Vector2(160, 272)
 const FOOT := Vector2(80, 212) # the middle of the foot in its cell
-const SHADE_SIZE := Vector2(272, 204)
-const SHADE_FOOT := Vector2(80, 102)
+const SHADE_SIZE := Vector2(136, 102) # piece-shadows.png is at half the resolution
+const SHADE_FOOT := Vector2(40, 51)
 const ORDER := "kqrbnp" # the columns; white in the first row, black in the second
 const SINK := 0.02 # of a square: the foot below the middle
 const RISE := 18.0 # table units a piece in hand stands off the wood
@@ -54,9 +54,9 @@ static func scale_for(cell: float) -> Vector2:
 ## The shadow of a piece on the square of side `cell` centred on `center`, the piece `high` units off the wood.
 static func draw_shade(canvas: CanvasItem, center: Vector2, cell: float, which: String, high := 0.0) -> void:
 	var unit := cell / SQUARE
-	var at := center + Vector2(0, SINK * cell) - SHADE_FOOT * unit + Vector2(0.65, 0.61) * high
+	var at := center + Vector2(0, SINK * cell) - SHADE_FOOT * 2.0 * unit + Vector2(0.65, 0.61) * high
 	var source := Rect2(Vector2(SHADE_SIZE.x * ORDER.find(which.to_lower()), 0), SHADE_SIZE)
-	canvas.draw_texture_rect_region(_shades, Rect2(at, SHADE_SIZE * unit), source)
+	canvas.draw_texture_rect_region(_shades, Rect2(at, SHADE_SIZE * 2.0 * unit), source)
 
 
 static func draw_body(canvas: CanvasItem, center: Vector2, cell: float, which: String, high := 0.0) -> void:
