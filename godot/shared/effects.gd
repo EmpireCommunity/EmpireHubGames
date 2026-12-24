@@ -18,7 +18,7 @@ const FADE := 0.25 # the last part of a life, as a share of it
 const ENDS := ["win", "loss", "tie"]
 const FLECKS := 12
 const HOP := 0.45 # seconds of the winning piece in the air
-const LEAST_PIXELS := 13
+const LEAST_PIXELS := 13 # of the page, not of the canvas: a phone has two or three of the canvas for each
 
 ## The hub's light quality, for a weak phone: the lamp and the flying diamonds are not drawn.
 static var light := false
@@ -229,9 +229,10 @@ func _banner(options: Dictionary, colour: Color, phase: Vector2, grown := 1.0) -
 func _words(at: Vector2, text: String, size: float, colour: Color, alpha: float, grown := 1.0) -> void:
 	var line := text.replace("\n", " ")
 	var unit := get_global_transform_with_canvas().get_scale().x
-	var pixels := maxi(LEAST_PIXELS, roundi(size * unit))
+	var least := ceili(LEAST_PIXELS * DisplayServer.screen_get_scale())
+	var pixels := maxi(least, roundi(size * unit))
 	var room := get_viewport_rect().size.x - 48.0
-	while pixels > LEAST_PIXELS and _width(line, pixels) > room:
+	while pixels > least and _width(line, pixels) > room:
 		pixels -= 1
 	while line.length() > 2 and _width(line, pixels) > room:
 		line = line.trim_suffix("…").left(-1) + "…"

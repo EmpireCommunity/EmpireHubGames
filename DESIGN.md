@@ -85,6 +85,22 @@ A curva é `cubic-bezier(.16, 1, .3, 1)`: chega rápido e assenta devagar. Traje
 O nome entra já cortado na largura, como em `_winner(34, largura)`: numa frase longa demais, o corte cairia no verbo.
 O fim toca um som só: `win`, `loss` ou `tie`, sem `points` junto.
 
+### Light quality
+
+O hub pode pedir `quality: "light"` para um celular fraco. Sem o campo, vale a alta. A troca é na hora.
+
+- **Menos pixels:** no máximo 1,5 do canvas para cada um da página. O texto continua nítido.
+- **Efeitos:** a vitória fica sem a luz e sem os losangos. Anel, palavras, peça que salta e som continuam.
+
+| Quadros por segundo, tela de densidade 3 | Alta | Leve |
+|---|---|---|
+| Vitória | 12,0 | 40,2 |
+| Tacada da sinuca | 7,1 | 18,1 |
+| Cartas do Duno | 7,0 | 7,2 |
+
+Medido no Chromium com a CPU 6 vezes mais lenta e gráficos por software, que exageram o custo dos pixels: a GPU de um celular
+não sofre tanto. Não verificado em celular de verdade. Limitar a 30 quadros não ajudou e ficou de fora.
+
 ### Reduced motion and mute
 
 Nada se desloca, treme nem se repete; as mesmas palavras e marcas aparecem no lugar. O som continua. O mudo cala tudo e
