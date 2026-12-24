@@ -60,6 +60,7 @@ var _promoting: Array = [] # the promotions of the pawn being moved, while this 
 var _sent := {} # move waiting for the server
 var _dragged := false # the sent piece already stands at its destination
 var _ending := Ending.new()
+var _thrown := false # the paper of the end was thrown
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _taken_square := -1 # where a move shown without motion took a piece, marked until the next update
 var _over_square := -1 # the offered square under a dragged piece
@@ -81,6 +82,15 @@ func _ready() -> void:
 func before_update(message: Dictionary) -> void:
 	super(message)
 	_ending.stop()
+	_thrown = false
+
+
+## A new size or a turned phone changes the room and where the paper lies: it is thrown again, at rest and silent.
+func _resize() -> void:
+	_ending.stop()
+	super()
+	if _thrown:
+		_throw_end(_settle_round, false, false)
 
 
 ## The clocks are the only thing that moves on its own: redraw when the second shown changes, not every frame.
@@ -195,7 +205,7 @@ func _play_end() -> void:
 		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round, not _reduced))
 
 
-func _throw_end(round_id: int, motion: bool) -> void:
+func _throw_end(round_id: int, motion: bool, heard := true) -> void:
 	if round_id != _settle_round or _result.is_empty():
 		return
 	var outcome := "" # "" while only watching
@@ -212,8 +222,9 @@ func _throw_end(round_id: int, motion: bool) -> void:
 	# No "others": a neighbour pushed off its square would change the position that decided the match.
 	var options := {"piece": piece, "small": _end_reason(), "motion": motion,
 			"room": _design_size().x - 40.0, "reach": Vector2(0.45, 0.7) * cell}
-	if not _replayed:
+	if heard and not _replayed:
 		options["sound"] = _sounds.play
+	_thrown = true
 	_ending.play(moment, _end_words(outcome), _end_at(), options)
 	_redraw()
 
@@ -266,6 +277,7 @@ func _refresh(_animate: bool) -> void:
 		return
 	_flipped = _plays_black()
 	_busy = false
+	_dragged = false # a piece dropped and not yet answered is back on its square
 	_sync_pieces({}, false)
 	_redraw()
 	_ending.place(_end_at())
@@ -399,9 +411,11 @@ func _land(mover: Node2D, square: int, becomes: String) -> void:
 	mover.z_index = _depth(square)
 	if becomes != "." and becomes != mover.piece:
 		mover.piece = becomes
-		var rest := mover.scale
-		mover.scale = rest * 1.25
-		_feedback_tween(mover).tween_property(mover, "scale", rest, 0.18)
+		# No pop on the move that ends the match: the paper takes the size it finds as the piece's own.
+		if not _turn_seats.is_empty():
+			var rest := mover.scale
+			mover.scale = rest * 1.25
+			_feedback_tween(mover).tween_property(mover, "scale", rest, 0.18)
 	_redraw()
 
 
