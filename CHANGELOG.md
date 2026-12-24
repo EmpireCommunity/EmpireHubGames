@@ -13,12 +13,17 @@
 
 ### Added
 
+- One family of table sounds for the eight games: new names for dealing, card, piece, last seconds, call,
+  refused, button, end of round, win, loss and tie, levelled per file, with priorities when all voices are busy.
+
 - Capote table (`godot/capote`), 2 to 6 seats: bids of 0 to 3, the trick in the middle, each seat's tricks against its
   bid and its errors, and the word at the end of a hand and of who is out.
 - Capote rules (`rules/capote`): bid your tricks and pay the difference, with the truco deck, 2 to 6 seats, with a
   recorded match for the development page. `rules/truco` now exports its deck and card order.
 
 ### Changed
+
+- Captures and points no longer sound like casino chips.
 
 - The discard game has its name, "Duno - Last Card", in place of the working title.
 - Chess and checkers on a narrow canvas: a thin frame and squares of 44 px on a 360 px phone.
