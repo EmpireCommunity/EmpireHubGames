@@ -20,17 +20,14 @@ const FLECKS := 12
 const HOP := 0.45 # seconds of the winning piece in the air
 const LEAST_PIXELS := 13
 
-var _table: Node2D # a game_table.gd: its reduced motion and its sounds
+var _table: Node2D # a game_table.gd: its reduced motion, its sounds and its font
 var _shown: Array[Dictionary] = [] # {moment, at, age, options, rest}; below zero, an age still waits
-var _font := FontVariation.new()
 var _lamp := _radial(Color(1, 0.94, 0.78, 0.42), Color(1, 0.94, 0.78, 0))
-var _dusk := _radial(Color(Palette.INK, 0.1), Color(Palette.INK, 0.8))
+var _dusk := _radial(Color(Palette.INK, 0.1), Color(Palette.INK, 0.6))
 
 
 func _init(table: Node2D) -> void:
 	_table = table
-	_font.base_font = ThemeDB.fallback_font
-	_font.variation_embolden = 0.8
 	z_index = 15 # over the pieces and the buttons, under the big call of the card tables
 	set_process(false)
 
@@ -240,13 +237,13 @@ func _words(at: Vector2, text: String, size: float, colour: Color, alpha: float,
 	box.set_corner_radius_all(6)
 	var panel := Vector2(_width(line, pixels) + pixels, pixels * 1.6)
 	draw_style_box(box, Rect2(-panel / 2.0, panel))
-	draw_string(_font, Vector2(-_width(line, pixels) / 2.0, (_font.get_ascent(pixels) - _font.get_descent(pixels)) / 2.0),
+	draw_string(_table._bold, Vector2(-_width(line, pixels) / 2.0, (_table._bold.get_ascent(pixels) - _table._bold.get_descent(pixels)) / 2.0),
 			line, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels, Color(colour, alpha))
 	draw_set_transform(Vector2.ZERO)
 
 
 func _width(text: String, pixels: int) -> float:
-	return _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
+	return _table._bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
 
 
 static func _radial(middle: Color, edge: Color) -> GradientTexture2D:

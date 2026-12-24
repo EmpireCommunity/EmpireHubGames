@@ -19,6 +19,8 @@
   marked on the table; the iron hand plays the card that was tapped; a watcher reads who took each trick.
 - Card tables: the felt is a smooth light, a name of one word is cut instead of broken in two, and a free seat is
   "Cadeira".
+- Pool: the end of a match (effect, sound and `animated`) waits for the last shot to stop; the winner is no longer
+  celebrated before the ball drops.
 - Chess: the last move shows on the light squares too, in violet.
 - The end of a match has one effect and one sound on every table (win, loss or tie, by your own outcome), after the
   last move is at rest; a snapshot of a match already over shows none. Chess, checkers and ludo lose their own chime.
