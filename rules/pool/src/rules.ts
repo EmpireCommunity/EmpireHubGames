@@ -64,14 +64,21 @@ function conclude({ state, winner }: Settled, reason: MatchResult["reason"]): Po
 
 function shoot(state: PoolState, intent: ShotIntent, ctx: RulesContext): Step {
   const seat = state.turn;
-  const { angle, power, spin } = intent;
+  const { angle, power, spin, calledPocket } = intent;
   const simulation = simulate(state.balls, { angle, power, spin });
-  const settled = modeOf(state).settle(state, simulation, intent.calledPocket, ctx);
+  const settled = modeOf(state).settle(state, simulation, calledPocket, ctx);
 
   const events: PoolEvent[] = [
-    { type: "shot", seat, durationMs: simulation.durationMs, tracks: simulation.tracks },
+    {
+      type: "shot",
+      seat,
+      durationMs: simulation.durationMs,
+      tracks: simulation.tracks,
+      ...(calledPocket !== undefined && { calledPocket }),
+    },
   ];
   if (settled.foul) events.push({ type: "foul", seat, code: settled.foul });
+  if (settled.state.decider && !state.decider) events.push({ type: "tiebreak", seat: settled.state.turn });
   // Every shot is a new turn, even for who keeps the table: a full clock once the balls have stopped.
   return { state: conclude(settled, "normal"), events, newTurn: { delayMs: Math.min(simulation.durationMs, MAX_DELAY_MS) } };
 }
@@ -143,6 +150,7 @@ export const rules: GameRules<PoolState, PoolPublicView, null, PoolEvent, PoolLe
       ballInHand,
       groups: groups && groups.map((entry) => ({ ...entry })),
       scores: state.seats.map((seat) => ({ seat, score: modeOf(state).score(state, seat) })),
+      ...(state.ended && { ended: state.ended }),
       ...modeOf(state).view?.(state),
     };
   },

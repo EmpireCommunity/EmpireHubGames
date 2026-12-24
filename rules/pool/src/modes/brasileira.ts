@@ -85,10 +85,12 @@ function foulOf(state: PoolState, shot: Simulation): FoulCode | null {
 }
 
 /** Ends the match when it is decided; a tie after the last ball goes to the black alone (article 9). */
-function close(state: PoolState, ctx: RulesContext): Settled["winner"] | PoolState {
+function close(state: PoolState, ctx: RulesContext): PoolState | Seat | null {
   const [first, second] = state.points!;
   const lead = first!.score - second!.score;
   const leader = lead > 0 ? first!.seat : second!.seat;
+  // In the decider any point decides, by a pot or by a foul; a miss leaves the score level.
+  if (state.decider) return lead === 0 ? null : leader;
   if (objectBalls(state.balls).length > 0) {
     const limit = DECIDED[ballOn(state)];
     return limit !== undefined && Math.abs(lead) > limit ? leader : null;
@@ -100,7 +102,8 @@ function close(state: PoolState, ctx: RulesContext): Settled["winner"] | PoolSta
     // The cue ball is in hand, so wherever it lies does not count.
     balls: respot(state.balls.filter((ball) => ball.n !== 0), [7]),
     turn: state.seats[ctx.randomInt(2)]!,
-    breaking: true,
+    breaking: false,
+    decider: true,
     stage: "start",
     ballInHand: "d",
     retakes: 0,
@@ -147,8 +150,10 @@ function settle(state: PoolState, shot: Simulation, _calledPocket: number | unde
   }
 
   const closed = close(next, ctx);
-  if (closed !== null && typeof closed === "object") return { state: closed, foul, winner: null };
-  return { state: next, foul, winner: closed };
+  if (closed === null) return { state: next, foul, winner: null };
+  if (typeof closed === "object") return { state: closed, foul, winner: null };
+  const ended = state.decider || objectBalls(next.balls).length === 0 ? "cleared" : "points";
+  return { state: { ...next, ended }, foul, winner: closed };
 }
 
 export const brasileira: PoolMode = {
