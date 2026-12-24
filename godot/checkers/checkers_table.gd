@@ -222,6 +222,7 @@ func _refresh(_animate: bool) -> void:
 		return
 	_flipped = _match_seat != null and _view["black"] == _match_seat
 	_busy = false
+	_dragged = false # a piece dropped and not yet answered is back on its square
 	_sync_pieces({}, false)
 	_auto_select()
 	_redraw()
@@ -350,7 +351,8 @@ func _land(mover: Node2D, square: int, becomes: String) -> void:
 	mover.z_index = _depth(square)
 	var crowned: bool = becomes == becomes.to_upper() and not mover.king
 	mover.set_look(mover.side, becomes == becomes.to_upper())
-	if crowned:
+	# No pop on the move that ends the match: the paper takes the size it finds as the piece's own.
+	if crowned and not _turn_seats.is_empty():
 		var rest := mover.scale
 		mover.scale = rest * 1.25
 		_feedback_tween(mover).tween_property(mover, "scale", rest, 0.18)
