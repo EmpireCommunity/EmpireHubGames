@@ -6,6 +6,13 @@ extends "res://shared/game_table.gd"
 const Wood := preload("res://shared/wood/wood.gd")
 const Ending := preload("res://shared/wood/ending.gd")
 
+const TALL_HIGH := [540.0, 760.0] # the least and the most height upright
+# Direction A (DESIGN.md): violet for what you may choose, orange for the last move, brick for what warns.
+const LAST := Color("c5480f")
+const RING := 0.43 # radius of a ring, in squares
+const RING_WIDTH := 0.065
+const DOT := 0.16
+
 var _metrics: Dictionary = {}
 var _view := {}
 var _flipped := false
@@ -29,6 +36,46 @@ func before_update(message: Dictionary) -> void:
 ## No yellow line: your sheet says whose turn it is.
 func _turn_spot() -> Vector2:
 	return Vector2.INF
+
+
+## Sets _metrics to the composition that fits and returns its size. Upright, the height follows the canvas: the board
+## in the middle, the pieces taken hugging it, the sheet at the foot.
+func _board_design(wide: Dictionary, tall: Dictionary) -> Vector2:
+	if _wide:
+		_metrics = wide
+		return _metrics["size"]
+	var canvas := get_viewport_rect().size
+	var high := clampf(380.0 * canvas.y / maxf(canvas.x, 1.0), TALL_HIGH[0], TALL_HIGH[1])
+	_metrics = tall.duplicate()
+	_metrics["size"] = Vector2(380, high)
+	var board: float = _metrics["cell"] * 8.0
+	var top := maxf(80.0, roundf((high - board) / 2.0) - 4.0)
+	_metrics["origin"] = Vector2(4, top)
+	_metrics["top"] = Vector2(22, top - 16.0)
+	_metrics["bottom"] = Vector2(22, top + board + 20.0)
+	var sheet := 64.0 if high >= 600.0 else 48.0
+	_metrics["sheet"] = Rect2(6, high - sheet - 6.0, 368, sheet)
+	return _metrics["size"]
+
+
+## A ring round a square's middle, under its piece.
+func _ring(canvas: CanvasItem, center: Vector2, colour: Color, heavy := 1.0) -> void:
+	var cell: float = _metrics["cell"]
+	canvas.draw_circle(center, cell * RING, colour, false, cell * RING_WIDTH * heavy, true)
+
+
+## Where a move sent and not yet answered goes.
+func _dashed_ring(canvas: CanvasItem, center: Vector2) -> void:
+	var cell: float = _metrics["cell"]
+	for i in 8:
+		canvas.draw_arc(center, cell * RING, TAU * i / 8.0, TAU * (i + 0.55) / 8.0, 8, Wood.CHOICE, cell * RING_WIDTH, true)
+
+
+## A cross where a move nobody saw took a piece.
+func _cross_out(canvas: CanvasItem, center: Vector2) -> void:
+	var reach: Vector2 = Vector2.ONE * float(_metrics["cell"]) * 0.3
+	for flip: Vector2 in [Vector2.ONE, Vector2(-1, 1)]:
+		canvas.draw_line(center - reach * flip, center + reach * flip, Wood.BRICK, float(_metrics["cell"]) * 0.08, true)
 
 
 ## The colour at the bottom of the screen.
@@ -124,6 +171,32 @@ func _clock_said(seat: int) -> Array:
 	var seconds := ceili(ms / 1000.0)
 	var low := ms < LOW_MS
 	return [("! " if low else "") + "%d:%02d" % [seconds / 60, seconds % 60], low]
+
+
+## The other player's slips and your sheet. `note` says what counts for a seat beside its name ([text, warns], or []
+## for nothing), `icon` draws the far colour on the name slip, `small` is the sheet's second line. Who only watches reads
+## the near player's name on the sheet, framed while it moves. Once the match ended the paper of the end says it all.
+func _draw_seats(canvas: CanvasItem, note: Callable, icon: Callable, small: String) -> void:
+	var bottom := _bottom_side()
+	var near: int = _view["white" if bottom == "w" else "black"]
+	var far: int = _view["black" if bottom == "w" else "white"]
+	_draw_far(canvas, far, note.call(far), icon)
+	if not _result.is_empty() or _view.get("end", "") != "":
+		return
+	var beat := _pulse if _your_seat != null and near == _your_seat else 1.0
+	_draw_sheet(canvas, _sheet_lines(near, far, small), note.call(near), _turn_seats.has(near) and near != _match_seat,
+			beat)
+
+
+## What the sheet says while the match goes: the line in large, the one in small ("" for none).
+func _sheet_lines(near: int, far: int, small: String) -> Array:
+	if _match_seat == null or not [_view["white"], _view["black"]].has(_match_seat):
+		return [_seat_label(near, 22.0, 150.0), small]
+	if _turn_seats.is_empty():
+		return ["", small]
+	if _turn_seats.has(_match_seat):
+		return ["Sua vez", small]
+	return ["Vez de " + _seat_label(far if near == _match_seat else near, 22.0, 100.0), small]
 
 
 ## The other player's name on a slip, a picture of their colour beside it (`icon`, drawn on the slip), and on a second

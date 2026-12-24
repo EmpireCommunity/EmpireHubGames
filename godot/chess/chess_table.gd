@@ -19,18 +19,12 @@ const TALL := {
 	"top_step": Vector2(15, 0), "bottom_step": Vector2(15, 0), "row": 15, "icon": 24.0, "name": Rect2(10, 8, 170, 30),
 	"clock": Rect2(286, 8, 84, 30),
 }
-const TALL_HIGH := [540.0, 760.0] # the least and the most height upright
 const LOST_MAX := 15
 const TITLES := {"xadrez-relampago": "Relâmpago: 3 min + 2 s por jogada"}
 const ENDS := {
 	"mate": ["Xeque-mate", ""], "stalemate": ["Empate", "rei afogado"], "material": ["Empate", "material insuficiente"],
 	"repetition": ["Empate", "posição repetida 3×"], "fifty": ["Empate", "regra dos 50 lances"],
 }
-# Direction A (DESIGN.md): violet for what you may choose, orange for the last move, brick for check.
-const LAST := Color("c5480f")
-const RING := 0.43 # radius of a ring, in squares
-const RING_WIDTH := 0.065
-const DOT := 0.16
 const DRAG_START := 8.0
 # Weight, never effects (hub42/a, "Motion"): the taken piece is lifted off first and laid on the table; the taker
 # lands, starting a little later.
@@ -86,21 +80,7 @@ func apply_result(message: Dictionary) -> void:
 
 
 func _design_size() -> Vector2:
-	if _wide:
-		_metrics = WIDE
-		return _metrics["size"]
-	var canvas := get_viewport_rect().size
-	var high := clampf(380.0 * canvas.y / maxf(canvas.x, 1.0), TALL_HIGH[0], TALL_HIGH[1])
-	_metrics = TALL.duplicate()
-	_metrics["size"] = Vector2(380, high)
-	var board: float = _metrics["cell"] * 8.0
-	var top := maxf(80.0, roundf((high - board) / 2.0) - 4.0)
-	_metrics["origin"] = Vector2(4, top)
-	_metrics["top"] = Vector2(22, top - 16.0)
-	_metrics["bottom"] = Vector2(22, top + board + 20.0)
-	var sheet := 64.0 if high >= 600.0 else 48.0
-	_metrics["sheet"] = Rect2(6, high - sheet - 6.0, 368, sheet)
-	return _metrics["size"]
+	return _board_design(WIDE, TALL)
 
 
 func _set_visible_area(area: Rect2) -> void:
@@ -380,45 +360,35 @@ func _draw_underlay() -> void:
 	_draw_slips()
 	var cell: float = _metrics["cell"]
 	for square: int in _view["last"]:
-		_ring(square, LAST)
+		_ring(_underlay, _center(square), LAST)
 	var check: int = _view["check"]
 	if check >= 0:
 		_underlay.draw_rect(_square_rect(check, 0.0), Color(Wood.BRICK, 0.55))
-		_ring(check, Wood.BRICK, 1.4)
+		_ring(_underlay, _center(check), Wood.BRICK, 1.4)
 	if _view["end"] == "stalemate":
 		var stuck := _stalemated_king()
 		if stuck >= 0:
-			_ring(stuck, Wood.CHOICE, 1.6)
+			_ring(_underlay, _center(stuck), Wood.CHOICE, 1.6)
 	if _taken_square >= 0:
-		var reach: Vector2 = Vector2.ONE * cell * 0.4
-		for flip: Vector2 in [Vector2.ONE, Vector2(-1, 1)]:
-			_underlay.draw_line(_center(_taken_square) - reach * flip, _center(_taken_square) + reach * flip,
-					Wood.BRICK, cell * 0.08, true)
+		_cross_out(_underlay, _center(_taken_square))
 	# A move sent and not yet answered keeps its square and where it goes.
 	if not _sent.is_empty():
-		_ring(_sent["from"], Wood.CHOICE)
+		_ring(_underlay, _center(_sent["from"]), Wood.CHOICE)
 		if not _dragged:
-			for i in 8:
-				_underlay.draw_arc(_center(_sent["to"]), cell * RING, TAU * i / 8.0, TAU * (i + 0.55) / 8.0, 8,
-						Wood.CHOICE, cell * RING_WIDTH, true)
+			_dashed_ring(_underlay, _center(_sent["to"]))
 	if _busy:
 		return
 	if _selected >= 0 and _can_act():
-		_ring(_selected, Wood.CHOICE)
+		_ring(_underlay, _center(_selected), Wood.CHOICE)
 	if _over_square >= 0:
 		_underlay.draw_rect(_square_rect(_over_square, 0.0), Color(Wood.CHOICE, 0.45))
 	for square: int in _offered():
 		# En passant lands on an empty square and takes all the same.
 		var takes: bool = _view["board"][square] != "." or _takes_in_passing(_selected, square)
 		if takes:
-			_ring(square, Wood.CHOICE, 1.4)
+			_ring(_underlay, _center(square), Wood.CHOICE, 1.4)
 		else:
 			_underlay.draw_circle(_center(square), cell * DOT, Wood.CHOICE, true, -1.0, true)
-
-
-func _ring(square: int, colour: Color, heavy := 1.0) -> void:
-	var cell: float = _metrics["cell"]
-	_underlay.draw_circle(_center(square), cell * RING, colour, false, cell * RING_WIDTH * heavy, true)
 
 
 ## The king of whoever has no move: the side that did not move last.
@@ -435,30 +405,11 @@ func _takes_in_passing(from: int, to: int) -> bool:
 	return _view["board"][from].to_lower() == "p" and from % 8 != to % 8
 
 
-## What the sheet says while the match goes: the line in large, the one in small ("" for none).
-func _said() -> Array:
-	var seat: int = _view["white" if _bottom_side() == "w" else "black"]
-	var small: String = "Xeque" if _view["check"] >= 0 and not _busy else TITLES.get(_view["mode"], "")
-	if _match_seat == null or not [_view["white"], _view["black"]].has(_match_seat):
-		return [_seat_label(seat, 22.0, 150.0), small]
-	if _turn_seats.is_empty():
-		return ["", small]
-	if _turn_seats.has(_match_seat):
-		return ["Sua vez", small]
-	return ["Vez de " + _seat_label(_view["black" if _view["white"] == _match_seat else "white"], 22.0, 100.0), small]
-
-
-## The other player's slips and your sheet. Who only watches reads the near player's name there, framed while it moves.
 func _draw_slips() -> void:
-	var bottom := _bottom_side()
-	var near: int = _view["white" if bottom == "w" else "black"]
-	var far: int = _view["black" if bottom == "w" else "white"]
-	_draw_far(_underlay, far, _clock_said(far), func(at: Vector2) -> void:
-		Piece.draw_piece(_underlay, at + Vector2(0, 3), 26.0, "p" if bottom == "w" else "P"))
-	if not _result.is_empty() or _view["end"] != "":
-		return # the paper of the end says it; no sheet left with a clock alone
-	var beat := _pulse if _your_seat != null and near == _your_seat else 1.0
-	_draw_sheet(_underlay, _said(), _clock_said(near), _turn_seats.has(near) and near != _match_seat, beat)
+	var colour := "p" if _bottom_side() == "w" else "P"
+	_draw_seats(_underlay, _clock_said, func(at: Vector2) -> void:
+		Piece.draw_piece(_underlay, at + Vector2(0, 3), 26.0, colour),
+		"Xeque" if _view["check"] >= 0 and not _busy else TITLES.get(_view["mode"], ""))
 
 
 func _draw_piles() -> void:
