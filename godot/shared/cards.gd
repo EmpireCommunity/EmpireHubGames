@@ -24,13 +24,6 @@ const GOLD_SOFT := Color("f0d77a")
 const CREAM := Color("fbf6e6")
 const INK := Color("14101c")
 
-# The court figures (res://art, CREDITS.md there): four greys that take the suit's colour. The black suits take a
-# pale violet, as their own ink would swallow the drawing.
-const FIGURES := {"J": preload("res://art/jack.png"), "Q": preload("res://art/queen.png"),
-		"K": preload("res://art/king.png")}
-const FIGURE_SCALE := 48.0 / 304.0 # card units per pixel of the art: the king, the widest, fills the field
-const TINT_RED := Color("ff6b72")
-const TINT_BLACK := Color("b6aee0")
 
 ## The four colours of the discard game, in the order of the contract: leaf, drop, sun, flame.
 const COLOURS := [Color("17794a"), Color("2457b8"), Color("e07b10"), Color("b9322a")]
@@ -142,8 +135,6 @@ static func _french(canvas: CanvasItem, rank: String, suit: String, pixels: floa
 	var ink: Color = RED if suit == "d" or suit == "h" else BLACK
 	_plate(canvas, PAPER, EDGE, 2.0)
 	match rank:
-		"J", "Q", "K":
-			_court(canvas, rank, suit, ink)
 		"A":
 			canvas.draw_arc(Vector2(55, 82), 33.0, 0.0, TAU, 48, GOLD, 3.0, true)
 			symbol(canvas, suit, Vector2(55, 82), 42.0, ink)
@@ -153,20 +144,6 @@ static func _french(canvas: CanvasItem, rank: String, suit: String, pixels: floa
 	var size := 36.0 if rank.length() > 1 else 44.0
 	_word(canvas, Vector2(22, 27), rank, size, ink, pixels)
 	symbol(canvas, suit, Vector2(22, 60), 24.0, ink)
-
-
-## Jack, queen and king: a gold framed field with the suit at its head and the figure standing at its foot.
-static func _court(canvas: CanvasItem, rank: String, suit: String, ink: Color) -> void:
-	var field := Rect2(42, 22, 50, 106)
-	_round(canvas, field, 8.0, Color(GOLD, 0.16))
-	_outline(canvas, field, 8.0, GOLD, 2.5)
-	symbol(canvas, suit, Vector2(67, 39), 22.0, ink)
-	# One scale for the three, so that the king stays the broadest.
-	var art: Texture2D = FIGURES[rank]
-	var size := art.get_size() * FIGURE_SCALE
-	var foot := Vector2(field.get_center().x, field.end.y - 1.5)
-	canvas.draw_texture_rect(art, Rect2(foot - Vector2(size.x / 2.0, size.y), size), false,
-			TINT_RED if ink == RED else TINT_BLACK)
 
 
 static func _back(canvas: CanvasItem) -> void:

@@ -78,14 +78,13 @@ static func _truco_iron_card(runner: SceneTree) -> void:
 ## The pill is silent while the end effect says the same words; a snapshot has no effect, so it speaks at once.
 static func _end_said_once(runner: SceneTree) -> void:
 	for live: bool in [true, false]:
-		var capote: Node2D = load("res://capote/capote.tscn").instantiate()
-		runner.root.add_child(capote)
-		capote.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
-		capote.before_update({"animate": live})
-		capote.apply_result(_won())
-		var quiet: bool = capote._quiet
+		var duno: Node2D = runner._discard_scene()[0]
+		duno.apply_table({"yourSeat": 0, "turnSeats": [], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+		duno.before_update({"animate": live})
+		duno.apply_result(_won())
+		var quiet: bool = duno._quiet
 		runner._check(quiet == live, "the pill is quiet %s while the effect runs, not %s" % [live, quiet])
-		capote.queue_free()
+		duno.queue_free()
 	await runner.process_frame
 
 
@@ -150,6 +149,7 @@ static func _paper_says_it(runner: SceneTree) -> void:
 			runner._truco_secret(null)))
 	runner._check(truco._paper_words.is_empty(), "no paper before the result")
 	truco.apply_result(_won())
+	runner._check(truco._ending_due, "the sheet stays silent from the result on")
 	runner._check(truco._paper_words.get("title") == "Você venceu!", "the paper says it: %s" % str(truco._paper_words))
 	truco.apply_update(runner._truco_update(2, runner._truco_view(), runner._truco_secret(null)))
 	runner._check(truco._paper_words.is_empty(), "and goes with the next match")
