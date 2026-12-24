@@ -36,6 +36,7 @@ const CardsTests := preload("res://tests/cards_tests.gd")
 const DiscardTests := preload("res://tests/discard_tests.gd")
 const CapoteTests := preload("res://tests/capote_tests.gd")
 const EffectsTests := preload("res://tests/effects_tests.gd")
+const WoodEndingTests := preload("res://tests/wood_ending_tests.gd")
 const PoolEndTests := preload("res://tests/pool_end_tests.gd")
 
 var _failures := 0
@@ -83,6 +84,8 @@ func _run() -> void:
 	_test_shot_sounds()
 	SoundTests.run(root, _check)
 	PoolEndTests.run(root, _check)
+	for failure in WoodEndingTests.run(root):
+		_check(false, failure)
 	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
