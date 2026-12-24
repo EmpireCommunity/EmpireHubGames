@@ -614,7 +614,7 @@ func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 	for i in lines.size():
 		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 17.0, Color(TEXT, alpha))
 	# The cards they still hold, as backs.
-	var back := 18.0
+	var back := 16.0 # small enough to leave the note clear of the foot
 	var size := CardView.size_of(back)
 	var y := box.position.y + 26.0 + NAME_STEP * (lines.size() - 1)
 	var baked: Dictionary = _art.face("", back)
@@ -627,7 +627,7 @@ func _draw_chip(canvas: Node2D, seat: int, cards: int, box: Rect2, side: String)
 	if won:
 		note = "venceu"
 	if not note.is_empty():
-		_text(canvas, Vector2(middle, box.end.y - 10.0), note, 14.0, Color(GOLD_SOFT, alpha))
+		_text(canvas, Vector2(middle, box.end.y - 13.0), note, 14.0, Color(GOLD_SOFT, alpha))
 
 
 func _turn_of(seat: int) -> bool:
