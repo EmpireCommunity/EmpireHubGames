@@ -11,8 +11,6 @@
 
 O que mudou: nas figuras, as cores (uma por posto: violeta, vermelho, dourado), o corte num busto só e o naipe apagado; na
 madeira, a cor e a luz, assadas numa imagem só.
-Até sair do jogo, `courts.png` é de [Playing Cards](https://opengameart.org/content/playing-cards-0), de Iron Star Media, CC BY 3.0,
-com cores trocadas e recortada.
 
 ## As imagens geradas
 
