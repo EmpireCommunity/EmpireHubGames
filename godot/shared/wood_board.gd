@@ -6,6 +6,8 @@ const Wood := preload("res://shared/wood/wood.gd")
 
 const TILE := 128.0 # picture pixels to one square
 const FRAME_SHADE := Color(0.75, 0.75, 0.75)
+const EDGE_SHADE := Color(0.45, 0.42, 0.42)
+const THICK := 0.07 # squares
 const LIT := Color(1, 0.95, 0.85, 0.35)
 const SHADE := Color(0.08, 0.04, 0.02, 0.45)
 
@@ -48,7 +50,10 @@ func _draw() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	var squares := Rect2(origin, Vector2.ONE * cell * 8.0)
 	var outer := frame()
-	Wood.shadow(self, outer, 7.0)
+	# The board has thickness: its front face shows under the frame, away from the window.
+	var front := Rect2(outer.position + Vector2(0, outer.size.y), Vector2(outer.size.x, maxf(3.0, cell * THICK)))
+	Wood.shadow(self, outer.merge(front), 7.0)
+	draw_texture_rect_region(_walnut, front, Rect2(Vector2.ZERO, front.size / cell * TILE), EDGE_SHADE)
 	draw_texture_rect_region(_walnut, outer, Rect2(Vector2.ZERO, outer.size / cell * TILE), FRAME_SHADE)
 	_bevel(outer, LIT, SHADE, 1.5)
 	for row in 8:

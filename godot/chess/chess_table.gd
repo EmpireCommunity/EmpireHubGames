@@ -11,7 +11,7 @@ const Ending := preload("res://shared/wood/ending.gd")
 # Safe areas. WIDE: the board in the middle, what was taken at its left, the other player's slips and your sheet at its
 # right. Upright, the height follows the canvas (_design_size).
 const WIDE := {
-	"size": Vector2(800, 510), "origin": Vector2(164.8, 19.8), "cell": 58.8, "rim": 0.3,
+	"size": Vector2(800, 510), "origin": Vector2(164.8, 18.0), "cell": 58.8, "rim": 0.3,
 	"top": Vector2(108, 52), "top_step": Vector2(0, 17), "bottom": Vector2(52, 476), "bottom_step": Vector2(0, -17),
 	"icon": 30.0, "name": Rect2(660, 24, 132, 34), "clock": Rect2(660, 66, 84, 32), "sheet": Rect2(656, 420, 140, 80),
 }
@@ -59,7 +59,6 @@ var _promoting: Array = [] # the promotions of the pawn being moved, while this 
 var _sent := {} # move waiting for the server
 var _dragged := false # the sent piece already stands at its destination
 var _ending := Ending.new()
-var _paper_up := false # the paper of the end says how it ended
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _taken_square := -1 # where a move shown without motion took a piece, marked until the next update
 var _over_square := -1 # the offered square under a dragged piece
@@ -81,7 +80,6 @@ func _ready() -> void:
 func before_update(message: Dictionary) -> void:
 	super(message)
 	_ending.stop()
-	_paper_up = false
 
 
 ## The clocks are the only thing that moves on its own: redraw when the second shown changes, not every frame.
@@ -215,7 +213,6 @@ func _throw_end(round_id: int, motion: bool) -> void:
 			"room": _design_size().x - 40.0, "reach": Vector2(0.45, 0.7) * cell}
 	if not _replayed:
 		options["sound"] = _sounds.play
-	_paper_up = true
 	_ending.play(moment, _end_words(outcome), _end_at(), options)
 	_redraw()
 
@@ -511,21 +508,13 @@ func _takes_in_passing(from: int, to: int) -> bool:
 	return _view["board"][from].to_lower() == "p" and from % 8 != to % 8
 
 
-## What the sheet says: the line in large, the one in small ("" for none).
+## What the sheet says: the line in large, the one in small ("" for none). How the match ended is the paper's to say,
+## once; here only the watched player's name stays.
 func _said() -> Array:
 	var seat: int = _view["white" if _bottom_side() == "w" else "black"]
 	var seated: bool = _match_seat != null and [_view["white"], _view["black"]].has(_match_seat)
-	if _paper_up:
+	if not _result.is_empty() or _view["end"] != "":
 		return ["" if seated else _seat_label(seat, 22.0, 150.0), ""]
-	var winner := "" if _busy else _winner(22.0, 150.0)
-	if not _busy and ENDS.has(_view["end"]) and _view["end"] != "mate":
-		return ENDS[_view["end"]]
-	if winner != "":
-		var head: String = "Xeque-mate" if _view["end"] == "mate" else ENDED.get(_result["reason"], "Fim da partida")
-		# Time ran out against who could not mate: a draw, and the sheet says why.
-		if _result["reason"] == "timeout" and _winner_seat() < 0:
-			return [head, "Empate: sem peças para dar mate"]
-		return [head, winner]
 	var small: String = "Xeque" if _view["check"] >= 0 and not _busy else TITLES.get(_view["mode"], "")
 	if not seated:
 		return [_seat_label(seat, 22.0, 150.0), small]
