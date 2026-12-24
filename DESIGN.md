@@ -96,6 +96,19 @@ O fim toca um som só: `win`, `loss` ou `tie`, sem `points` junto.
 Nada se desloca, treme nem se repete; as mesmas palavras e marcas aparecem no lugar. O som continua. O mudo cala tudo e
 não muda a imagem: nenhuma informação está só no som.
 
+### Keyboard
+
+As setas levam o foco entre o que o servidor oferece, nunca por casa vazia. Enter ou espaço escolhe e confirma; Esc desiste
+da escolha. Tab sai do jogo. A sinuca mantém as teclas dela.
+
+- **Marca do foco:** quatro cantoneiras em volta do alvo, traço `text` de 3 sobre `ink` de 6, a 4 unidades dele, com braços de
+  um quarto do lado. A forma a separa do anel da vez, do tracejado do destino e do contorno da última jogada; o par claro e
+  escuro aparece em casa clara, casa escura, carta e madeira. Nunca em `turn`.
+- **Quando aparece:** só depois da primeira tecla. Um toque a esconde. Some quando a vez passa ou nada é oferecido.
+- **Movimento:** desliza até o próximo alvo em 120 ms. Com movimento reduzido, salta. Não pisca e não tem som.
+- **Palavras,** na pílula de situação, na primeira tecla de cada partida, por 4 s: "Setas escolhem, Enter joga, Esc desiste".
+  Com algo já escolhido: "Enter confirma, Esc desiste". No dado do ludo: "Enter joga o dado".
+
 ### Shared and own
 
 - **Das oito mesas:** os seis momentos com `*`, os nomes dos sons, a curva.
