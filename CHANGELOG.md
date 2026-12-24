@@ -7,6 +7,7 @@
 - Chess table (`godot/chess`), for Xadrez and Relâmpago: pieces drawn in code, the board turned to whoever plays black,
   legal squares, the last move, the king in check, the pieces each side lost, a choice of piece on promotion, castling and
   en passant animated, and both bank clocks at their ends of the board.
+- Rules of the discard game (`rules/discard`, working title Última Carta), with a recorded match for the table.
 - Chess rules (`rules/chess`): `xadrez` and `xadrez-relampago`, with recorded matches for the table on the development
   page, which now also replays a whole match.
 - Ludo table (`godot/ludo`), for Ludo and Ludo rápido: the board turned so that yours is the bottom left yard, pawns told

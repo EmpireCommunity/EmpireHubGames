@@ -156,6 +156,27 @@ func _test_chess_table() -> void:
 	_check(table._seq == 5 and table._promoting.is_empty(), "an update while a promotion is still being chosen is shown")
 	update.merge({"events": []}, true)
 
+	update.merge({"seq": 6, "view": _chess_view(CHESS_START), "secret": {"view": null, "legal": ["g1f3"]}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	# Dropped off the board, the knight starts back; it is taken again before it gets there.
+	table._press_at(table._center(6))
+	table._drag_to(Vector2(-200, -200))
+	table._release_at(Vector2(-200, -200), false)
+	table._press_at(table._center(6))
+	table._drag_to(table._center(21))
+	await create_timer(0.1).timeout
+	_check(table._nodes[6].position.is_equal_approx(table._center(21)), "a piece taken again stays under the finger")
+	table._release_at(table._center(6), false)
+
+	await process_frame
+	var redraws := [0]
+	table.get_node("Underlay").draw.connect(func() -> void: redraws[0] += 1)
+	table._legal.clear() # as for who watches
+	table.apply_result({"result": {}})
+	await process_frame
+	await process_frame
+	_check(redraws[0] > 0, "the result draws the stopped clock")
+
 	var white_a1: Vector2 = table._center(0)
 	seat_message["yourSeat"] = 1
 	table.apply_table(Messages.parse(JSON.stringify(seat_message)))

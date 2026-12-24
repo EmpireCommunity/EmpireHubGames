@@ -30,7 +30,7 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/ludo/` | Cena do ludo, para os dois modos: tabuleiro virado para o seu quintal ficar embaixo à esquerda, peões distinguidos também por símbolo, peões na mesma casa lado a lado, casas seguras marcadas, destaque dos que podem andar e de onde cairiam, e o dado |
 | `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho, da orientação, da bola fantasma, dos trajetos e do toque até a intenção: `godot --headless --path godot --import` (num checkout novo, para os sons) e `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
 | `godot/sounds/` | Os sons das mesas, com licenças e `assets.lock.json`; vêm do EmpireAssets por `tools/sounds.sh`, sem edição (quem toca é `shared/sounds.gd`) |
-| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool` e `rules/chess` (fora do export) |
+| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool`, `rules/chess` e `rules/discard` (fora do export) |
 
 Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório com `python3 -m http.server --bind 127.0.0.1` e abra `http://127.0.0.1:8000/godot/dev/`.
 
@@ -42,6 +42,7 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 - `rules/checkers`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](rules/checkers/README.md)).
 - `rules/pool`: sinuca, modos `bola-8`, `bola-9` e `regra-brasileira`; a tacada é simulada no servidor ([mesa, física e regras](rules/pool/README.md)).
 - `rules/chess`: xadrez, modos `xadrez` e `xadrez-relampago` ([regras e uso do chess.js](rules/chess/README.md)).
+- `rules/discard`: o jogo de descarte (título provisório Última Carta), modo `descarte`, de 2 a 4 lugares ([regras](rules/discard/README.md)).
 
 ## Criar um jogo
 

@@ -73,6 +73,12 @@ func _process(_delta: float) -> void:
 		_underlay.queue_redraw()
 
 
+## The base stops the clock; with nothing offered (a spectator) nothing else would draw it again.
+func apply_result(message: Dictionary) -> void:
+	super(message)
+	_underlay.queue_redraw()
+
+
 func _design_size() -> Vector2:
 	_metrics = WIDE if _wide else TALL
 	return _metrics["size"]
@@ -471,6 +477,7 @@ func _drag_to(at: Vector2) -> void:
 		if at.distance_to(_press["start"]) < DRAG_START:
 			return
 		_press["dragging"] = true
+		_hold_still()
 	var node: Node2D = _nodes[_press["square"]]
 	node.position = at
 	node.z_index = 5
@@ -494,6 +501,16 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 	elif not canceled and press["chosen"]:
 		_selected = -1 # a second tap on the piece drops the choice
 		_redraw()
+
+
+## Stops returns and shakes, which would fight the finger, and leaves every piece on its square.
+func _hold_still() -> void:
+	_stop_feedback()
+	for square: int in _nodes:
+		var node: Node2D = _nodes[square]
+		node.position = _center(square)
+		node.scale = Piece.scale_for(_metrics["cell"])
+		node.lift = 0.0
 
 
 func _back(node: Node2D, square: int) -> void:
