@@ -35,9 +35,9 @@ var _turns := 0
 var _nodes := {} # "seat:pawn" -> Pawn
 var _die := Die.new()
 var _face := 0 # the last number the server sent: where the die rests
-var _names := {} # seat -> the last name seen there, kept when a player leaves
 var _motion: Tween
 var _busy := false # the last update is still being shown
+var _cheer := false # the match ended while the winning move was still being shown
 var _note := ""
 var _board := Board.new()
 var _board_art: Node2D
@@ -55,10 +55,18 @@ func _ready() -> void:
 	super()
 
 
-func apply_table(message: Dictionary) -> void:
-	for entry: Dictionary in message["seats"]:
-		_names[entry["seat"]] = entry["name"]
+func apply_result(message: Dictionary) -> void:
 	super(message)
+	_cheer = _winner_seat() >= 0
+	if not _busy:
+		_play_cheer()
+	_redraw()
+
+
+func _play_cheer() -> void:
+	if _cheer:
+		_cheer = false
+		_sounds.play("points")
 
 
 func _design_size() -> Vector2:
@@ -91,6 +99,8 @@ func apply_update(message: Dictionary) -> void:
 	if view["die"] > 0:
 		_face = view["die"]
 	_seq = message["seq"]
+	_forget_result(_seq)
+	_cheer = false
 	_view = view
 	_legal = []
 	if not secret.is_empty():
@@ -119,6 +129,7 @@ func apply_update(message: Dictionary) -> void:
 
 func _on_settled() -> void:
 	_busy = false
+	_play_cheer()
 	_place_die()
 	_die_at_rest()
 	_redraw()
@@ -305,7 +316,7 @@ func _show_still(events: Array) -> void:
 
 func _sound_still(events: Array) -> void:
 	for event: Dictionary in events:
-		var sound: String = {"roll": "dice", "move": "tile", "capture": "capture"}.get(event["type"], "")
+		var sound: String = {"roll": "dice", "move": "tile", "capture": "capture", "pass": "knock"}.get(event["type"], "")
 		if sound != "":
 			_sounds.play(sound)
 
@@ -357,6 +368,7 @@ func _play(events: Array) -> float:
 				catching = true
 			"pass":
 				_motion.tween_callback(_say.bind(PASSED[event["reason"]]))
+				_sounds.play("knock", duration)
 			"eliminated":
 				for key: String in _nodes:
 					if key.begins_with("%d:" % event["seat"]):
@@ -407,7 +419,8 @@ func _draw_underlay() -> void:
 	for player: Dictionary in _view["players"]:
 		var colour: int = player["colour"]
 		var middle := _yard_center(colour)
-		if player["seat"] == _view["turn"] and _view["phase"] != "over":
+		var marked: int = _winner_seat() if not _result.is_empty() else (_view["turn"] if _view["phase"] != "over" else -1)
+		if player["seat"] == marked:
 			_underlay.draw_rect(Rect2(middle - Vector2.ONE * cell * 3.0, Vector2.ONE * cell * 6.0).grow(-2.0),
 					Palette.TURN, false, maxf(3.0, cell * 0.18))
 		# Whose colour this is. A name is typed by a person: it is drawn as plain text.
@@ -425,8 +438,9 @@ func _draw_underlay() -> void:
 	var turn := Model.player(_view["players"], _view["turn"])
 	if not turn.is_empty():
 		Art.symbol(_underlay, _metrics["symbol"], 13.0, turn["colour"], Art.COLOURS[turn["colour"]], Art.PAPER)
-	if _note != "":
-		_text(_underlay, _metrics["note"], _note, 17 if _wide else 16, Palette.TEXT)
+	var said := _note if _busy or _result.is_empty() else _winner(17.0, 110.0 if _wide else 200.0)
+	if said != "":
+		_text(_underlay, _metrics["note"], said, 17 if _wide else 16, Palette.TEXT)
 
 
 ## The pawns that can move, where each would land, and how many stand on one cell.

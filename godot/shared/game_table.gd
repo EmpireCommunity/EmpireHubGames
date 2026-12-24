@@ -16,6 +16,9 @@ const LOW_MS := 20_000 # a clock below this warns
 var _seq := 0
 var _your_seat: Variant = null
 var _seats := {} # seat -> {name, connected}
+var _names := {} # seat -> the last name seen there, kept when a player leaves
+var _result := {} # how the match on screen ended, as the hub said it; {} while it goes
+var _result_seq := -1
 var _turn_seats: Array = []
 var _reduced := false
 var _wide := true
@@ -105,6 +108,7 @@ func apply_table(message: Dictionary) -> void:
 	_seats = {}
 	for entry: Dictionary in message["seats"]:
 		_seats[entry["seat"]] = entry
+		_names[entry["seat"]] = entry["name"]
 	if moved_seat:
 		_refresh(false)
 	elif is_node_ready():
@@ -123,7 +127,9 @@ func apply_preview(_message: Dictionary) -> void:
 	pass
 
 
-func apply_result(_message: Dictionary) -> void:
+func apply_result(message: Dictionary) -> void:
+	_result = message["result"]
+	_result_seq = _seq
 	# The hub shows the result; the table only stops offering moves, and the running clock stops where it was.
 	_turn_left = _time_left_of_turn(Time.get_ticks_msec())
 	_turn_at = -1
@@ -131,6 +137,43 @@ func apply_result(_message: Dictionary) -> void:
 	if not _legal.is_empty():
 		_legal.clear()
 		_refresh(false)
+
+
+# --- names and the end ----------------------------------------------------------
+
+## A later update is another board, so another match: the end of the last one goes.
+func _forget_result(seq: int) -> void:
+	if seq != _result_seq:
+		_result = {}
+
+
+## The seat that won the match shown, -1 when none did or it goes on.
+func _winner_seat() -> int:
+	for entry: Dictionary in _result.get("seats", []):
+		if entry["outcome"] == "win":
+			return int(entry["seat"])
+	return -1
+
+
+## "Você" or the name seated there, cut to `width` as drawn at `size`; "" before the table is known.
+func _seat_label(seat: int, size: float, width: float) -> String:
+	if _your_seat != null and seat == _your_seat:
+		return "Você"
+	var shown: String = _names.get(seat, "")
+	while shown.length() > 2 and _text_width(shown, size) > width:
+		shown = shown.trim_suffix("…").left(-1) + "…"
+	return shown
+
+
+## Who won, in a few words; "" while the match goes. A name is typed by a person: it is only ever drawn as plain text.
+func _winner(size: float, width: float) -> String:
+	if _result.is_empty():
+		return ""
+	var seat := _winner_seat()
+	if seat < 0:
+		return "Empate"
+	var who := _seat_label(seat, size, width)
+	return "%s venceu" % (who if who != "" else "Lugar %d" % (seat + 1))
 
 
 # --- clocks -------------------------------------------------------------------

@@ -4,6 +4,9 @@
 
 ### Added
 
+- Chess: each player's name by their clock, yellow for whoever plays; at the end the table says how it ended and who
+  won, resignation and time included, with a sound.
+- Ludo: at the end the table says who won, marks their yard and plays a sound; a passed turn is heard.
 - Truco table (`godot/truco`), 1 x 1 and duplas: hand, vira and manilha, tricks, the value of the hand, the raise calls,
   the eleven and iron hands and covered cards, in three compositions (upright, square and wide frames).
 - Cards drawn in code for truco and the discard game (`godot/shared/cards.gd`, `card_view.gd`): French faces with a large
