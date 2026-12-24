@@ -438,7 +438,7 @@ func _call_box() -> Dictionary:
 	var size := _fit_size(title, _call_text["size"], room, 24.0)
 	var small := _fit_size(sub, 20.0, room, 14.0)
 	var width := minf(_design_size().x - 24.0, maxf(_text_width(title, size), _text_width(sub, small)) + 48.0)
-	var height := size * 1.2 + (42.0 if not sub.is_empty() else 0.0)
+	var height := size * 1.3 + (42.0 if not sub.is_empty() else 0.0)
 	return {"rect": Rect2(-width / 2.0, -size * 0.65, width, height), "size": size, "small": small}
 
 
