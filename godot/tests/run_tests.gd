@@ -19,6 +19,10 @@ const Modes := preload("res://pool/modes.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
+const Cards := preload("res://shared/cards.gd")
+const TrucoModel := preload("res://truco/model.gd")
+const DiscardModel := preload("res://discard/model.gd")
+const DiscardHand := preload("res://discard/hand_layout.gd")
 
 var _failures := 0
 
@@ -41,6 +45,15 @@ func _run() -> void:
 	_test_pool_panel()
 	_test_seats()
 	_test_duplas()
+	_test_cards()
+	await _test_card_cache()
+	_test_truco_parsing()
+	await _test_truco_table()
+	await _test_truco_moments()
+	_test_discard_parsing()
+	_test_discard_hand()
+	await _test_discard_table()
+	await _test_discard_moments()
 	await _test_duplas_table()
 	_test_trays()
 	_test_ball_at_rest()
@@ -59,6 +72,356 @@ func _check(condition: bool, what: String) -> void:
 	if not condition:
 		_failures += 1
 		printerr("FAIL: " + what)
+
+
+## Every card of the two games is read for what it is, and nothing else passes for a card.
+func _test_cards() -> void:
+	for suit: String in Cards.SUITS:
+		for rank: String in Cards.RANKS:
+			var what := Cards.parse(rank + suit)
+			_check(what["kind"] == "french" and what["rank"] == rank and what["suit"] == suit,
+					"a French card: " + rank + suit)
+	for colour in 4:
+		for value: String in Cards.VALUES:
+			var what := Cards.parse("%d-%s" % [colour, value])
+			_check(what["kind"] == "discard" and what["colour"] == colour and what["value"] == value,
+					"a discard card: %d-%s" % [colour, value])
+	_check(Cards.parse("wild")["kind"] == "wild" and Cards.parse("wild4")["value"] == "wild4", "the wilds")
+	_check(Cards.parse("")["kind"] == "back", "no card is the back")
+	for bad: String in ["8x", "1d", "11d", "d7", "4-1", "1-10", "-1", "wild5", "7dd", "10", "d", "1-"]:
+		_check(Cards.parse(bad)["kind"] == "", "not a card: " + bad)
+
+
+## One texture per card and size; what no card shows any more is dropped.
+func _test_card_cache() -> void:
+	var art: Node = Cards.new()
+	root.add_child(art)
+	art.fit(2.0)
+	var first: Dictionary = art.face("7d", 60.0)
+	var again: Dictionary = art.face("7d", 60.0)
+	_check(first["key"] == again["key"] and art.get_child_count() == 1, "a card is baked once")
+	_check(first["texture"].get_width() == 240, "at twice its size on screen")
+	for card: String in ["", "Ks", "2-7", "0-skip", "3-reverse", "1-draw2", "wild", "wild4", "not a card"]:
+		art.face(card, 60.0)
+	await process_frame
+	await process_frame
+	art.keep({first["key"]: true})
+	await process_frame
+	_check(art.get_child_count() == 2, "what is not shown is freed, the back stays")
+	_check(not art.fit(2.0) and art.fit(3.0), "a new scale drops the textures, the same one does not")
+	await process_frame
+	_check(art.get_child_count() == 0, "all of them")
+	art.queue_free()
+
+
+static func _truco_view(changes := {}) -> Dictionary:
+	var view := {
+		"mode": "paulista", "hand": 1, "vira": "Jd", "manilha": "K", "leader": 0, "turn": 0, "value": 1,
+		"raise": null, "raisedBy": null, "phase": "play", "iron": false,
+		"players": [{"seat": 0, "cards": 3}, {"seat": 1, "cards": 3}], "trick": [], "tricks": [],
+		"sides": [{"side": 0, "seats": [0], "points": 0}, {"side": 1, "seats": [1], "points": 0}],
+	}
+	view.merge(changes, true)
+	return view
+
+
+static func _truco_secret(legal: Variant, hand: Array = ["Ah", "6h", "2d"], partner: Variant = null) -> Dictionary:
+	var seat_view := {"hand": hand}
+	if partner != null:
+		seat_view["partner"] = partner
+	return {"view": seat_view, "legal": legal}
+
+
+static func _truco_legal(changes := {}) -> Dictionary:
+	var legal := {"play": [], "cover": false, "raise": null, "answer": false, "decide": false}
+	legal.merge(changes, true)
+	return legal
+
+
+static func _truco_update(seq: int, view: Dictionary, secret: Variant, events: Array = [], animate := false) -> Dictionary:
+	return Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": seq, "view": view, "events": events,
+		"secret": secret, "animate": animate}))
+
+
+func _test_truco_parsing() -> void:
+	var view := TrucoModel.view(_truco_view({"trick": [{"seat": 1, "card": null}], "tricks": [null, 1]}))
+	_check(view.get("trick") == [{"seat": 1, "card": ""}] and view.get("tricks") == [-1, 1],
+			"a covered card and a tied trick are read")
+	for bad: Dictionary in [{"vira": "1d"}, {"value": 4}, {"phase": "shuffle"}, {"trick": [{"seat": 0, "card": "1x"}]},
+			{"tricks": [2]}, {"turn": 1.5}, {"raise": {"by": 0, "to": 4}}, {"sides": [{"side": 2}]}]:
+		_check(TrucoModel.view(_truco_view(bad)).is_empty(), "a bad view is refused: " + str(bad))
+	var blind := TrucoModel.secret(_truco_secret(_truco_legal({"play": [0, 1]}), [null, null]))
+	_check(blind.get("hand") == ["", ""] and blind["legal"]["play"] == [0, 1], "the iron hand is held unseen")
+	_check(TrucoModel.secret(_truco_secret(null)).get("legal", {}).get("answer") == false, "null legal offers nothing")
+	for bad: Variant in [_truco_legal({"play": [3]}), _truco_legal({"raise": 5}), {"play": []}]:
+		_check(TrucoModel.secret(_truco_secret(bad)).is_empty(), "bad legal intents are refused: " + str(bad))
+	var events := TrucoModel.events([{"type": "trick", "winner": null, "seat": null},
+		{"type": "play", "seat": 1, "card": null}, {"type": "raise", "seat": 0, "to": 2}, {"type": "nothing"}])
+	_check(events == [{"type": "trick", "winner": -1, "seat": -1}, {"type": "play", "seat": 1, "card": ""}],
+			"events are read in order and what cannot be is skipped: %s" % str(events))
+
+
+func _truco_scene() -> Array:
+	var table: Node2D = load("res://truco/truco.tscn").instantiate()
+	root.add_child(table)
+	var sent: Array = []
+	table.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move))
+	table.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [0],
+		"turnMsLeft": 45000, "seats": [{"seat": 0, "name": "Leo", "connected": true},
+			{"seat": 1, "name": "Bia", "connected": true}]})))
+	return [table, sent]
+
+
+static func _tap(table: Node2D, at: Vector2) -> void:
+	table._press_at(at)
+	table._release_at(at, false)
+
+
+static func _button_centre(table: Node2D, id: String) -> Vector2:
+	for button: Dictionary in table._buttons:
+		if button["id"] == id:
+			return button["rect"].get_center()
+	return Vector2(-1000, -1000)
+
+
+## Every intent the table sends is one the server offered, and one tap sends one.
+func _test_truco_table() -> void:
+	var made := _truco_scene()
+	var table: Node2D = made[0]
+	var sent: Array = made[1]
+	var offer := _truco_legal({"play": [0, 1, 2], "raise": 3})
+	table.apply_update(_truco_update(1, _truco_view(), _truco_secret(offer)))
+	var second: Vector2 = table._rests[1]
+	_tap(table, second)
+	_tap(table, table._rests[2])
+	_check(sent == [{"type": "play", "index": 1}], "a tap plays that card, once: %s" % str(sent))
+	table.apply_rejected({"seq": 1, "code": "illegal_move"})
+	_check(table._can_act() and table._status()[1], "a refused card comes back")
+
+	sent.clear()
+	table.apply_update(_truco_update(2, _truco_view(), _truco_secret(_truco_legal({"play": [0, 1, 2], "cover": true}))))
+	_check(_button_centre(table, "raise").x < -999, "no raise button when none is offered")
+	_tap(table, _button_centre(table, "cover"))
+	_tap(table, table._rests[0])
+	_check(sent == [{"type": "play", "index": 0, "covered": true}], "a covered card: %s" % str(sent))
+
+	sent.clear()
+	table.apply_update(_truco_update(3, _truco_view(), _truco_secret(offer)))
+	_tap(table, table._rests[0])
+	_check(sent == [{"type": "play", "index": 0}], "covering does not outlive the turn: %s" % str(sent))
+
+	sent.clear()
+	var asked := _truco_view({"phase": "raise", "turn": null, "raise": {"by": 1, "to": 3}})
+	table.apply_update(_truco_update(4, asked, _truco_secret(_truco_legal({"answer": true, "raise": 6}))))
+	_check(table._status()[0] == "Bia pediu TRUCO! Vale 3?" and table._status()[1], "the raise is asked of this person")
+	_tap(table, table._rests[0])
+	_check(sent.is_empty(), "no card while a raise waits")
+	for id: String in ["run", "accept", "raise"]:
+		table.apply_update(_truco_update(5, asked, _truco_secret(_truco_legal({"answer": true, "raise": 6}))))
+		_tap(table, _button_centre(table, id))
+	_check(sent == [{"type": "run"}, {"type": "accept"}, {"type": "raise"}], "the three answers: %s" % str(sent))
+
+	sent.clear()
+	var eleven := _truco_view({"phase": "eleven", "turn": null, "mode": "paulista",
+		"sides": [{"side": 0, "seats": [0], "points": 11}, {"side": 1, "seats": [1], "points": 4}]})
+	for id: String in ["run", "go"]:
+		table.apply_update(_truco_update(6, eleven, _truco_secret(_truco_legal({"decide": true}))))
+		_tap(table, _button_centre(table, id))
+	_check(sent == [{"type": "decide", "play": false}, {"type": "decide", "play": true}],
+			"the eleven is decided, not answered: %s" % str(sent))
+
+	sent.clear()
+	table.apply_update(_truco_update(7, _truco_view({"turn": 1}), _truco_secret(null)))
+	_check(table._status() == ["Vez de Bia", false], "whose turn it is: %s" % str(table._status()))
+	_tap(table, table._hits[0]["rect"].get_center() if not table._hits.is_empty() else table._rests[0])
+	_check(sent.is_empty(), "nothing to send out of turn")
+	table.apply_update(_truco_update(8, _truco_view(), null))
+	_check(table._hits.is_empty() and table._buttons.is_empty() and not table._nodes.has("Ah"),
+			"a spectator holds no card and no button")
+	table.queue_free()
+
+
+## An update with several moments shows them one after another and ends as the server says, within the time the
+## server waits before the next turn (4 s when a hand ends).
+func _test_truco_moments() -> void:
+	var made := _truco_scene()
+	var table: Node2D = made[0]
+	var seen: Array = []
+	table.animated.connect(func(seq: int) -> void: seen.append(seq))
+	var before := _truco_view({"trick": [{"seat": 1, "card": "4c"}], "tricks": [0], "turn": 0,
+		"players": [{"seat": 0, "cards": 2}, {"seat": 1, "cards": 1}]})
+	table.apply_update(_truco_update(1, before, _truco_secret(_truco_legal({"play": [0, 1]}), ["Ah", "6h"])))
+	await process_frame
+	seen.clear()
+	var after := _truco_view({"hand": 2, "vira": "5c", "manilha": "6", "turn": 1,
+		"sides": [{"side": 0, "seats": [0], "points": 1}, {"side": 1, "seats": [1], "points": 0}]})
+	var events := [{"type": "play", "seat": 0, "card": "Ah"}, {"type": "trick", "winner": 0, "seat": 0},
+		{"type": "hand_end", "winner": 0, "points": 1}, {"type": "deal", "hand": 2, "vira": "5c", "first": 1}]
+	table.apply_update(_truco_update(2, after, _truco_secret(_truco_legal(), ["Kh", "6h", "Jh"]), events, true))
+	await create_timer(0.1).timeout
+	_check(table._shown["trick"].size() == 2 and table._shown["vira"] == "Jd", "first the card is played")
+	await create_timer(0.7).timeout
+	_check(table._won == 0 and table._shown["tricks"] == [0, 0], "then the trick is judged")
+	await create_timer(1.0).timeout
+	_check(table._shown["points"] == [1, 0] and table._call_text.get("title") == "Você +1",
+			"then the hand is counted: %s" % str(table._call_text.get("title")))
+	await create_timer(2.2).timeout
+	_check(table._shown["vira"] == "5c" and table._nodes.has("Kh") and not table._nodes.has("Ah"), "then dealt")
+	_check(seen == [2], "and reported animated once, within 4 s: %s" % str(seen))
+
+	# A newer update drops what was still to be shown.
+	table.apply_update(_truco_update(3, before, _truco_secret(_truco_legal(), ["Ah", "6h"])))
+	table.apply_update(_truco_update(4, after, _truco_secret(_truco_legal(), ["Kh", "6h", "Jh"]), events, true))
+	table.apply_update(_truco_update(5, before, _truco_secret(_truco_legal(), ["Ah", "6h"])))
+	await create_timer(1.5).timeout
+	_check(table._shown["vira"] == "Jd" and table._shown["tricks"] == [0] and table._call_text.is_empty(),
+			"a snapshot is not overwritten by older moments")
+	table.queue_free()
+	await create_timer(0.2).timeout
+
+
+static func _discard_view(changes := {}) -> Dictionary:
+	var view := {
+		"mode": "descarte", "turn": 0, "direction": 1, "top": "1-7", "colour": 1, "pile": 60, "drawn": false,
+		"players": [0, 1, 2].map(func(seat: int) -> Dictionary: return {"seat": seat, "cards": 7, "out": false}),
+	}
+	view.merge(changes, true)
+	return view
+
+
+static func _discard_secret(hand: Array, play: Array = [], draw := true, passing := false, drawn: Variant = null) -> Dictionary:
+	return {"view": {"hand": hand, "drawn": drawn}, "legal": {"play": play, "draw": draw, "pass": passing}}
+
+
+func _test_discard_parsing() -> void:
+	_check(DiscardModel.view(_discard_view()).get("colour") == 1, "a view is read")
+	for bad: Dictionary in [{"top": "7d"}, {"top": "4-1"}, {"colour": 4}, {"direction": 2}, {"pile": -1},
+			{"players": [{"seat": 0}]}, {"turn": null}]:
+		_check(DiscardModel.view(_discard_view(bad)).is_empty(), "a bad view is refused: " + str(bad))
+	var held := DiscardModel.secret(_discard_secret(["2-7", "wild", "2-7"], ["wild"]))
+	_check(held.get("hand") == ["2-7", "wild", "2-7"] and held["drawn"] == "", "two equal cards are two cards")
+	_check(DiscardModel.secret({"view": {"hand": [], "drawn": null}, "legal": null})["legal"]["draw"] == false,
+			"null legal offers nothing")
+	for bad: Dictionary in [_discard_secret(["7d"]), _discard_secret(["1-7"], ["x"]),
+			{"view": {"hand": []}, "legal": null}]:
+		_check(DiscardModel.secret(bad).is_empty(), "a bad secret is refused: " + str(bad))
+	var events := DiscardModel.events([{"type": "draw", "seat": 1, "count": 2, "forced": true},
+		{"type": "reverse", "direction": 0}, {"type": "skip", "seat": 1}])
+	_check(events == [{"type": "draw", "seat": 1, "count": 2, "forced": true}, {"type": "skip", "seat": 1}],
+			"events are read in order: %s" % str(events))
+
+
+## The hand is held by colour and value, and any number of cards stays inside its place.
+func _test_discard_hand() -> void:
+	var hand := ["wild", "2-7", "0-skip", "0-9", "2-1", "wild4"]
+	var shown: Array = Array(DiscardHand.order(hand)).map(func(i: int) -> String: return hand[i])
+	_check(shown == ["0-9", "0-skip", "2-1", "2-7", "wild", "wild4"], "by colour, then value: %s" % str(shown))
+	var area := Rect2(6, 366, 378, 208)
+	for count: int in [1, 7, 10, 18, 27, 60]:
+		var placed := DiscardHand.layout(count, area, 72.0)
+		var half := Vector2(placed["width"], placed["width"] * 1.4) / 2.0
+		var inside: bool = placed["spots"].size() == count and placed["spots"].all(func(at: Vector2) -> bool:
+			return area.grow(0.5).encloses(Rect2(at - half, half * 2.0)))
+		_check(inside and placed["strip"] > 0.0, "%d cards fit the hand" % count)
+
+
+func _discard_scene() -> Array:
+	var table: Node2D = load("res://discard/discard.tscn").instantiate()
+	root.add_child(table)
+	var sent: Array = []
+	table.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move))
+	table.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": 0, "turnSeats": [0],
+		"turnMsLeft": 45000, "seats": [0, 1, 2].map(func(seat: int) -> Dictionary:
+			return {"seat": seat, "name": "p%d" % seat, "connected": true})})))
+	return [table, sent]
+
+
+func _test_discard_table() -> void:
+	var made := _discard_scene()
+	var table: Node2D = made[0]
+	var sent: Array = made[1]
+	var hand := ["1-3", "0-5", "wild", "2-7"]
+	var turn := _truco_update(1, _discard_view(), _discard_secret(hand, ["1-3", "2-7", "wild"]))
+	table.apply_update(turn)
+	_tap(table, table._rests[1])
+	_check(sent.is_empty(), "a card that does not match stays")
+	_tap(table, table._rests[3])
+	_check(sent == [{"type": "play", "card": "2-7"}], "a tap plays a card that matches: %s" % str(sent))
+
+	sent.clear()
+	table.apply_update(turn)
+	_tap(table, table._rests[2])
+	_check(sent.is_empty() and table._picking == "wild", "a wild asks for its colour first")
+	_tap(table, table._rests[0])
+	_check(sent.is_empty(), "no card is played under the choice")
+	_tap(table, _button_centre(table, "back"))
+	_check(table._picking.is_empty(), "the choice can be left")
+	_tap(table, table._rests[2])
+	_tap(table, _button_centre(table, "colour3"))
+	_check(sent == [{"type": "play", "card": "wild", "colour": 3}], "a wild with its colour: %s" % str(sent))
+
+	sent.clear()
+	table.apply_update(turn)
+	_tap(table, _button_centre(table, "draw"))
+	table.apply_update(turn)
+	_tap(table, table._pile_rect().get_center())
+	table.apply_update(_truco_update(2, _discard_view({"drawn": true}),
+			_discard_secret(hand, ["1-3"], false, true, "1-3")))
+	_tap(table, table._pile_rect().get_center())
+	_tap(table, _button_centre(table, "pass"))
+	_check(sent == [{"type": "draw"}, {"type": "draw"}, {"type": "pass"}], "draw and pass: %s" % str(sent))
+
+	sent.clear()
+	table.apply_update(turn)
+	var held: Vector2 = table._rests[3]
+	table._press_at(held)
+	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(["0-1", "0-2", "0-3", "1-9"], ["1-9"])))
+	table._release_at(held, false)
+	_check(sent.is_empty(), "a press on the last hand plays nothing of this one: %s" % str(sent))
+
+	table.apply_update(_truco_update(3, _discard_view(), null))
+	_check(table._hits.is_empty() and table._buttons.is_empty(), "a spectator holds nothing")
+
+	# A long hand, with little of each card to see: one tap chooses, the next plays.
+	sent.clear()
+	var long: Array = []
+	for i in 24:
+		long.append("1-%d" % (i % 10))
+	table.apply_update(_truco_update(4, _discard_view(), _discard_secret(long, long)))
+	table._strip = 20.0
+	var at: Vector2 = table._hits[-1]["rect"].get_center()
+	_tap(table, at)
+	_check(sent.is_empty() and table._selected >= 0, "the first tap chooses")
+	_tap(table, table._hits.filter(func(hit: Dictionary) -> bool: return hit["index"] == table._selected)[0]["rect"].get_center())
+	_check(sent.size() == 1, "the second plays: %s" % str(sent))
+	table.queue_free()
+
+
+func _test_discard_moments() -> void:
+	var made := _discard_scene()
+	var table: Node2D = made[0]
+	var seen: Array = []
+	table.animated.connect(func(seq: int) -> void: seen.append(seq))
+	table.apply_update(_truco_update(1, _discard_view({"turn": 2}), _discard_secret(["0-5"])))
+	await process_frame
+	seen.clear()
+	var after := _discard_view({"turn": 1, "top": "1-draw2", "pile": 58,
+		"players": [{"seat": 0, "cards": 3, "out": false}, {"seat": 1, "cards": 7, "out": false},
+			{"seat": 2, "cards": 6, "out": false}]})
+	table.apply_update(_truco_update(2, after, _discard_secret(["0-5", "0-2", "3-3"]),
+			[{"type": "play", "seat": 2, "card": "1-draw2", "colour": 1}, {"type": "draw", "seat": 0, "count": 2,
+				"forced": true}, {"type": "skip", "seat": 0}], true))
+	await create_timer(0.1).timeout
+	_check(table._shown["top"] == "1-draw2" and table._shown["hand"] == ["0-5"], "first the card is played")
+	await create_timer(0.4).timeout
+	_check(table._shown["hand"].size() == 3 and table._call_text.get("title") == "+2",
+			"then what it costs: %s" % str(table._call_text.get("title")))
+	await create_timer(1.3).timeout
+	_check(seen == [2] and table._call_text.is_empty(), "then the table is at rest: %s" % str(seen))
+	table.queue_free()
+	await create_timer(0.2).timeout
 
 
 ## What sets Relâmpago and Bloqueio apart is kept by the table: the two clocks and who passed.
