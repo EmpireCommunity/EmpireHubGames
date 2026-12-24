@@ -836,11 +836,12 @@ func _draw_bottom_name() -> void:
 
 # --- drawing ----------------------------------------------------------------
 
+## A tile face down and lying flat: upright, a small back reads as a playing card.
 func _back(canvas: CanvasItem, center: Vector2, width: float, alpha := 1.0) -> void:
 	var unit := TileView.scale_for(width)
-	canvas.draw_set_transform(center, 0.0, unit)
-	TileView.draw_shadow(canvas, 0.0, 0.0, alpha)
-	var baked: Dictionary = _art.slab([], 0.0, width)
+	canvas.draw_set_transform(center, PI / 2.0, unit)
+	TileView.draw_shadow(canvas, PI / 2.0, 0.0, alpha)
+	var baked: Dictionary = _art.slab([], PI / 2.0, width)
 	canvas.draw_texture_rect(baked["texture"], Rect2(-baked["size"] / 2.0, baked["size"]), false, Color(1, 1, 1, alpha))
 	canvas.draw_set_transform(Vector2.ZERO)
 
@@ -871,10 +872,10 @@ func _draw_underlay() -> void:
 		var spot: Rect2 = _metrics["boneyard"]
 		var left: int = _view["boneyard"]
 		# Backs above the count, both centred in the spot.
-		var width := 28.0 if _wide else 12.0
+		var width := 28.0 if _wide else 14.0
 		var center := Vector2(spot.get_center().x, spot.position.y + width + 6.0)
-		for i in mini(left, 4): # a pile
-			_back(_underlay, center + Vector2((i - 1.5) * width / 5.0, (1.5 - i) * width * 0.11), width)
+		for i in mini(left, 3): # a pile, each a little off the one below
+			_back(_underlay, center + Vector2((i % 2) * width * 0.2, (1 - i) * width * 0.4), width)
 		var label := Vector2(center.x, spot.end.y - (14.0 if _wide else 11.0))
 		_text(_underlay, label, "Monte: %d" % left, 18.0 if _wide else 14.0, Tiles.TEXT)
 		if _offers("draw") or _sent == "draw":
