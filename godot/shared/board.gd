@@ -1,5 +1,5 @@
 extends Node2D
-## The board and what surrounds it (ux.md, "Damas"): a wooden frame with thickness, squares set into it and one
+## The board and what surrounds it (ux.md, "Damas"), for checkers and chess: a wooden frame with thickness, squares set into it and one
 ## tray for the captured pieces of each side. All drawn in code. The light comes from the top left.
 
 const LIGHT := Color("e3c79f")

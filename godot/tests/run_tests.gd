@@ -10,7 +10,8 @@ const Seats := preload("res://domino/seats.gd")
 const Duplas := preload("res://domino/duplas.gd")
 const DominoTable := preload("res://domino/domino_table.gd")
 const PathChoice := preload("res://checkers/path_choice.gd")
-const Geometry := preload("res://checkers/geometry.gd")
+const Geometry := preload("res://shared/board_geometry.gd")
+const Chess := preload("res://chess/model.gd")
 const Ludo := preload("res://ludo/model.gd")
 const LudoGeometry := preload("res://ludo/geometry.gd")
 const PoolTable := preload("res://pool/geometry.gd")
@@ -53,6 +54,8 @@ func _run() -> void:
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
 	await _test_mode_looks()
+	_test_chess_model()
+	await _test_chess_table()
 	_test_ludo_board()
 	await _test_ludo_table()
 	print("FAILED: %d" % _failures if _failures else "OK")
@@ -63,6 +66,123 @@ func _check(condition: bool, what: String) -> void:
 	if not condition:
 		_failures += 1
 		printerr("FAIL: " + what)
+
+
+const CHESS_START := "rnbqkbnr/pppppppp/......../......../......../......../PPPPPPPP/RNBQKBNR"
+
+
+func _chess_view(rows: String, extra := {}) -> Dictionary:
+	var view := {"mode": "xadrez", "board": rows.replace("/", ""), "white": 0, "black": 1, "turn": 0, "check": null,
+		"last": null, "captured": {"white": "", "black": ""}, "history": [], "moves": 0, "end": null}
+	view.merge(extra, true)
+	return view
+
+
+func _test_chess_model() -> void:
+	var view := Chess.view(_chess_view(CHESS_START, {"check": "e1", "last": {"from": "e7", "to": "e5"}}))
+	_check(view["board"][0] == "R" and view["board"][4] == "K" and view["board"][59] == "q",
+			"the rows from a8 become squares from a1")
+	_check(view["check"] == 4 and view["last"] == [52, 36], "squares are read from their names")
+	var malformed: Array = [
+		{"board": "x".repeat(64)}, {"check": "i1"}, {"last": {"from": "e2"}}, {"captured": {"white": "p", "black": ""}},
+		{"captured": null}, {"white": -1},
+	]
+	for wrong: Dictionary in malformed:
+		_check(Chess.view(_chess_view(CHESS_START, wrong)).is_empty(), "a malformed view is refused: %s" % str(wrong))
+	_check(Chess.secret({"legal": ["e2e4", "e2"]}).is_empty(), "a malformed move refuses the secret")
+	_check(Chess.secret({"legal": null}) == {"legal": []}, "nothing to do is an empty list")
+	_check(Chess.uci("a7a8n") == {"uci": "a7a8n", "from": 48, "to": 56, "promotion": "n"}, "a promotion is read")
+	var event := {"type": "move", "seat": 0, "from": "e5", "to": "d6", "piece": "P", "san": "exd6",
+		"capture": {"square": "d5", "piece": "p"}}
+	_check(Chess.move([event])["captured"] == 35, "en passant takes from the square beside")
+	event = {"type": "move", "seat": 0, "from": "e1", "to": "g1", "piece": "K", "san": "O-O",
+		"castle": {"from": "h1", "to": "f1"}}
+	_check(Chess.move([event])["rook"] == [7, 5], "castling carries the rook")
+
+
+## Taps become the intent, the board turns to whoever plays black, and a promotion asks for the piece first.
+func _test_chess_table() -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	var sent: Array = []
+	table.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move["move"]))
+	var seats := [{"seat": 0, "name": "a", "connected": true, "bankMs": 1000},
+		{"seat": 1, "name": "b", "connected": true, "bankMs": 1000}]
+	var seat_message := {"v": 1, "type": "table", "yourSeat": 0, "seats": seats, "turnSeats": [0], "turnMsLeft": 9000}
+	table.apply_table(Messages.parse(JSON.stringify(seat_message)))
+	var update := {"v": 1, "type": "update", "seq": 1, "view": _chess_view(CHESS_START), "events": [], "animate": false,
+		"secret": {"view": null, "legal": ["e2e3", "e2e4", "g1f3"]}}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_tap(table, 12)
+	_tap(table, 28)
+	_check(sent == ["e2e4"], "two taps send the move: %s" % str(sent))
+	_tap(table, 12)
+	_check(table._selected == -1, "nothing is chosen while the move waits for the server")
+	table.apply_rejected({"type": "rejected", "seq": 1, "code": "bad_intent"})
+	table._press_at(table._center(6))
+	table._drag_to(table._center(21))
+	table._release_at(table._center(21), false)
+	_check(sent == ["e2e4", "g1f3"], "a dragged piece sends the move: %s" % str(sent))
+
+	var pawn := "......../....P.k./......../......../......../......../.....K../........"
+	update.merge({"seq": 2, "view": _chess_view(pawn),
+		"secret": {"view": null, "legal": ["e7e8q", "e7e8r", "e7e8b", "e7e8n"]}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_tap(table, 52)
+	_tap(table, 60)
+	_check(sent.size() == 2 and table._promoting.size() == 4, "a promotion asks before sending")
+	var knight: Vector2 = table._choice_rect(3).get_center()
+	table._press_at(knight)
+	table._release_at(knight, false)
+	_check(sent.back() == "e7e8n" and table._promoting.is_empty(), "the chosen piece goes in the move: %s" % str(sent))
+
+	var taking := "....k.../......../......../...p..../....P.../......../......../....K..."
+	update.merge({"seq": 3, "view": _chess_view(taking), "secret": {"view": null, "legal": ["e4d5"]}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._press_at(table._center(28))
+	table._drag_to(table._center(35))
+	table._release_at(table._center(35), false)
+	_check(sent.back() == "e4d5" and table._nodes[28].get_index() > table._nodes[35].get_index(),
+			"a piece dragged onto another stays on top while the server answers")
+
+	update.merge({"seq": 4, "view": _chess_view(pawn),
+		"secret": {"view": null, "legal": ["e7e8q", "e7e8r", "e7e8b", "e7e8n"]}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._press_at(table._center(52))
+	table._drag_to(table._center(60))
+	table._release_at(table._center(60), false)
+	update.merge({"seq": 5, "events": [{"type": "move", "seat": 1, "from": "g7", "to": "f7", "piece": "k", "san": "Kf7"}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	_check(table._seq == 5 and table._promoting.is_empty(), "an update while a promotion is still being chosen is shown")
+	update.merge({"events": []}, true)
+
+	update.merge({"seq": 6, "view": _chess_view(CHESS_START), "secret": {"view": null, "legal": ["g1f3"]}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	# Dropped off the board, the knight starts back; it is taken again before it gets there.
+	table._press_at(table._center(6))
+	table._drag_to(Vector2(-200, -200))
+	table._release_at(Vector2(-200, -200), false)
+	table._press_at(table._center(6))
+	table._drag_to(table._center(21))
+	await create_timer(0.1).timeout
+	_check(table._nodes[6].position.is_equal_approx(table._center(21)), "a piece taken again stays under the finger")
+	table._release_at(table._center(6), false)
+
+	await process_frame
+	var redraws := [0]
+	table.get_node("Underlay").draw.connect(func() -> void: redraws[0] += 1)
+	table._legal.clear() # as for who watches
+	table.apply_result({"result": {}})
+	await process_frame
+	await process_frame
+	_check(redraws[0] > 0, "the result draws the stopped clock")
+
+	var white_a1: Vector2 = table._center(0)
+	seat_message["yourSeat"] = 1
+	table.apply_table(Messages.parse(JSON.stringify(seat_message)))
+	_check(table._center(63).is_equal_approx(white_a1), "black sees h8 where white sees a1")
+	table.queue_free()
+	await create_timer(0.3).timeout
 
 
 ## The track closes on itself, the four colours are the same turned, and the safe cells are where the rules say.
@@ -166,6 +286,11 @@ func _test_ludo_table() -> void:
 	_check(errors.is_empty(), "nothing failed on the way")
 	table.queue_free()
 	await create_timer(0.3).timeout
+
+
+func _tap(table: Node2D, square: int) -> void:
+	table._press_at(table._center(square))
+	table._release_at(table._center(square), false)
 
 
 ## What sets Relâmpago and Bloqueio apart is kept by the table: the two clocks and who passed.
