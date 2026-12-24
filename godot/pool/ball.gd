@@ -25,6 +25,11 @@ func setup(look: Dictionary, new_radius: float, numbers: Texture2D) -> void:
 	queue_redraw()
 
 
+## From the ball to the screen.
+func turn() -> Basis:
+	return _turn
+
+
 ## Turns the ball as much as rolling over this displacement does.
 func roll(moved: Vector2) -> void:
 	if radius <= 0.0 or moved.is_zero_approx():

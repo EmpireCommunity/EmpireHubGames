@@ -37,7 +37,8 @@ func _draw() -> void:
 	_wood()
 	draw_rect(Rect2(38, 38, 924, 480), FELT)
 	draw_texture_rect(_glow, Rect2(38, 38, 924, 480), false)
-	_draw_cushions()
+	for cushion: Array in cushions():
+		_cushion(cushion[0], cushion[1], cushion[2], cushion[3], cushion[4])
 	for k in [1, 2, 3, 5, 6, 7]:
 		_diamond(Vector2(56 + 111.0 * k, 19))
 		_diamond(Vector2(56 + 111.0 * k, 537))
@@ -51,7 +52,7 @@ func _draw() -> void:
 
 ## A rounded slab, pale at the top left, with a bevel outside and one down to the cloth.
 func _wood() -> void:
-	var outline := _rounded(Rect2(Vector2.ZERO, Table.TABLE), 40)
+	var outline := rounded(Rect2(Vector2.ZERO, Table.TABLE), 40)
 	var colours := PackedColorArray()
 	for point in outline:
 		var t := (point.x / Table.TABLE.x + point.y / Table.TABLE.y) / 2.0
@@ -74,7 +75,7 @@ func _wood() -> void:
 	draw_line(Vector2(964, 36), Vector2(964, 520), Color(1, 0.9, 0.75, 0.35), 4.0, true)
 
 
-static func _rounded(rect: Rect2, corner: float) -> PackedVector2Array:
+static func rounded(rect: Rect2, corner: float) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	var centres := [rect.end - Vector2(corner, corner), Vector2(rect.position.x + corner, rect.end.y - corner),
 			rect.position + Vector2(corner, corner), Vector2(rect.end.x - corner, rect.position.y + corner)]
@@ -84,24 +85,27 @@ static func _rounded(rect: Rect2, corner: float) -> PackedVector2Array:
 	return points
 
 
-## Each cushion runs from jaw to jaw on the edge of the cloth; its back is cut towards the pocket.
-func _draw_cushions() -> void:
+## Each cushion runs from jaw to jaw on the edge of the cloth; its back is cut towards the pocket. One entry each:
+## the nose a-b, the back c-d and the direction into the cloth.
+static func cushions() -> Array:
 	var cloth := Table.CLOTH
 	var corner := Table.CORNER_JAW * Table.PER_UNIT
 	var left := Table.sim_to_table(Vector2(Table.SIDE_JAWS.x, 0)).x
 	var right := Table.sim_to_table(Vector2(Table.SIDE_JAWS.y, 0)).x
+	var all: Array = []
 	for edge in [[cloth.position.y, 38.0, Vector2(0, 1)], [cloth.end.y, 518.0, Vector2(0, -1)]]:
 		var nose: float = edge[0]
 		var back: float = edge[1]
-		_cushion(Vector2(cloth.position.x + corner, nose), Vector2(left, nose), Vector2(left + 8, back),
-				Vector2(cloth.position.x + corner - 14, back), edge[2])
-		_cushion(Vector2(right, nose), Vector2(cloth.end.x - corner, nose), Vector2(cloth.end.x - corner + 14, back),
-				Vector2(right - 8, back), edge[2])
+		all.append([Vector2(cloth.position.x + corner, nose), Vector2(left, nose), Vector2(left + 8, back),
+				Vector2(cloth.position.x + corner - 14, back), edge[2]])
+		all.append([Vector2(right, nose), Vector2(cloth.end.x - corner, nose), Vector2(cloth.end.x - corner + 14, back),
+				Vector2(right - 8, back), edge[2]])
 	for edge in [[cloth.position.x, 38.0, Vector2(1, 0)], [cloth.end.x, 962.0, Vector2(-1, 0)]]:
 		var nose: float = edge[0]
 		var back: float = edge[1]
-		_cushion(Vector2(nose, cloth.position.y + corner), Vector2(nose, cloth.end.y - corner),
-				Vector2(back, cloth.end.y - corner + 14), Vector2(back, cloth.position.y + corner - 14), edge[2])
+		all.append([Vector2(nose, cloth.position.y + corner), Vector2(nose, cloth.end.y - corner),
+				Vector2(back, cloth.end.y - corner + 14), Vector2(back, cloth.position.y + corner - 14), edge[2]])
+	return all
 
 
 ## a-b is the nose, c-d the back; towards points into the cloth.

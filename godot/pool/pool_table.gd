@@ -12,6 +12,7 @@ const LiveAim := preload("res://pool/live_aim.gd")
 const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Numbers := preload("res://pool/numbers.gd")
 const Hud := preload("res://pool/hud.gd")
+const Table3D := preload("res://pool/table3d.gd")
 
 const BACKGROUND := Color("241a3a")
 const BUTTON := Color("5b3e96")
@@ -32,6 +33,16 @@ const LENS_SIZE := 96.0
 const LENS_ZOOM := 2.5
 const KEY_POWER := 0.02
 const FACE_UP_SECONDS := 0.35
+# In 3D: what the picture covers, the part of it the table fits in, and the button that looks from above, with the
+# power bar shortened to make its room.
+const DEEP_WIDE := {
+	"picture": Rect2(0, 0, 800, 408), "room": Rect2(30, 6, 740, 398),
+	"view": Rect2(694, 411, 62, 58), "bar": Rect2(290, 411, 392, 58),
+}
+const DEEP_TALL := {
+	"picture": Rect2(0, 0, 276, 498), "room": Rect2(4, 8, 266, 484),
+	"view": Rect2(280, 166, 94, 44), "bar": Rect2(304, 224, 44, 222),
+}
 
 var _view := {}
 var _balls := {} # number -> Ball node
@@ -52,6 +63,7 @@ var _to_design := Transform2D.IDENTITY # from sim units
 var _metrics := Table.WIDE
 var _live := LiveAim.new()
 var _numbers := Numbers.new()
+var _deep: Table3D # the 3D picture of the table, only when asked; null is the 2D table everyone gets
 var _hud := Hud.new()
 var _before := {} # the view before the shot being shown: the strip fills as the balls drop
 var _hud_down := -1 # how many balls of that shot the strip already counts
@@ -74,10 +86,78 @@ func _ready() -> void:
 	add_child(_hud)
 	move_child(_hud, _popup.get_index())
 	super()
+	if Table3D.asked():
+		set_3d(true)
+
+
+## Draws the table in 3D, or back in 2D. Nothing else changes: the same units, intents and controls.
+func set_3d(on: bool) -> void:
+	if on == (_deep != null):
+		return
+	if on:
+		_deep = Table3D.new()
+		add_child(_deep)
+		_deep.setup(_numbers.get_texture())
+	else:
+		_deep.queue_free()
+		_deep = null
+	_cloth.visible = not on
+	_ball_layer.visible = not on
+	_metrics = _composition()
+	queue_redraw()
+	_refresh(false)
+
+
+# --- where things fall on screen ----------------------------------------------
+
+## A point of the server's table, at the height of a ball's centre.
+func _on_screen(sim: Vector2) -> Vector2:
+	return _deep.ball_at(sim) if _deep else _to_design * sim
+
+
+func _in_sim(at: Vector2) -> Vector2:
+	return _deep.sim_at(at) if _deep else _to_design.affine_inverse() * at
+
+
+## A point of the drawing's table, on the cloth.
+func _on_cloth(point: Vector2) -> Vector2:
+	return _deep.table_at(point) if _deep else _cloth.transform * point
+
+
+## A ball's radius on screen there.
+func _radius_at(sim: Vector2) -> float:
+	if not _deep:
+		return Table.ball_radius(_wide)
+	return Table.BALL_RADIUS * Table.PER_UNIT * _deep.unit_at(Table.sim_to_table(sim))
+
+
+## Design units to a unit of the drawing's table.
+func _table_unit() -> float:
+	return _deep.unit_at(Table.TABLE / 2.0) if _deep else _cloth.scale.x
+
+
+## Where a pocket is on screen: in 3D, half way up the rails that hold it.
+func _pocket_at(pocket: int) -> Vector2:
+	var spot := Table.POCKET_SPOTS[pocket]
+	return _deep.table_at(spot, _deep.HIGH / 2.0) if _deep else _cloth.transform * spot
+
+
+func _over_table(at: Vector2) -> bool:
+	var point: Vector2 = _deep.table_point_at(at) if _deep else _cloth.transform.affine_inverse() * at
+	return Rect2(Vector2.ZERO, Table.TABLE).has_point(point)
+
+
+func _composition() -> Dictionary:
+	var metrics := Table.fitted(get_viewport_rect().size)
+	if _deep:
+		metrics = metrics.merged(DEEP_WIDE if _wide else DEEP_TALL, true)
+	return metrics
 
 
 func _draw() -> void:
 	draw_rect(_area, BACKGROUND)
+	if _deep:
+		draw_texture_rect(_deep.texture(), _deep.view_rect, false)
 
 
 func _process(delta: float) -> void:
@@ -100,12 +180,14 @@ func _process(delta: float) -> void:
 			_over.queue_redraw()
 	elif _can_place() and not _reduced:
 		_over.queue_redraw() # the ring round the cue ball pulses
+	if _deep:
+		_deep.mirror(_balls, _view.get("mode", ""))
 
 
 # --- the shared table ---------------------------------------------------------
 
 func _design_size() -> Vector2:
-	_metrics = Table.fitted(get_viewport_rect().size)
+	_metrics = _composition()
 	return _metrics["size"]
 
 
@@ -135,6 +217,9 @@ func _refresh(_animate: bool) -> void:
 	if not is_node_ready():
 		return
 	_to_design = Table.sim_to_design(_wide)
+	if _deep:
+		_deep.fit(_metrics["picture"], _metrics["room"], _wide, scale.x)
+		queue_redraw()
 	_cloth.transform = Table.table_to_design(_wide)
 	_cloth.mode = _view.get("mode", "")
 	_cloth.queue_redraw()
@@ -261,7 +346,7 @@ func _place_remote_cue() -> void:
 	if _live.shown.is_empty() or _view["ball_in_hand"].is_empty() or not _balls.has(0):
 		return
 	var cue: Vector2 = _live.shown["cue"]
-	_balls[0].position = _to_design * (cue if cue.is_finite() else _cue_at_rest())
+	_balls[0].position = _on_screen(cue if cue.is_finite() else _cue_at_rest())
 
 
 func _preview_now() -> Dictionary:
@@ -281,7 +366,7 @@ func _cue_position() -> Vector2:
 
 func _place_cue_node() -> void:
 	if _balls.has(0) and _play.is_empty():
-		_balls[0].position = _to_design * _cue_position()
+		_balls[0].position = _on_screen(_cue_position())
 
 
 func _style(n: int) -> void:
@@ -309,7 +394,7 @@ func _rest_balls() -> void:
 	_stop_feedback()
 	_keep_balls(_view["balls"].keys())
 	for n: int in _balls:
-		_balls[n].position = _to_design * (_cue_position() if n == 0 else _view["balls"][n])
+		_balls[n].position = _on_screen(_cue_position() if n == 0 else _view["balls"][n])
 
 
 func _start_play(shot: Dictionary, mine: bool) -> void:
@@ -324,7 +409,7 @@ func _start_play(shot: Dictionary, mine: bool) -> void:
 	_keep_balls(numbers)
 	for n: int in _balls:
 		var at: Vector2 = Tracks.sample(tracks[n]["keys"], 0.0) if tracks.has(n) else _view["balls"][n]
-		_balls[n].position = _to_design * at
+		_balls[n].position = _on_screen(at)
 	var leaving := Tracks.departure(tracks[0]["keys"]) if tracks.has(0) else Vector2.ZERO
 	_play = {
 		"tracks": tracks, "start": Time.get_ticks_msec() + STRIKE_MS, "end": shot["duration_ms"] + DROP_MS,
@@ -350,9 +435,9 @@ func _move_balls(at: float) -> void:
 		var sunk := 0.0
 		if track["pocket"] >= 0:
 			sunk = clampf((at - keys[keys.size() - 1].x) / DROP_MS, 0.0, 1.0)
-		var spot := _to_design * Tracks.sample(keys, maxf(at, 0.0))
+		var spot := _on_screen(Tracks.sample(keys, maxf(at, 0.0)))
 		if sunk > 0.0:
-			spot = spot.lerp(_cloth.transform * Table.POCKET_SPOTS[track["pocket"]], sunk)
+			spot = spot.lerp(_pocket_at(track["pocket"]), sunk)
 		if sunk >= 1.0:
 			down += 1
 		if ball.visible:
@@ -537,6 +622,11 @@ func _finger(control: Rect2) -> Rect2:
 
 
 func _press_at(at: Vector2) -> void:
+	if _deep and _finger(_metrics["view"]).has_point(at):
+		_deep.top = not _deep.top
+		_drag = ""
+		_refresh(false)
+		return
 	if not _play.is_empty():
 		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
 		if not _legal.is_empty():
@@ -564,12 +654,12 @@ func _press_at(at: Vector2) -> void:
 	elif _metrics["bar"].grow(6.0).has_point(at):
 		_drag = "power"
 		_power = 0.0
-	elif _can_place() and at.distance_to(_to_design * _cue_at_rest()) <= maxf(
-			Table.ball_radius(_wide) * 2.0, 22.0 * DisplayServer.screen_get_scale() / scale.x):
+	elif _can_place() and at.distance_to(_on_screen(_cue_at_rest())) <= maxf(
+			_radius_at(_cue_at_rest()) * 2.0, 22.0 * DisplayServer.screen_get_scale() / scale.x):
 		_drag = "place"
 		_held = _cue_at_rest()
-		_grab = _held - _to_design.affine_inverse() * at
-	elif (_cloth.transform * Rect2(Vector2.ZERO, Table.TABLE)).has_point(at):
+		_grab = _held - _in_sim(at)
+	elif _over_table(at):
 		_drag = "aim"
 		_aim_at(at)
 	_redraw()
@@ -582,7 +672,7 @@ func _drag_to(at: Vector2) -> void:
 		"power":
 			_power = _power_at(at)
 		"place":
-			_held = (_to_design.affine_inverse() * at + _grab).clamp(Vector2.ZERO, Table.SIZE)
+			_held = (_in_sim(at) + _grab).clamp(Vector2.ZERO, Table.SIZE)
 			_place_cue_node()
 			_magnify(at, _held)
 		"spin":
@@ -619,7 +709,7 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 
 
 func _aim_at(at: Vector2) -> void:
-	var point := _to_design.affine_inverse() * at
+	var point := _in_sim(at)
 	var cue := _cue_at_rest()
 	if point.distance_to(cue) > Table.BALL_RADIUS:
 		_angle = cue.angle_to_point(point)
@@ -640,9 +730,9 @@ func _power_at(at: Vector2) -> float:
 
 ## The whole of the ring drawn round a pocket calls it, and never less than a finger.
 func _pocket_under(at: Vector2) -> int:
-	var reach := maxf((POCKET_RING + 3.0) * _cloth.scale.x, 22.0 * DisplayServer.screen_get_scale() / scale.x)
+	var reach := maxf((POCKET_RING + 3.0) * _table_unit(), 22.0 * DisplayServer.screen_get_scale() / scale.x)
 	for i in Table.POCKET_SPOTS.size():
-		if at.distance_to(_cloth.transform * Table.POCKET_SPOTS[i]) <= reach:
+		if at.distance_to(_pocket_at(i)) <= reach:
 			return i
 	return -1
 
@@ -656,14 +746,14 @@ func _guide() -> Dictionary:
 ## Opens the magnifier over `point` (sim units) when the balls are too small to aim by eye under a finger.
 func _magnify(finger: Vector2, point: Vector2) -> void:
 	var dpr := DisplayServer.screen_get_scale()
-	if 2.0 * Table.ball_radius(_wide) * scale.x / dpr >= LENS_BELOW:
+	if 2.0 * _radius_at(point) * scale.x / dpr >= LENS_BELOW:
 		return
 	var radius := LENS_SIZE / 2.0 * dpr / scale.x
 	var corner := _area.grow(-radius - 8.0)
 	var centre := Vector2(
 		corner.position.x if finger.x > _area.get_center().x else corner.end.x,
 		corner.position.y if finger.y > _area.get_center().y else corner.end.y)
-	_lens.open(centre, radius, scale.x, position + _to_design * point * scale.x, LENS_ZOOM)
+	_lens.open(centre, radius, scale.x, position + _on_screen(point) * scale.x, LENS_ZOOM)
 
 
 # --- drawing ------------------------------------------------------------------
@@ -683,10 +773,10 @@ func _draw_under() -> void:
 		return
 	if _can_place() and _view["ball_in_hand"] == "d":
 		_draw_d()
-	var table_unit: float = _cloth.scale.x
+	var table_unit := _table_unit()
 	if _must_call():
 		for i in Table.POCKET_SPOTS.size():
-			var spot: Vector2 = _cloth.transform * Table.POCKET_SPOTS[i]
+			var spot := _pocket_at(i)
 			if i == _pocket:
 				_under.draw_circle(spot, POCKET_RING * table_unit, Color(Palette.TURN, 0.3), true, -1.0, true)
 				_under.draw_arc(spot, POCKET_RING * table_unit, 0.0, TAU, 40, Palette.TURN, 3.0, true)
@@ -697,16 +787,16 @@ func _draw_under() -> void:
 	if _drag == "place":
 		return # no guide while the cue ball is in the fingers
 	var guide := _guide()
-	var radius := Table.ball_radius(_wide)
-	var cue := _to_design * _cue_position()
-	var ghost: Vector2 = _to_design * guide["point"]
+	var radius := _radius_at(guide["point"])
+	var cue := _on_screen(_cue_position())
+	var ghost := _on_screen(guide["point"])
 	if cue.distance_to(ghost) > radius * 2.0:
 		var towards := cue.direction_to(ghost)
 		_under.draw_dashed_line(cue + towards * radius, ghost - towards * radius, Palette.TEXT, 1.5, 5.0, true, true)
 	_under.draw_arc(ghost, radius, 0.0, TAU, 32, Palette.TEXT, 1.5, true)
 	if guide["target"] >= 0:
-		var from: Vector2 = _to_design * _view["balls"][guide["target"]]
-		var to: Vector2 = _to_design * guide["path_end"]
+		var from := _on_screen(_view["balls"][guide["target"]])
+		var to := _on_screen(guide["path_end"])
 		if from.distance_to(to) > radius:
 			_under.draw_dashed_line(from + from.direction_to(to) * radius, to, Palette.TURN, 2.0, 5.0, true, true)
 
@@ -715,8 +805,8 @@ func _draw_under() -> void:
 func _draw_ball_on() -> void:
 	if _finished or not _play.is_empty() or not _view["balls"].has(_view["ball_on"]):
 		return
-	var at: Vector2 = _to_design * _view["balls"][_view["ball_on"]]
-	var radius := Table.ball_radius(_wide) * 1.55
+	var at := _on_screen(_view["balls"][_view["ball_on"]])
+	var radius := _radius_at(_view["balls"][_view["ball_on"]]) * 1.55
 	var colour := Palette.TURN if _my_turn() else Color(Palette.TEXT, 0.85)
 	_under.draw_circle(at, radius, Color(colour, 0.18), true, -1.0, true)
 	_under.draw_arc(at, radius, 0.0, TAU, 32, colour, 2.5, true)
@@ -727,7 +817,7 @@ func _draw_d() -> void:
 	var edge := PackedVector2Array()
 	for i in 25:
 		var turn := PI / 2.0 + PI * i / 24.0
-		edge.append(_to_design * (Table.D_CENTRE + Vector2.from_angle(turn) * Table.D_RADIUS))
+		edge.append(_on_cloth(Table.sim_to_table(Table.D_CENTRE + Vector2.from_angle(turn) * Table.D_RADIUS)))
 	edge.append(edge[0])
 	_under.draw_colored_polygon(edge.slice(0, -1), Color(Palette.TURN, 0.1))
 	_under.draw_polyline(edge, Palette.TURN, 2.0, true)
@@ -736,12 +826,14 @@ func _draw_d() -> void:
 func _draw_over() -> void:
 	if _view.is_empty():
 		return
-	var radius := Table.ball_radius(_wide)
 	var mine := _play.is_empty() and _my_turn()
+	var radius := _radius_at(_cue_position())
+	if _deep:
+		_deep.hide_cue() # drawn again below when it is on the table
 	if not _play.is_empty():
 		_draw_strike()
 	elif mine:
-		var cue := _to_design * _cue_position()
+		var cue := _on_screen(_cue_position())
 		if _can_place() or _sent == "place":
 			if _drag == "place" and not Aim.spot_is_free(_held, _view["balls"], _view["ball_in_hand"]):
 				_over.draw_arc(cue, radius + 4.0, 0.0, TAU, 32, INVALID, 3.0, true)
@@ -757,22 +849,39 @@ func _draw_over() -> void:
 		_draw_other_aim(_live.shown["angle"], _live.shown["power"])
 	for n: int in _risky():
 		if _view["balls"].has(n):
-			Hud.risk_mark(_over, _to_design * _view["balls"][n] + Vector2(radius, -radius), 7.0)
-	_draw_backdrop()
+			Hud.risk_mark(_over, _on_screen(_view["balls"][n]) + Vector2(radius, -radius), 7.0)
+	if not _deep:
+		_draw_backdrop()
 	if mine:
 		_draw_controls()
 	elif not _live.shown.is_empty() and _play.is_empty():
 		_draw_other_spin(_live.shown["spin"])
+	if _deep:
+		_draw_view_button()
 	_draw_status()
+
+
+func _draw_view_button() -> void:
+	var rect: Rect2 = _metrics["view"]
+	_panel(_over, rect, BUTTON, BUTTON_EDGE, 2)
+	var words := ["Ver em", "3D"] if _deep.top else ["Ver de", "cima"]
+	var middle := rect.get_center()
+	var line := " ".join(words)
+	if _text_width(line, _panel_size(14)) <= rect.size.x - 8.0:
+		_text(_over, middle, line, _panel_size(14), Palette.TEXT)
+		return
+	_text(_over, middle + Vector2(0, -10), words[0], _panel_size(14), Palette.TEXT)
+	_text(_over, middle + Vector2(0, 10), words[1], _panel_size(14), Palette.TEXT)
 
 
 ## Where the other seat is aiming: their cue, pulled as far as their power, and the line to the first contact.
 func _draw_other_aim(angle: float, power: float) -> void:
-	var radius := Table.ball_radius(_wide)
 	var balls: Dictionary = _view["balls"].duplicate()
-	balls[0] = _to_design.affine_inverse() * _balls[0].position
+	balls[0] = _in_sim(_balls[0].position)
 	var cue: Vector2 = _balls[0].position
-	var ghost: Vector2 = _to_design * Aim.ghost(balls, angle)["point"]
+	var point: Vector2 = Aim.ghost(balls, angle)["point"]
+	var radius := _radius_at(point)
+	var ghost := _on_screen(point)
 	var soft := Color(Palette.TEXT, 0.6)
 	if cue.distance_to(ghost) > radius * 2.0:
 		var towards := cue.direction_to(ghost)
@@ -812,13 +921,16 @@ func _draw_strike() -> void:
 	var pull: float = 8.0 + float(_play["power"]) * 90.0
 	var back := 1.0 if _play["mine"] else minf(1.0, done / 0.6)
 	var thrust := clampf((done - 0.6) / 0.4, 0.0, 1.0)
-	var at := _to_design * Tracks.sample(_play["tracks"][0]["keys"], 0.0)
+	var at := _on_screen(Tracks.sample(_play["tracks"][0]["keys"], 0.0))
 	_draw_cue(at, _play["angle"], lerpf(lerpf(8.0, pull, back), 0.0, thrust * thrust))
 
 
 ## gap is the distance from the ball to the tip, in table units. The butt is held above the cloth: the shadow runs
 ## further from the cue the further along it is.
 func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
+	if _deep:
+		_deep.set_cue(_in_sim(ball), angle, gap)
+		return
 	var unit: float = _cloth.scale.x
 	var back := -(_to_design.basis_xform(Vector2.from_angle(angle))).normalized()
 	var side := back.orthogonal()
@@ -932,13 +1044,14 @@ func _draw_spin_ball(canvas: CanvasItem, centre: Vector2, radius: float) -> void
 
 ## The cue ball enlarged, over the middle of the table.
 func _spin_centre() -> Vector2:
-	return _cloth.transform * (Table.TABLE / 2.0)
+	return _on_cloth(Table.TABLE / 2.0)
 
 
 func _draw_popup() -> void:
 	if not _spin_open:
 		return
-	_popup.draw_rect(_cloth.transform * Rect2(Vector2.ZERO, Table.TABLE), Color(0, 0, 0, 0.5))
+	_popup.draw_rect(_deep.view_rect if _deep else _cloth.transform * Rect2(Vector2.ZERO, Table.TABLE),
+			Color(0, 0, 0, 0.5))
 	_draw_spin_ball(_popup, _spin_centre(), SPIN_BIG)
 
 

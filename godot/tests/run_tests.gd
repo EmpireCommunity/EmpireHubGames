@@ -70,6 +70,7 @@ func _run() -> void:
 	_test_ball_at_rest()
 	_test_live_aim()
 	await _test_pool_table()
+	await _test_pool_3d()
 	_test_shot_sounds()
 	await _test_sounds()
 	await _test_checkers_sounds()
@@ -1453,6 +1454,54 @@ func _test_pool_table() -> void:
 	_check(failures.is_empty(), "the pool view is accepted")
 	table.queue_free()
 	await _test_pool_moments()
+
+
+## The 3D table is the same table: a place on screen is the same place for the server, the table stays in its part
+## of the screen, and nobody gets it without asking.
+func _test_pool_3d() -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	_check(table._deep == null, "2D is what everyone gets")
+	var sent: Array = []
+	table.intent.connect(func(_seq: int, move: Dictionary) -> void: sent.append(move))
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-8", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 3, "x": 1500, "y": 300}],
+		"ballInHand": null, "groups": [], "scores": []}
+	table.apply_update(Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": 1, "view": view, "events": [],
+		"animate": false,
+		"secret": {"seq": 1, "view": null, "legal": {"shot": true, "place": false, "targets": [3], "mustCallPocket": false}}})))
+	table.set_3d(true)
+	await process_frame
+	var camera: RefCounted = table._deep.camera
+	for tilted: bool in [false, true]:
+		for wide: bool in [false, true]:
+			var picture: Dictionary = table.DEEP_WIDE if wide else table.DEEP_TALL
+			table._deep.top = tilted
+			table._deep.fit(picture["picture"], picture["room"], wide, 1.0)
+			for sim: Vector2 in [Vector2(0, 0), Vector2(2000, 1000), Vector2(450, 500), Vector2(1500, 300)]:
+				var back: Vector2 = table._deep.sim_at(table._deep.ball_at(sim))
+				_check(back.distance_to(sim) < 0.5, "a point goes to the screen and comes back: %s %s" % [sim, back])
+			for corner: Vector2 in [Vector2(0, 0), Vector2(1000, 0), Vector2(1000, 556), Vector2(0, 556)]:
+				var at: Vector2 = table._deep.table_at(corner, table._deep.HIGH)
+				_check(picture["room"].grow(0.5).has_point(at), "the table stays in its room: %s %s" % [corner, at])
+	_check(camera == table._deep.camera, "one camera")
+	table._deep.top = false
+	table._refresh(false)
+	table.scale = Vector2.ONE
+	# A finger on a ball aims at it, as on the flat table.
+	_tap_at(table, table._on_screen(Vector2(1500, 300)))
+	_check(absf(angle_difference(table._angle, Vector2(450, 500).angle_to_point(Vector2(1500, 300)))) < 0.001,
+			"a touch on the 3D table aims in the server's units")
+	_check(sent.is_empty(), "and sends nothing")
+	var above: Vector2 = table._metrics["view"].get_center()
+	table._press_at(above)
+	table._release_at(above, false)
+	_check(table._deep.top, "the button looks from above")
+	table.set_3d(false)
+	_check(table._deep == null and table._cloth.visible and table._metrics.has("bar") and not table._metrics.has("view"),
+			"and 2D comes back whole")
+	await process_frame
+	table.queue_free()
 
 
 ## A foul is told until the next shot, the drawn ring of a pocket calls it, and a result ends the "next ball".
