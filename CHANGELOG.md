@@ -4,6 +4,8 @@
 
 ### Added
 
+- Checkers: each player's name at their end of the board; at the end the table says how it ended and who won, with a
+  sound.
 - Chess: each player's name by their clock, yellow for whoever plays; at the end the table says how it ended and who
   won, resignation and time included, with a sound.
 - Ludo: at the end the table says who won, marks their yard and plays a sound; a passed turn is heard.

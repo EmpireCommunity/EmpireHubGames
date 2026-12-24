@@ -595,6 +595,23 @@ func _test_told_end() -> void:
 	_check(table._winner(14.0, 92.0) == "", "the next match starts with nothing said")
 	table.queue_free()
 
+	table = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	var heard: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.5})
+	table.apply_table(Messages.parse(JSON.stringify({"v": 1, "type": "table", "yourSeat": null, "turnSeats": [],
+		"seats": [{"seat": 0, "name": "Ana", "connected": true}]})))
+	var board := ".".repeat(64)
+	board[45] = "w"
+	table.apply_update(Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": 7, "events": [], "secret": null,
+		"animate": false, "view": {"mode": "brasileira", "white": 0, "black": 1, "board": board, "lastMove": null}})))
+	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "normal",
+		"seats": [{"seat": 0, "outcome": "win", "score": null}, {"seat": 1, "outcome": "loss", "score": null}]}})))
+	await create_timer(0.4).timeout
+	_check(table._winner(15.0, 70.0) == "Ana venceu" and heard == ["points"], "checkers names the winner to who watches: %s" % str(heard))
+	table.queue_free()
+
 	table = load("res://ludo/ludo.tscn").instantiate()
 	root.add_child(table)
 	var played: Array = []

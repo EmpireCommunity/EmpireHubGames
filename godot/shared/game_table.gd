@@ -12,6 +12,8 @@ const Sounds := preload("res://shared/sounds.gd")
 
 const CLOCK := Vector2(92, 34)
 const LOW_MS := 20_000 # a clock below this warns
+# What ended a match the board itself does not show ending, by the reason of the hub's result.
+const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 
 var _seq := 0
 var _your_seat: Variant = null
