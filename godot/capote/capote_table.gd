@@ -391,7 +391,7 @@ func _sheet_box() -> Rect2:
 func _end_at() -> Vector2:
 	if _shown.is_empty() or _shown["trick"].is_empty(): # a result may also come before any update
 		return Vector2(_design_size().x / 2.0, _metrics["hand"].y)
-	return _metrics["heart"] + Vector2(0, CardView.size_of(_trick_card()).y * 0.6)
+	return _metrics["heart"] + Vector2(0, CardView.size_of(_trick_card()).y * 0.95) # under the side plates
 
 
 func _end_neighbours() -> Array:
@@ -675,7 +675,7 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 		canvas.draw_set_transform(slip.get_center(), turned)
 		canvas.draw_rect(Rect2(-slip.size / 2.0, slip.size).grow(1.0), rim, false, 3.0)
 		canvas.draw_set_transform(Vector2.ZERO)
-	if _shape() == "wide" and box.get_center().x != _design_size().x / 2.0:
+	if _shape() == "wide" and box.get_center().x != _design_size().x / 2.0 and not _is_you(seat):
 		var side := 1.0 if box.get_center().x < _design_size().x / 2.0 else -1.0
 		for i in player["cards"]: # toward the middle of the table
 			_lay_back(canvas, Vector2(middle + side * (slip.size.x / 2.0 + 24.0 + i * 9.0), box.get_center().y), 30.0,
