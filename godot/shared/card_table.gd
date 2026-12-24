@@ -218,6 +218,12 @@ func _star(canvas: CanvasItem, at: Vector2, radius: float) -> void:
 
 # --- the turn and the end -----------------------------------------------------
 
+## The manilha's star, inside the top right corner of its card: past the edge it ran into pills and plates.
+func _star_on(canvas: CanvasItem, node: Node2D, radius: float) -> void:
+	var half := CardView.size_of(node.width) / 2.0
+	_star(canvas, node.position + Vector2(half.x - radius - 2.0, radius + 2.0 - half.y), radius)
+
+
 ## Where each seat sits, for the end effect to open there; each game overrides it.
 func _seat_spot(_seat: int) -> Vector2:
 	return _heart()

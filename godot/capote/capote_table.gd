@@ -699,8 +699,7 @@ func _draw_over(canvas: Node2D) -> void:
 		var node: Node2D = _nodes[id]
 		var card: String = node.card
 		if id != "vira" and card.left(card.length() - 1) == _shown["manilha"]:
-			var size := CardView.size_of(node.width)
-			_star(canvas, node.position + Vector2(size.x / 2.0 - 3.0, -size.y / 2.0 + 3.0), 10.0)
+			_star_on(canvas, node, 9.0)
 	for entry: Dictionary in _shown["trick"]:
 		if entry["seat"] == _won:
 			var half := CardView.size_of(_trick_card()).y / 2.0

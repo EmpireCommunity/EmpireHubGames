@@ -649,9 +649,7 @@ func _draw_over(canvas: Node2D) -> void:
 ## Small words on the cards: a manilha, a covered one, who takes the trick.
 func _draw_marks(canvas: Node2D) -> void:
 	for id: String in _starred():
-		var node: Node2D = _nodes[id]
-		var size := CardView.size_of(node.width)
-		_star(canvas, node.position + Vector2(size.x / 2.0 - 3.0, -size.y / 2.0 + 3.0), 12.0)
+		_star_on(canvas, _nodes[id], 11.0)
 	for entry: Dictionary in _shown["trick"]:
 		var side := _side_of(entry["seat"], _seat_list())
 		var at: Vector2 = _metrics["slots"][side]
