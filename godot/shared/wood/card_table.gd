@@ -3,6 +3,7 @@ extends "res://shared/card_table.gd"
 ## calls on paper, and the end thrown on the table. A game extends this and keeps only its own rules and layout.
 
 const Wood := preload("res://shared/wood/wood.gd")
+const Ending := preload("res://shared/wood/ending.gd")
 const WoodCards := preload("res://shared/wood/cards.gd")
 const PAINT := {"go": "violet", "call": "brick", "stop": "tan", "quiet": "tan"} # a button's style to its block
 const INK_WOOD := Wood.INK
@@ -13,8 +14,8 @@ const BRICK := Wood.BRICK
 const SOFT_INK := Wood.SOFT_INK
 const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
 
-var _end_paper := Node2D.new() # the paper thrown over the table when the match ends
-var _paper_words := {} # {title, why, ink} written on it; {} while the match goes
+var _ending := Ending.new() # how the match ends on screen
+var _paper_words := {} # {title, why} the end has said; {} while the match goes
 var _heavy := FontVariation.new()
 
 
@@ -28,9 +29,7 @@ func _ready() -> void:
 	_bold.base_font = Wood.FACE
 	_bold.variation_embolden = 0.0
 	_heavy.base_font = Wood.HEAVY
-	_end_paper.z_index = 22
-	_end_paper.draw.connect(_draw_end_paper)
-	add_child(_end_paper)
+	add_child(_ending)
 
 
 ## A sentence on one line, or broken near its middle when it does not fit.
@@ -70,23 +69,16 @@ func before_update(message: Dictionary) -> void:
 	_put_paper_away()
 
 
+## Before the next update lays the nodes: the end lets go of them.
 func _put_paper_away() -> void:
 	_paper_words = {}
-	_end_paper.queue_redraw()
+	_ending.stop()
 
 
-## The canvas changed (a phone turned): the paper of the end is laid again where the new layout has it, at rest.
-func _set_visible_area(area: Rect2) -> void:
-	super(area)
-	if not _paper_words.is_empty():
-		_lay_paper()
-
-
-func _lay_paper() -> void:
-	_end_paper.position = _end_at()
-	_end_paper.rotation = -0.05
-	_end_paper.scale = Vector2.ONE
-	_end_paper.queue_redraw()
+## A phone turned: the table puts its nodes where the new layout has them, then the end takes them up again.
+func _resize() -> void:
+	super()
+	_ending.place(_end_at())
 
 
 ## The big words are a weight heavier.
@@ -110,35 +102,27 @@ func _play_end() -> void:
 		_later(maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0), _throw_paper.bind(not _reduced))
 
 
+## Held after the last card rests for as long as the longest end takes.
+func _end_pause() -> float:
+	return Ending.LIFE["win"] - Effects.LIFE["win"]
+
+
 func _throw_paper(motion: bool) -> void:
 	var outcome := _outcome()
 	var moment := "win" if _winner_seat() >= 0 else "tie"
 	if outcome != "":
 		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
-	if not _replayed:
-		_sounds.play(moment)
-	_paper_words = {"title": _end_words(outcome), "why": ENDED.get(_result.get("reason", ""), ""),
-			"ink": CHOICE if moment == "win" else INK_WOOD}
-	var at := _end_at()
-	_lay_paper()
-	_over.queue_redraw()
-	if not motion:
-		return
+	_paper_words = {"title": _end_words(outcome), "why": ENDED.get(_result.get("reason", ""), "")}
 	var card := _end_piece()
+	var options := {"small": _paper_words["why"], "motion": motion, "room": _design_size().x - 40.0,
+			"others": _end_neighbours().filter(func(node: Node2D) -> bool: return node != card)}
 	if card:
-		card.scale = Vector2.ONE * 1.35
-		_feedback_tween(card).tween_property(card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_CUBIC) \
-				.set_ease(Tween.EASE_IN)
-		for other: Node2D in _end_neighbours(): # they give way to it
-			if other != card:
-				var aside := signf(other.position.x - card.position.x + 0.5) * 18.0
-				_feedback_tween(other).tween_property(other, "position:x", other.position.x + aside, 0.16) \
-						.set_delay(0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_end_paper.position = at + Vector2(0, 90)
-	_end_paper.scale = Vector2.ONE * 1.25
-	var thrown := _feedback_tween(_end_paper).set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	thrown.tween_property(_end_paper, "position", at, 0.36).set_delay(0.16)
-	thrown.tween_property(_end_paper, "scale", Vector2.ONE, 0.36).set_delay(0.16)
+		options["piece"] = card
+		options["reach"] = CardView.size_of(card.width) / 2.0
+	if not _replayed:
+		options["sound"] = _sounds.play.bind(moment)
+	_ending.play(moment, _paper_words["title"], _end_at(), options)
+	_over.queue_redraw()
 
 
 ## The card lies on its back until `after` seconds from now, then turns.
@@ -256,17 +240,3 @@ func _draw_call() -> void:
 	_shout(_call, Vector2.ZERO, _call_text["title"], box["size"], BRICK)
 	if not _call_text["sub"].is_empty():
 		_text(_call, Vector2(0, box["size"] * 0.62 + 10.0), _call_text["sub"], box["small"], INK_WOOD)
-
-
-func _draw_end_paper() -> void:
-	if _paper_words.is_empty():
-		return
-	var room := _design_size().x - 60.0
-	var size := _fit_size(_paper_words["title"], 56.0, room, 24.0)
-	var why: String = _paper_words["why"]
-	var width := _text_width(_paper_words["title"], size) + 44.0
-	var high := size * 1.5 + (24.0 if not why.is_empty() else 0.0)
-	Wood.slip(_end_paper, Rect2(-width / 2.0, -high / 2.0, width, high))
-	_shout(_end_paper, Vector2(0, 0 if why.is_empty() else -12), _paper_words["title"], size, _paper_words["ink"])
-	if not why.is_empty():
-		_text(_end_paper, Vector2(0, size * 0.6), why, 17.0, INK_WOOD)

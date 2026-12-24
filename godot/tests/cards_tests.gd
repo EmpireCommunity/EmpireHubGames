@@ -165,11 +165,10 @@ static func _paper_follows_the_canvas(runner: SceneTree) -> void:
 	truco.apply_update(runner._truco_update(1, runner._truco_view({"phase": "over", "turn": null}),
 			runner._truco_secret(null)))
 	truco.apply_result(_won())
-	truco._end_paper.scale = Vector2.ONE * 1.25 # caught in the throw
 	runner.root.size = Vector2i(390, 652)
 	truco._resize()
-	runner._check(truco._end_paper.position.is_equal_approx(truco._end_at()) and truco._end_paper.scale == Vector2.ONE,
-			"the paper is laid again: %s" % str(truco._end_paper.position))
+	runner._check(truco._ending._at.is_equal_approx(truco._end_at()),
+			"the paper is laid again: %s" % str(truco._ending._at))
 	truco.queue_free()
 	runner.root.size = size_before
 	await runner.process_frame
