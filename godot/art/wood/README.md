@@ -8,8 +8,7 @@ Baked from one 3D scene with one light (upper left). Sizes are in table units, o
 | `table.webp` | 1.347 | One repeat is 760 x 760 units, seamless, grain down the screen. The same scale in every composition. |
 | `light.png` | any | Black with alpha, stretched over the whole table, above everything but the texts of a dialogue. The window's falloff. |
 | `card.png` | 3 | 9-slice, margin 12 units (36 px). Radius 8. The paper of a face. |
-| `back.png` | 3 | 130 x 182 units, corners cut. |
-| `courts.png` | 3 | 4 columns `d s h c`, 3 rows `J Q K`, cell 212 x 187 px. **Top half** of the figure: draw it, then again turned 180 degrees. |
+| `courts.png` | 3 | Figures, top half only, see-through paper. Bodies `d s h c` in cells of 212 x 187 px at y 0. Heads `J Q K`, 109 x 82 px, at x 0, 113, 226, y 191. Draw the body, then the head at (81, 3) px of the body's cell; then both again turned 180 degrees about the middle of the bottom edge. |
 | `suits.png` | - | 4 cells of 192 px, `d s h c`, white: tint it. |
 | `paper.png` | 3 | 9-slice, margin 6 units (18 px). Radius 2. |
 | `block-*.png` | 3 | 9-slice, margin 14 units (42 px). Radius 9, 52 units high. |
@@ -26,4 +25,8 @@ paper `#fbf9f3`, black suits `#352e3d`, red suits `#e03a30`, words `#241a3d`, wi
 the same turned 180. Pips 104: columns at 240 and 240 +- 84, rows from 126 to 546, turned below the middle. Ace: one suit at 330.
 Figure: 258 wide, centred, height 454.
 
-**Import:** lossy WebP 0.8 for `table`, `back` and `courts`; lossless for the small ones; mipmaps on.
+**The back**, drawn in code on `card.png`, same fractions: a rounded rectangle inset 30, radius 14, in `#5a469a`; on it lines of 5 in
+`#faf6ea` at 45 degrees both ways, every 42, and a dot of radius 5 in the middle of each diamond; outside it a line of 5 in
+`#5a469a`, inset 20, radius 20.
+
+**Import:** lossy WebP 0.8 for `table` and `courts`; lossless for the small ones; mipmaps on.
