@@ -30,6 +30,43 @@ molduras se soltam na vitória. Nada de confete, clarão em volta de elemento ou
 - O efeito conta o que aconteceu; quem ganhou também está escrito.
 - Parada, a mesa não desenha nenhum quadro.
 
+## A mesa de madeira
+
+> A linguagem escolhida pelo dono em 2026-12-24 para as oito mesas. **O truco já a usa; as outras sete seguem as seções de
+> baixo até a sua vez.** Onde as duas divergem, numa mesa já trocada vale esta. As imagens, medidas e cores já iluminadas estão
+> em `godot/art/wood/README.md`.
+
+Uma mesa de madeira de verdade, à tarde, perto de uma janela. As cartas, o tabuleiro e as peças estão pousados nela. **Toda
+palavra está num papel, toda ação é um bloco pintado, e mais nada existe.**
+
+- **Matéria:** carvalho na mesa, bordo e nogueira nos tabuleiros, papel fosco nas cartas e nos bilhetes, tinta nos blocos.
+  Fotografada ou assada da mesma cena; madeira nunca é desenhada por código.
+- **Luz:** uma janela, em cima à esquerda. Toda sombra cai para a direita e para baixo: (2, 2) em repouso, (0,65 h, 0,61 h)
+  para o que está a `h` unidades da mesa. Sem brilho em volta, sem degradê de enfeite, sem contorno.
+- **Tipo:** só Alegreya Sans, 500, 800 e 900, com algarismos alinhados. Tamanhos 17, 22 e 34; a palavra que importa, de 56 a 80.
+  O chão de 13 px continua.
+- **Cor:** palavras `#241a3d`; violeta `#3d2c7a` na ação principal, no que se pode escolher e na sua vitória; tijolo `#a3231b`
+  no aumento; areia `#d3b98d` na saída; laranja `#c5480f` na última jogada do tabuleiro. O amarelo da vez, o dourado e os
+  losangos saem.
+- **Uma vez só:** a vez e o relógio ficam no papel do seu lado; o nome, no bilhete junto das cartas de cada um.
+- **Dois sinais:** a cor nunca vem sozinha. A manilha está escrita e tem estrela; o que se pode escolher tem anel ou contorno.
+- **Figuras:** valete, dama e rei são um busto grande, com silhueta e cor próprias, legíveis em cinza na largura da mão.
+- **Casa escura e peça escura:** a peça preta é ébano com um fio de luz, e a nogueira das casas é clara o bastante para a
+  silhueta aparecer.
+
+**Movimento: peso, nunca efeito.** Sem salto, sem confete, sem luz que se abre.
+
+| Momento | Tempo | Curva |
+|---|---|---|
+| Distribuir | 360 ms por carta, 100 entre elas; a vira vira aos 0,72 s e a sua mão a 1,0 s, 260 ms cada | desliza: cúbica de saída; vira: cúbica de entrada e saída |
+| Captura | a peça tomada sai primeiro e deita na mesa, 620 ms; quem captura pousa em 420, começando 300 depois | cúbica de entrada e saída, um arco |
+| Aumento | o bilhete é jogado na mesa, 200 ms | cúbica de saída |
+| Fim | a carta que decidiu bate na mesa, 240 ms; o papel com as palavras cai sobre ela, 360, começando 160 depois | a batida: cúbica de entrada; o papel: cúbica de saída |
+
+O fim é o mesmo papel para vitória e derrota; mudam a palavra, a tinta (violeta na sua vitória) e o som. As regras de "How a match
+ends" valem inteiras. Com movimento reduzido, o último quadro, de uma vez. A qualidade leve só corta os pixels: não há efeito a
+tirar.
+
 ## Colors
 
 - **Amarelo da vez** (`turn`): só para quem deve agir agora. Nunca na vitória nem no ponto.
