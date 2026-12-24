@@ -244,6 +244,16 @@ func _deal(round_id: int, view: Dictionary, secret: Dictionary, events: Array[Di
 
 	var none: Array[Dictionary] = []
 	_refresh(moving, events if moving and not new_hand else none)
+	_drop_unused_art()
+
+
+## Without this a long evening keeps a texture for every face, turn and size ever shown. A tile that is about to
+## change size keeps its old texture until it has drawn the new one, and loses it at the next update.
+func _drop_unused_art() -> void:
+	var shown := {}
+	for node: Node2D in _nodes.values() + _reveal_nodes:
+		shown[node.art_key] = true
+	_art.keep(shown)
 
 
 func _clear_table() -> void:

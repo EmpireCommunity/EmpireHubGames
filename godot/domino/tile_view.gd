@@ -19,6 +19,7 @@ const PIPS := {
 }
 
 var art: Node # tile_art.gd of the table
+var art_key := "" # the texture this tile last drew
 var values: Array = [] # empty: face down
 var rest_width := 0.0: # table units; the texture is made for this size and only scaled on the way to it
 	set(value):
@@ -66,6 +67,7 @@ func _draw() -> void:
 	draw_shadow(self, rotation, lift)
 	var grown := 1.0 + NEAR * lift
 	var baked: Dictionary = art.slab(values, rotation, rest_width)
+	art_key = baked["key"]
 	var size: Vector2 = baked["size"] * grown
 	var rise := Vector2(0, -RISE * lift).rotated(-rotation)
 	# On whole pixels of the canvas, or the texture is blurred between them.

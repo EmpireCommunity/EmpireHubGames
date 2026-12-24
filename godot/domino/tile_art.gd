@@ -19,8 +19,17 @@ func fit(unit: float) -> bool:
 	return true
 
 
-## {texture, size}: the slab of this face for a tile that rests this wide (table units), and its size in units of
-## Tile.BASE.
+## Drops the faces no tile shows any more. shown: the keys the tiles on the table last drew. A freed texture must
+## not be on screen, so it is what was drawn that counts, not what is about to be. Backs are few and stay.
+func keep(shown: Dictionary) -> void:
+	for key: String in _made.keys():
+		if not shown.has(key) and not key.begins_with("[] "):
+			_made[key].queue_free()
+			_made.erase(key)
+
+
+## {texture, size, key}: the slab of this face for a tile that rests this wide (table units), its size in units of
+## Tile.BASE and the name it is kept under.
 func slab(values: Array, turn: float, width: float) -> Dictionary:
 	var quarter := posmod(roundi(turn / (PI / 2.0)), 4)
 	var key := "%s %d %.1f" % [values, quarter, width]
@@ -28,7 +37,7 @@ func slab(values: Array, turn: float, width: float) -> Dictionary:
 	if not _made.has(key):
 		_made[key] = _bake(values.duplicate(), quarter * PI / 2.0, pixels)
 	var view: SubViewport = _made[key]
-	return {"texture": view.get_texture(), "size": Vector2(view.size) / pixels}
+	return {"texture": view.get_texture(), "size": Vector2(view.size) / pixels, "key": key}
 
 
 func _bake(values: Array, turn: float, pixels: float) -> SubViewport:
