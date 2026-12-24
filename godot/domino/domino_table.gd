@@ -51,9 +51,6 @@ var _reveal_shown := false
 var _reveal_id := 0 # which hand's result the timers belong to
 var _reveal_closes := false # the next hand is underneath, so the result goes away by itself
 var _passed: Array[int] = []
-# Bloqueio: who passed and has not played since. There is no pile, so it tells what each one lacks.
-var _sat_out := {} # seat -> true
-var _sat_out_round := 0
 var _pending_key := -1
 var _parked: Variant = null # where a dragged tile waits for the server
 var _selected := -1
@@ -226,7 +223,6 @@ func _deal(round_id: int, view: Dictionary, secret: Dictionary, events: Array[Di
 	_selected = -1
 	_press = {}
 	_passed.clear()
-	_note_passes(events)
 
 	var chain_keys: Array = _view["chain"].map(Model.key)
 	for event in events:
@@ -258,23 +254,6 @@ func _drop_unused_art() -> void:
 	for node: Node2D in _nodes.values() + _reveal_nodes:
 		shown[node.art_key] = true
 	_art.keep(shown)
-
-
-## Remembers the passes from the server's events: until that seat plays, or the hand ends.
-func _note_passes(events: Array) -> void:
-	if _view["mode"] != "block" or _view["chain"].is_empty() or _view["round"] != _sat_out_round:
-		_sat_out.clear()
-		_sat_out_round = _view["round"]
-	if _view["mode"] != "block":
-		return
-	for event: Dictionary in events:
-		match event["type"]:
-			"pass":
-				_sat_out[event["seat"]] = true
-			"play":
-				_sat_out.erase(event["seat"])
-			"round_end":
-				_sat_out.clear()
 
 
 func _clear_table() -> void:
@@ -664,14 +643,16 @@ func _draw_overlay() -> void:
 	if _view.is_empty():
 		return
 	var chips := _chips()
+	# Bloqueio: there is no pile, so who passed tells what each one lacks, until they play.
+	var sat_out: Array = _view["passed"]
 	for seat: int in chips:
 		_draw_chip(seat, chips[seat])
-		if _sat_out.has(seat):
+		if sat_out.has(seat):
 			_draw_sat_out(chips[seat])
 	if _pairs():
 		_draw_score()
 	for seat in _passed:
-		if _sat_out.has(seat) and chips.has(seat):
+		if sat_out.has(seat) and chips.has(seat):
 			continue # the tag on the chip says it, and stays
 		var at := Vector2(_metrics["hand_x"], _hand_top - LIFT - 20.0)
 		if chips.has(seat):

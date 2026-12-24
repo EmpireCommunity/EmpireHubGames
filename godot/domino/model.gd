@@ -32,8 +32,8 @@ static func tiles(value: Variant) -> Variant:
 	return parsed
 
 
-## {mode, round, chain, boneyard, players: [{seat, tiles, out}], teams: [{seats, score}]} or {}. Only Duplas
-## has teams.
+## {mode, round, chain, boneyard, players: [{seat, tiles, out}], teams: [{seats, score}], passed: [seat]} or {}.
+## Only Duplas has teams and only Bloqueio says who passed.
 static func view(value: Dictionary) -> Dictionary:
 	var chain: Variant = tiles(value.get("chain"))
 	if chain == null or not value.get("mode") is String or not Messages.is_natural(value.get("boneyard")) \
@@ -46,13 +46,26 @@ static func view(value: Dictionary) -> Dictionary:
 			return {}
 		players.append({"seat": int(entry["seat"]), "tiles": mini(int(entry["tiles"]), 28), "out": entry["out"]})
 	var teams: Variant = _teams(value.get("teams", []))
-	if teams == null:
+	var passed: Variant = _seats(value.get("passed", []))
+	if teams == null or passed == null:
 		return {}
 	var round_number := int(value["round"]) if Messages.is_natural(value.get("round")) else 0
 	return {
 		"mode": value["mode"], "round": round_number, "chain": chain, "boneyard": int(value["boneyard"]),
-		"players": players, "teams": teams,
+		"players": players, "teams": teams, "passed": passed,
 	}
+
+
+## The seats of an Array, or null when it is not one.
+static func _seats(value: Variant) -> Variant:
+	if not value is Array:
+		return null
+	var seats: Array[int] = []
+	for seat: Variant in value:
+		if not Messages.is_natural(seat):
+			return null
+		seats.append(int(seat))
+	return seats
 
 
 static func _teams(value: Variant) -> Variant:
@@ -62,11 +75,9 @@ static func _teams(value: Variant) -> Variant:
 	for entry: Variant in value:
 		if not entry is Dictionary or not entry.get("seats") is Array or not Messages.is_natural(entry.get("score")):
 			return null
-		var seats: Array[int] = []
-		for seat: Variant in entry["seats"]:
-			if not Messages.is_natural(seat):
-				return null
-			seats.append(int(seat))
+		var seats: Variant = _seats(entry["seats"])
+		if seats == null:
+			return null
 		teams.append({"seats": seats, "score": int(entry["score"])})
 	return teams
 

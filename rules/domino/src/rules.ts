@@ -66,6 +66,7 @@ function deal(mode: Mode, seats: readonly Seat[], ctx: RulesContext, number: num
     chain: [],
     turn: starter ?? seats[0]!,
     ...(mode === "duplas" && { last: [null, null] }),
+    ...(mode === "block" && { passed: [] }),
   };
   if (starter === null) round.turn = opener(round);
   else round.free = true;
@@ -135,6 +136,7 @@ function endRound(state: DominoState, ending: Ending, events: DominoEvent[], ctx
     winners: [...winners],
     ...(teams && { points, ...(knock && { knock }) }),
   });
+  if (state.round.passed) state.round.passed = [];
   for (const entry of state.scores) if (winners.includes(entry.seat)) entry.score += points;
 
   if (teams && state.scores.every((entry) => entry.score < TEAM_TARGET)) {
@@ -188,6 +190,7 @@ function perform(previous: DominoState, seat: Seat, intent: DominoIntent, ctx: R
     else round.chain.push(a === ends[1] ? [a, b] : [b, a]);
     events.push({ type: "play", seat, tile: [a, b], end: intent.end });
     if (round.last) round.last[teamOf(seat)] = seat;
+    if (round.passed) round.passed = round.passed.filter((other) => other !== seat);
     if (player.hand.length === 0) {
       const teams = state.mode === "duplas";
       const winners = teams
@@ -205,6 +208,7 @@ function perform(previous: DominoState, seat: Seat, intent: DominoIntent, ctx: R
     events.push({ type: "draw", seat });
   } else {
     events.push({ type: "pass", seat });
+    if (state.mode === "block") round.passed = [...(round.passed ?? []).filter((other) => other !== seat), seat];
     round.turn = nextSeat(round, seat);
   }
 
@@ -262,6 +266,7 @@ export const rules: GameRules<DominoState, DominoPublicView, DominoSeatView, Dom
       players: round.players.map(({ seat, hand, out }) => ({ seat, tiles: hand.length, out })),
       boneyard: round.boneyard.length,
       scores: copy(scores),
+      ...(mode === "block" && { passed: [...(round.passed ?? [])] }),
       ...(mode === "duplas" && {
         teams: [0, 1].map((team) => {
           const members = scores.filter((entry) => teamOf(entry.seat) === team);
@@ -307,6 +312,7 @@ export const rules: GameRules<DominoState, DominoPublicView, DominoSeatView, Dom
           score: entry.score,
         })),
       };
+      if (round.passed) round.passed = [];
       state.result = result;
       return { state, events };
     }
