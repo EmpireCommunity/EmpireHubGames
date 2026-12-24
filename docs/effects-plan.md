@@ -103,8 +103,9 @@ movimento reduzido; mudo sem nenhum som; nenhum quadro desenhado com a mesa para
 
 ### 3. Segunda versão dos efeitos
 
-Depois que as oito mesas chamarem a primeira. Faísca, em `shared/effects.gd`:
+Faísca, em `shared/effects.gd`:
 
-- **Vitória com mais alegria:** a peça, a carta ou a pedra que decidiu sobe e assenta com a luz, e o brasão entra atrás das
-  palavras. Continua em 1,1 s e quieta com movimento reduzido.
+- Feito: a peça, a carta ou a pedra que decidiu salta e pousa (opção `piece`), os losangos saem em duas levas e as palavras
+  entram maiores. Continua em 1,1 s e quieta com movimento reduzido.
+- O brasão atrás das palavras, quando a imagem existir.
 - Ajustes que as capturas das mesas prontas pedirem.
