@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Checkers, chess and ludo are played by keyboard too: arrows move a focus mark among what may be chosen, Enter or space
+  chooses, Esc gives up, and the keys are said at the first one of a match.
+
+### Fixed
+
+- Tab leaves the game: the engine kept every key, so the focus was trapped inside its frame.
+
 ### Fixed
 
 - Checkers, chess and ludo say how the match ended while the end effect runs, not after it; the end plays one sound, also
