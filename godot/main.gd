@@ -2,6 +2,7 @@ extends Node
 ## Scene loader: one scene per game, switched by the hub's "load".
 
 const SCENES := {
+	"capote": preload("res://capote/capote.tscn"),
 	"domino": preload("res://domino/domino.tscn"),
 	"checkers": preload("res://checkers/checkers.tscn"),
 	"chess": preload("res://chess/chess.tscn"),

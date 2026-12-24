@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Capote table (`godot/capote`), 2 to 6 seats: bids of 0 to 3, the trick in the middle, each seat's tricks against its
+  bid and its errors, and the word at the end of a hand and of who is out.
+
 ### Changed
 
 - The discard game has its name, "Duno - Last Card", in place of the working title.
