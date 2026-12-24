@@ -40,6 +40,11 @@ molduras se soltam na vitória. Nada de confete, clarão em volta de elemento ou
 
 A fonte da mesa, engrossada, nunca abaixo de 13px na tela. Palavras do fim: 34 unidades; ponto: 26.
 
+## Layout
+
+As composições são as da tabela "Composições das mesas" do `DESIGN.md` do hub, com uma diferença: o dominó em pé tem 380 de
+largura e de 500 a 640 de altura, conforme o espaço.
+
 ## Components
 
 ### Moments
@@ -66,8 +71,9 @@ A curva é `cubic-bezier(.16, 1, .3, 1)`: chega rápido e assenta devagar. Traje
 
 ### How a match ends
 
-1. O efeito começa quando a última jogada parou. A mesa segura `animated` por `delay + LIFE[momento]`: 1,2 s de alvo, 2 s
-   no máximo.
+1. O efeito começa quando a última jogada parou. A mesa segura `animated` por `delay + LIFE[momento]`. O fim leva 1,2 s de
+   alvo e 2 s no máximo, contados do repouso da última jogada, não da chegada da atualização: uma captura dupla ou uma
+   caminhada no ludo pode demorar mais.
 2. Quem dispara é o `result`, nunca a `view`: desistência e tempo esgotado não têm evento próprio. Nesses casos `animated`
    já foi enviado, e o efeito cabe no 1,2 s que o hub espera.
 3. O momento sai do `outcome` do lugar `_match_seat`: `win`, `loss`, ou `draw`, que é `tie`. Nunca de `_winner_seat()`, que
@@ -105,6 +111,19 @@ não sofre tanto. Não verificado em celular de verdade. Limitar a 30 quadros n�
 
 Nada se desloca, treme nem se repete; as mesmas palavras e marcas aparecem no lugar. O som continua. O mudo cala tudo e
 não muda a imagem: nenhuma informação está só no som.
+
+### Keyboard
+
+As setas levam o foco entre o que o servidor oferece, nunca por casa vazia. Enter ou espaço escolhe e confirma; Esc desiste
+da escolha. Tab sai do jogo. A sinuca mantém as teclas dela.
+
+- **Marca do foco:** quatro cantoneiras em volta do alvo, traço `text` de 3 sobre `ink` de 6, a 4 unidades dele, com braços de
+  um quarto do lado. A forma a separa do anel da vez, do tracejado do destino e do contorno da última jogada; o par claro e
+  escuro aparece em casa clara, casa escura, carta e madeira. Nunca em `turn`.
+- **Quando aparece:** só depois da primeira tecla. Um toque a esconde. Some quando a vez passa ou nada é oferecido.
+- **Movimento:** desliza até o próximo alvo em 120 ms. Com movimento reduzido, salta. Não pisca e não tem som.
+- **Palavras,** na pílula de situação, na primeira tecla de cada partida, por 4 s: "Setas escolhem, Enter joga, Esc desiste".
+  Com algo já escolhido: "Enter confirma, Esc desiste". No dado do ludo: "Enter joga o dado".
 
 ### Shared and own
 
