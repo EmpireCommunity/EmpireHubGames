@@ -10,19 +10,21 @@ const Seats := preload("res://domino/seats.gd")
 const Duplas := preload("res://domino/duplas.gd")
 const TileArt := preload("res://domino/tile_art.gd")
 const Baked := preload("res://baked.gd")
+const Wood := preload("res://shared/wood/wood.gd")
+const Ending := preload("res://shared/wood/ending.gd")
 
 # Safe areas (ux.md): wide when the canvas is at least as wide as it is tall.
 const WIDE := {
 	"size": Vector2(800, 510), "chain": Rect2(96, 64, 564, 296), "tile": 40.0, "hand_x": 400.0,
-	"hand_width": 780.0, "baseline": 434.0, "target": 58.0, "boneyard": Rect2(668, 24, 96, 116),
+	"hand_width": 780.0, "baseline": 388.0, "target": 58.0, "boneyard": Rect2(668, 24, 96, 116),
 }
 const TALL := {
 	"size": Vector2(380, 500), "chain": Rect2(8, 56, 364, 296), "tile": 32.0, "hand_x": 190.0,
-	"hand_width": 368.0, "baseline": 428.0, "target": 44.0, "boneyard": Rect2(268, 0, 108, 52),
+	"hand_width": 368.0, "baseline": 376.0, "target": 44.0, "boneyard": Rect2(268, 0, 108, 52),
 }
 # Duplas keeps the score under the chips of the tall composition, so the chain gives up some room there.
 const TALL_PAIRS_CHAIN := Rect2(8, 90, 364, 262)
-const LIFT := 18.0
+const LIFT := 22.0
 # How high a tile of the hand is held above the table (TileView.lift).
 const RAISED := 0.3
 const CHOSEN := 0.65
@@ -35,12 +37,11 @@ const FINAL_STAY := 1.5 # the last hands on their own before "animated": they al
 const CLOSE_HOLD := 0.5 # the finished chain stays this long before the next hand takes the table
 const REVEAL_STAY := 6.0 # a Duplas hand's result, over the next hand, unless tapped before
 const TALL_MOST := 640.0 # a tall canvas is used up to here: more room for the chain
-const PILL := 32.0 # the sentence of the table, between the chain and the hand
-const PILL_GAP := 14.0 # under it, room for the raised tiles
-const DEAL := 0.6 # the hand flying in
+const DEAL := 0.9 # the hand sliding in, tile after tile
 const REFUSAL := "Essa peça não encaixa"
-const UNFIT := 0.66 # shade of a tile that fits neither end
-const WAITING := 0.82 # shade of the hand while another seat plays
+const UNFIT := Color("e4dfd6") # over a tile that fits neither end: ivory still
+const WAITING := Color("f1eee8") # over the hand while another seat plays
+const SHEET := 44.0 # the paper at the foot: whose turn, and the way out
 
 @onready var _board: Node2D = $Board
 @onready var _underlay: Node2D = $Underlay
@@ -73,10 +74,10 @@ var _targets := {} # end -> Rect2
 var _hits := {} # hand key -> Rect2
 var _goals := {} # id -> where each tile rests
 var _hand_top := 0.0
-var _rack := Rect2() # the ledge the hand stands on
 var _motion: Tween
 var _note := "" # why the last tap did nothing
 var _pill := Node2D.new()
+var _ending := Ending.new() # how the match ends on the wood
 var _said: Array = ["", false]
 var _art := TileArt.new()
 var _table_art: Node2D # the wooden table, drawn once
@@ -90,8 +91,12 @@ func _ready() -> void:
 	_underlay.draw.connect(_draw_underlay)
 	_overlay.draw.connect(_draw_overlay)
 	_pill.draw.connect(_draw_pill)
+
 	add_child(_pill) # over the tiles of a result too
+	add_child(_ending)
 	super()
+	_bold.base_font = Wood.FACE # the wood's one type, over the base table's
+	_bold.variation_embolden = 0.0
 
 
 func _design_size() -> Vector2:
@@ -128,16 +133,16 @@ func _on_table_changed() -> void:
 
 
 ## How bright a tile of this person's hand is: what fits neither end, and all of it while another seat plays.
-func _shade_of(key: int) -> float:
+func _shade_of(key: int) -> Color:
 	if (_offers("play") or _sent == "play") and key != _pending_key and _plays_of(key).is_empty():
 		return UNFIT
 	var waits: bool = _result.is_empty() and not _turn_seats.is_empty() and _your_seat != null \
 			and not _turn_seats.has(int(_your_seat))
-	return WAITING if waits else 1.0
+	return WAITING if waits else Color.WHITE
 
 
-static func _shade(node: Node2D, shade: float) -> void:
-	node.modulate = Color(shade, shade, shade)
+static func _shade(node: Node2D, shade: Color) -> void:
+	node.modulate = shade
 
 
 func _cancel_input() -> void:
@@ -179,6 +184,7 @@ func apply_update(message: Dictionary) -> void:
 
 	_seq = message["seq"]
 	_forget_result(_seq)
+	_ending.stop()
 	_settle_round += 1
 	if not ending.is_empty():
 		_reveal = ending
@@ -196,7 +202,7 @@ func apply_update(message: Dictionary) -> void:
 	var over: bool = not ending.is_empty() and not _reveal_closes
 	if message["animate"] and not ending.is_empty():
 		# A match that ends plays its effect over the chain first, then opens the result (DESIGN.md).
-		wait = MOVE + (Effects.LIFE["win"] if over else CLOSE_HOLD)
+		wait = MOVE + (Ending.LIFE["win"] if over else CLOSE_HOLD)
 	if wait > 0.0 and dealt:
 		_show_closing(closing)
 		get_tree().create_timer(wait).timeout.connect(
@@ -335,7 +341,7 @@ func _deal(round_id: int, view: Dictionary, secret: Dictionary, events: Array[Di
 func _deal_in() -> void:
 	var dealt: Array = _nodes.keys().filter(func(id: int) -> bool: return id < 0 or _hits.has(id))
 	var from: Vector2 = _metrics["chain"].get_center()
-	var each := (DEAL - MOVE) / maxi(dealt.size(), 1)
+	var each := (DEAL - Wood.DEAL_TIME) / maxi(dealt.size() - 1, 1)
 	for i in dealt.size():
 		var node: Node2D = _nodes[dealt[i]]
 		var rest: Vector2 = node.position
@@ -344,7 +350,7 @@ func _deal_in() -> void:
 		var tween := _feedback_tween(node)
 		tween.tween_interval(each * i)
 		tween.tween_callback(node.show)
-		tween.tween_property(node, "position", rest, MOVE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(node, "position", rest, Wood.DEAL_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		if i % 3 == 0:
 			_sounds.play("deal", each * i)
 
@@ -388,8 +394,12 @@ func _show_reveal(id: int, moving := false, live := false) -> void:
 	if id != _reveal_id or _reveal.is_empty():
 		return
 	_reveal_shown = true
-	_clear_reveal()
-	_build_reveal()
+	if _ending._moment != "":
+		# Lays the tiles where they rest before the paper takes them: a pose must never become the resting place.
+		_refresh(false)
+	else: # a hand the match goes past: the next one may be flying in, which laying the table would stop
+		_clear_reveal()
+		_build_reveal()
 	_overlay.queue_redraw()
 	if moving and _reveal_closes: # the last one stands whole at once, ahead of the hub's window
 		_pop_reveal()
@@ -410,15 +420,10 @@ func _pop_reveal() -> void:
 		tween.tween_property(node, "scale", rest, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## What the hand gave rises at the pair's score.
+## What the hand gave is heard at the pair's score.
 func _score_points() -> void:
-	var points: int = _reveal["points"]
-	if not _pairs() or points <= 0 or _reveal["winners"].is_empty():
-		return
-	var teams := _ordered_teams()
-	for i in teams.size():
-		if teams[i]["seats"].has(_reveal["winners"][0]):
-			_effects.play("points", _score_box(i).get_center() + Vector2(0, 44), {"text": "+%d" % points})
+	if _pairs() and int(_reveal["points"]) > 0:
+		_sounds.play("points")
 
 
 func _close_reveal(id: int) -> void:
@@ -483,12 +488,6 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 	var count := hand_keys.size() if not _spectating else backs
 	var hand := HandLayout.layout(count, wide, _metrics["hand_x"], _metrics["hand_width"], _metrics["baseline"])
 	_hand_top = hand["top"]
-	var rest: float = _metrics["baseline"] + (58.0 if wide else 56.0)
-	if count > 0:
-		rest = hand["slots"][-1].y + hand["width"]
-	var span: float = _metrics["hand_width"] + 12.0
-	_rack = Rect2(_metrics["hand_x"] - span / 2.0, rest - 4.0, span, 8.0)
-
 	var faces := {}
 	for tile: Array in _hand:
 		faces[Model.key(tile)] = tile
@@ -503,7 +502,7 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 		var waiting := key == _pending_key
 		var playable := waiting or not _plays_of(key).is_empty()
 		var goal := _goal(slot - Vector2(0, lift), width, 0.0, faces[key],
-				Tiles.TURN if playable else Color.TRANSPARENT)
+				Tiles.CHOICE if key == _selected else Color.TRANSPARENT)
 		if playable:
 			goal["raise"] = CHOSEN if key == _selected else RAISED
 		if key == _pending_key and _parked != null:
@@ -517,7 +516,7 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 
 	var chain: Array = _view["chain"]
 	var area: Rect2 = _metrics["chain"]
-	area.size.y = minf(area.size.y, _hand_top - LIFT - PILL - PILL_GAP - 4.0 - area.position.y)
+	area.size.y = minf(area.size.y, _hand_top - LIFT - 10.0 - area.position.y)
 	var anchor := 0
 	for i in chain.size():
 		if Model.key(chain[i]) == _anchor:
@@ -535,6 +534,7 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 	_build_reveal()
 	_underlay.queue_redraw()
 	_overlay.queue_redraw()
+	_ending.place(_end_at())
 
 
 func _lift_of(key: int) -> float:
@@ -545,7 +545,7 @@ func _lift_of(key: int) -> float:
 
 static func _goal(at: Vector2, width: float, angle: float, values: Array, ring: Color) -> Dictionary:
 	return {"position": at, "width": width, "rotation": angle, "values": values, "ring": ring,
-			"shade": 1.0, "raise": 0.0}
+			"shade": Color.WHITE, "raise": 0.0}
 
 
 func _move_tiles(goals: Dictionary, events: Array[Dictionary], animate: bool) -> void:
@@ -670,20 +670,33 @@ func _reveal_hands() -> Array:
 
 ## The title, and in Duplas the points line under it and the hint to close below the hands.
 func _reveal_head() -> float:
-	return 66.0
+	return 8.0 if _over() else 66.0
+
+
+## The match is over: the thrown paper says how, so the sheet of hands under it says only hands and points.
+func _over() -> bool:
+	return not _result.is_empty()
+
+
+## Where the paper of the end lies: over the chain, and above the sheet of hands once it is there.
+func _end_at() -> Vector2:
+	if _reveal_shown and not _reveal.is_empty():
+		var panel := _reveal_panel()
+		return Vector2(panel.get_center().x - 20.0, maxf(panel.position.y - 46.0, 44.0)) # the winning tile stays in sight
+	return _metrics["chain"].get_center()
 
 
 func _row_step() -> float:
-	return 40.0 if _pairs() else 52.0
+	return 36.0 if _pairs() else 52.0
 
 
 func _reveal_panel() -> Rect2:
 	var area: Rect2 = _metrics["chain"]
 	var width := minf(560.0 if _wide else 364.0, area.size.x)
 	var height: float = _reveal_head() + _row_step() * _reveal["hands"].size() + 24.0
-	var at := area.get_center() - Vector2(width, height) / 2.0
+	var at := area.get_center() - Vector2(width, height) / 2.0 + Vector2(0, 40.0 if _over() else 0.0)
 	if _reveal_closes: # the sentence of the next hand stays clear under it
-		at.y = minf(at.y, _hand_top - LIFT - PILL - PILL_GAP - 4.0 - height)
+		at.y = minf(at.y, _hand_top - LIFT - 8.0 - height)
 	return Rect2(at, Vector2(width, height))
 
 
@@ -720,7 +733,7 @@ func _build_reveal() -> void:
 			var node := TileView.new(_art)
 			node.set_values(held[j])
 			node.position = Vector2(row.position.x + names + step * (j + 0.5), row.get_center().y)
-			node.rest_width = minf(step - 2.0, 20.0 if not _pairs() else 18.0)
+			node.rest_width = minf(step - 2.0, 20.0 if not _pairs() else 15.0)
 			node.scale = TileView.scale_for(node.rest_width)
 			_overlay.add_child(node)
 			_reveal_nodes.append(node)
@@ -752,6 +765,61 @@ func _end_line(size: float, width: float) -> String:
 	return "%s venceram" % " e ".join(seats.map(func(seat: int) -> String: return _name_fit(seat, size, each)))
 
 
+## The end is heard and seen on the wood (shared/wood/ending.gd), once the last tile rests; no shared light.
+func _play_end() -> void:
+	var delay := 0.0 if _replayed else maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
+	if delay > 0.0:
+		get_tree().create_timer(delay).timeout.connect(_throw_end.bind(_settle_round))
+	else:
+		_throw_end(_settle_round)
+
+
+## A new shape: the end is laid again for it, at rest and silent, so that the paper is never wider than the table.
+func _resize() -> void:
+	var ended: bool = _ending._moment != ""
+	_ending.stop()
+	super()
+	if ended:
+		_throw_end(_settle_round, true)
+
+
+## again: the end was already seen and heard; show only how it lies.
+func _throw_end(round_id: int, again := false) -> void:
+	if round_id != _settle_round or _result.is_empty():
+		return
+	var outcome := ""
+	for entry: Dictionary in _result.get("seats", []):
+		if _match_seat != null and int(entry["seat"]) == _match_seat:
+			outcome = entry["outcome"]
+	var moment := "win" if _winner_seat() >= 0 else "tie"
+	if outcome != "":
+		moment = {"win": "win", "loss": "loss"}.get(outcome, "tie")
+	var piece: Node2D = _nodes.get(_last_play)
+	var options := {"small": ENDED.get(_result.get("reason", ""), ""), "room": _metrics["size"].x - 40.0,
+			"motion": not _reduced and not _replayed and not again}
+	if piece:
+		options["piece"] = piece
+		options["others"] = _beside(piece)
+		options["reach"] = Vector2.ONE * piece.rest_width
+	if not _replayed and not again:
+		options["sound"] = _sounds.play
+	_ending.play(moment, _end_words(outcome), _end_at(), options)
+	_overlay.queue_redraw()
+
+
+## The tiles of the chain nearest the deciding one: they give way to its blow.
+func _beside(piece: Node2D) -> Array:
+	var chain: Array = _view["chain"].map(func(tile: Array) -> Node2D: return _nodes.get(Model.key(tile))) \
+			.filter(func(node: Node2D) -> bool: return node != null and node != piece)
+	chain.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return a.position.distance_squared_to(piece.position) < b.position.distance_squared_to(piece.position))
+	return chain.slice(0, 4)
+
+
+func _end_pause() -> float:
+	return Ending.LIFE["win"] - 1.1 # the paper rests a little after the shared effect's length
+
+
 ## For the end effect of game_table.gd: pairs have their own words.
 func _end_words(outcome: String) -> String:
 	if not _pairs():
@@ -764,15 +832,9 @@ func _end_piece() -> Node2D:
 	return _nodes.get(_last_play)
 
 
-## The light opens on the winner: their chip, or the hand.
-func _winner_spot(seat: int) -> Vector2:
-	var chips := _chips()
-	return chips[seat]["center"] if chips.has(seat) else Vector2(_metrics["hand_x"], _hand_top)
-
-
 ## [sentence, whether it is this person's turn].
 func _status() -> Array:
-	if _view.is_empty() or _closing:
+	if _view.is_empty() or _closing or _ending._moment != "": # the paper of the end says it
 		return ["", false]
 	if _reveal_shown and not _reveal.is_empty() and not _reveal_closes:
 		return ["", false] # the panel stands there
@@ -797,42 +859,51 @@ func _status() -> Array:
 	return ["Sua vez", true]
 
 
-## Redraws the sentence; when the turn becomes this person's, the line of effects.gd opens under it.
+## Redraws the sentence on its paper.
 func _say() -> void:
-	var said := _status()
-	_pill.position = Vector2(_metrics["hand_x"], _hand_top - LIFT - PILL_GAP - PILL / 2.0)
+	_said = _status()
+	_pill.position = _sheet_rect().get_center()
 	_pill.queue_redraw()
-	if said == _said:
-		return
-	var turned: bool = said[0] == "Sua vez" or said[0].begins_with("Sua vez:")
-	var was: bool = str(_said[0]).begins_with("Sua vez") or _said[0] == "Enviando…" or _said[0] == REFUSAL
-	_said = said
-	if turned and not was:
-		_effects.play("turn", _pill.position - Vector2(0, PILL / 2.0 + 6.0)) # over it: the raised tiles are under
 
 
+## The paper at your side (as truco's): whose turn it is, and the block to pass with.
 func _draw_pill() -> void:
 	var text: String = _said[0]
-	if text.is_empty():
+	var passing: bool = _offers("pass") or _sent == "pass"
+	if text.is_empty() and not passing:
 		return
-	var width := _text_width(text, 19.0) + 30.0
-	_panel(_pill, Rect2(-width / 2.0, -PILL / 2.0, width, PILL), Tiles.TURN if _said[1] else Color(Tiles.INK, 0.9))
-	var won := not _result.is_empty() and not _winners().is_empty()
-	_text(_pill, Vector2.ZERO, text, 19.0, Tiles.INK if _said[1] else (Tiles.GOLD_SOFT if won else Tiles.TEXT))
+	var box := Rect2(-_sheet_rect().size / 2.0, _sheet_rect().size)
+	var won := not _result.is_empty() and _winners().has(int(_match_seat) if _match_seat != null else -1)
+	Wood.slip(_pill, box)
+	var room := box.size.x - 24.0 - (116.0 if passing else 0.0)
+	var size := 22.0
+	while size > 15.0 and _text_width(text, size) > room:
+		size -= 1.0
+	_text(_pill, Vector2(box.position.x + 14.0, 0), text, size, Tiles.CHOICE if _said[1] or won else Tiles.INK, -1)
+	if passing:
+		var pass_at := _pass_rect()
+		var face := Wood.block(_pill, Rect2(pass_at.position - _pill.position, pass_at.size), "violet", _sent == "pass")
+		_text(_pill, face.get_center(), "Passar", 18.0, Wood.ON_BLOCK)
+
+
+func _sheet_rect() -> Rect2:
+	var design: Vector2 = _metrics["size"]
+	var width := 440.0 if _wide else design.x - 12.0
+	return Rect2((design.x - width) / 2.0, design.y - SHEET - 6.0, width, SHEET)
 
 
 ## A watcher's bottom seat has no chip: its name lies on its tiles.
 func _draw_bottom_name() -> void:
 	var seating := _seating()
-	if not _spectating or seating.is_empty() or seating[0]["out"]:
+	if not _spectating or seating.is_empty() or seating[0]["out"] or not _result.is_empty():
 		return
 	var seat: int = seating[0]["seat"]
 	var at := Vector2(_metrics["hand_x"], _metrics["baseline"] + 30.0)
 	var name := _name_fit(seat, 17.0, 170.0)
 	var width := maxf(96.0, _text_width(name, 17.0) + 24.0)
-	var border := Tiles.GOLD if _winners().has(seat) else (Tiles.TURN if _turn_seats.has(seat) else Color.TRANSPARENT)
-	_raised_panel(_overlay, Rect2(at - Vector2(width / 2.0, 13), Vector2(width, 26)), Color(Tiles.INK, 0.92), border, 3)
-	_text(_overlay, at, name, 17.0, Tiles.TEXT)
+	_slip(_overlay, Rect2(at - Vector2(width / 2.0, 13), Vector2(width, 26)),
+			_turn_seats.has(seat) and _result.is_empty())
+	_text(_overlay, at, name, 17.0, Tiles.INK)
 
 
 # --- drawing ----------------------------------------------------------------
@@ -843,39 +914,34 @@ func _back(canvas: CanvasItem, center: Vector2, width: float, alpha := 1.0) -> v
 	var size := Vector2(width * 2.0, width)
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(maxi(2, int(width * 0.18)))
-	box.bg_color = Color(Tiles.SHADOW, 0.6 * alpha)
-	canvas.draw_style_box(box, Rect2(center - size / 2.0 + Vector2(1, 2), size))
+	box.bg_color = Color(Tiles.SHADOW, Tiles.SHADOW.a * alpha)
+	canvas.draw_style_box(box, Rect2(center - size / 2.0 + Vector2(2, 2), size))
 	box.bg_color = Color(Tiles.BACK, alpha)
-	box.border_color = Color(Tiles.BACK_LINE, 0.8 * alpha)
+	box.border_color = Color(Tiles.BACK_LINE, 0.9 * alpha)
 	box.set_border_width_all(1)
 	canvas.draw_style_box(box, Rect2(center - size / 2.0, size))
 	var half := Vector2(0, width / 2.0 - 2.0)
 	canvas.draw_line(center - half, center + half, Color(Tiles.BACK_LINE, alpha), maxf(1.0, width * 0.1), true)
-	canvas.draw_circle(center, maxf(1.0, width * 0.12), Color(Tiles.GOLD, alpha), true, -1.0, true)
+	canvas.draw_circle(center, maxf(1.0, width * 0.12), Color(Tiles.BACK_MARK, alpha), true, -1.0, true)
 
 
-## A panel that stands above the table.
-func _raised_panel(canvas: CanvasItem, rect: Rect2, fill: Color, border := Color.TRANSPARENT,
-		border_width := 0) -> void:
-	_panel(canvas, Rect2(rect.position + Vector2(3, 5), rect.size), Color(Tiles.SHADOW, 0.6 * fill.a))
-	_panel(canvas, rect, fill, border, border_width)
-	canvas.draw_line(rect.position + Vector2(6, 1), Vector2(rect.end.x - 6, rect.position.y + 1),
-			Color(1, 1, 1, 0.22 * fill.a), 1.5, true)
+## A slip of paper on the wood; what is chosen, whose turn it is or who won has a violet edge too.
+func _slip(canvas: CanvasItem, rect: Rect2, marked := false) -> void:
+	Wood.slip(canvas, rect)
+	if marked:
+		canvas.draw_rect(rect.grow(1.0), Tiles.CHOICE, false, 3.0)
 
 
-## The ledge under the hand: a lit top, a front in shadow and the shadow it casts.
-func _draw_rack() -> void:
-	_panel(_underlay, Rect2(_rack.position + Vector2(4, 7), _rack.size), Color(Tiles.SHADOW, 0.55))
-	_panel(_underlay, Rect2(_rack.position + Vector2(0, 4), _rack.size), Color("3b281a"))
-	_panel(_underlay, _rack, Color("96704c"))
-	_underlay.draw_line(_rack.position + Vector2(5, 1), Vector2(_rack.end.x - 5, _rack.position.y + 1),
-			Color(1, 0.92, 0.75, 0.6), 1.5, true)
+func _dashed(canvas: CanvasItem, rect: Rect2, fill_alpha := 0.18) -> void:
+	canvas.draw_rect(rect, Color(Tiles.TILE_FACE, fill_alpha))
+	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+	for i in 4:
+		canvas.draw_dashed_line(corners[i], corners[(i + 1) % 4], Tiles.CHOICE, 3.0, 9.0, true, true)
 
 
 func _draw_underlay() -> void:
 	if _view.is_empty():
 		return
-	_draw_rack()
 	if _view["mode"] == "draw":
 		var spot: Rect2 = _metrics["boneyard"]
 		var left: int = _view["boneyard"]
@@ -885,17 +951,19 @@ func _draw_underlay() -> void:
 		for i in mini(left, 3): # a pile, each a little off the one below
 			_back(_underlay, center + Vector2((i % 2) * width * 0.2, (1 - i) * width * 0.4), width)
 		var label := Vector2(center.x, spot.end.y - (14.0 if _wide else 11.0))
-		_text(_underlay, label, "Monte: %d" % left, 18.0 if _wide else 14.0, Tiles.TEXT)
+		var words := "Monte: %d" % left
+		var size := 18.0 if _wide else 14.0
+		var wide := _text_width(words, size) + 16.0
+		_slip(_underlay, Rect2(label - Vector2(wide / 2.0, size * 0.8), Vector2(wide, size * 1.6)))
+		_text(_underlay, label, words, size, Tiles.INK)
 		if _offers("draw") or _sent == "draw":
-			_panel(_underlay, spot.grow(-1), Color(Tiles.TURN, 0.12), Tiles.TURN, 4)
-	elif _view["mode"] == "block" and not _offers("pass") and _sent != "pass":
+			_underlay.draw_rect(spot.grow(-1), Tiles.CHOICE, false, 4.0)
+	elif _view["mode"] == "block":
 		var middle: Vector2 = _metrics["boneyard"].get_center()
-		_text(_underlay, middle - Vector2(0, 10), "Bloqueio", 18.0 if _wide else 14.0, Tiles.TEXT)
-		_text(_underlay, middle + Vector2(0, 11), "sem monte", 15.0 if _wide else 13.0, Tiles.TEXT)
-	if _offers("pass") or _sent == "pass":
-		var button := _pass_rect()
-		_raised_panel(_underlay, button, Color(Tiles.TURN, 0.55 if _sent == "pass" else 1.0))
-		_text(_underlay, button.get_center(), "Passar", 18.0, Tiles.INK)
+		var width := maxf(_text_width("sem monte", 15.0), _text_width("Bloqueio", 18.0)) + 16.0
+		_slip(_underlay, Rect2(middle - Vector2(width / 2.0, 23), Vector2(width, 46)))
+		_text(_underlay, middle - Vector2(0, 10), "Bloqueio", 18.0 if _wide else 14.0, Tiles.INK)
+		_text(_underlay, middle + Vector2(0, 11), "sem monte", 15.0 if _wide else 13.0, Tiles.SOFT)
 	if _offers("play"):
 		var dragged: int = _press["key"] if _press.get("dragging", false) else _selected
 		for end: String in _targets:
@@ -907,9 +975,8 @@ func _draw_underlay() -> void:
 
 
 func _pass_rect() -> Rect2:
-	var spot: Rect2 = _metrics["boneyard"]
-	var height := 58.0 if _wide else 46.0
-	return Rect2(spot.get_center() - Vector2(spot.size.x - 8, height) / 2.0, Vector2(spot.size.x - 8, height))
+	var sheet := _sheet_rect()
+	return Rect2(sheet.end.x - 112.0, sheet.position.y + 3.0, 106.0, sheet.size.y - 2.0)
 
 
 func _draw_overlay() -> void:
@@ -936,44 +1003,66 @@ func _draw_overlay() -> void:
 			# Under a tall pairs chip sits the score: there the bubble covers the chip's own count.
 			var drop := 11.0 if _pairs() and not _wide else 42.0
 			at = chip["center"] + (beside if chip["upright"] else Vector2(0, drop))
-		_panel(_overlay, Rect2(at - Vector2(36, 14), Vector2(72, 28)), Tiles.TEXT)
+		_slip(_overlay, Rect2(at - Vector2(36, 14), Vector2(72, 28)))
 		_text(_overlay, at, "Passou", 17.5, Tiles.INK)
 	if not _reveal.is_empty() and _reveal_shown:
 		_draw_reveal()
 
 
+## A name on a short slip, a little turned, and the seat's tiles lying face down on the wood under it.
 func _draw_chip(seat: int, chip: Dictionary) -> void:
 	var player: Dictionary = chip["player"]
 	var center: Vector2 = chip["center"]
 	var upright: bool = chip["upright"]
 	var connected: bool = _seats.get(seat, {}).get("connected", true)
-	var alpha := 1.0 if connected and not player["out"] else 0.45
-	# A plate across the top is as wide as its neighbours leave room for.
-	var across: float = 220.0 if _wide else [190.0, 122.0, 84.0][clampi(_view["players"].size() - 2, 0, 2)]
-	var size := Vector2(84, 104) if upright else Vector2(across, 52 if _wide else 48)
+	var here: bool = connected and not player["out"]
+	var across: float = 180.0 if _wide else [150.0, 116.0, 84.0][clampi(_view["players"].size() - 2, 0, 2)]
+	if upright:
+		across = 84.0
+	var name := _name_fit(seat, 17.0, across - 14.0)
+	var width := clampf(_text_width(name, 17.0) + 24.0, 72.0, across)
+	var at := center - Vector2(0, 34.0 if upright else 8.0)
+	var box := Rect2(at - Vector2(width / 2.0, 14), Vector2(width, 28))
 	var turn := _turn_seats.has(seat) and _result.is_empty()
-	var won := _winners().has(seat)
-	_raised_panel(_overlay, Rect2(center - size / 2.0, size), Color(Tiles.INK, 0.82 * alpha),
-			Tiles.GOLD if won else (Tiles.TURN if turn else Color.TRANSPARENT), 4 if turn or won else 0)
-	var label := "venceu" if won else ("saiu" if player["out"] else "×%d" % player["tiles"])
-	var color := Color(Tiles.TEXT, alpha)
-	var name_y := -size.y / 2.0 + (16.0 if upright else 14.0)
-	_text(_overlay, center + Vector2(0, name_y), _name_fit(seat, 15.0, size.x - 10.0), 15.0, color)
-	if won or (not connected and not player["out"]):
-		_text(_overlay, center + Vector2(0, 8.0 if upright else 11.0), label if won else "sem conexão", 15.0 if won else 13.0, Tiles.TEXT)
-	elif upright:
-		_back(_overlay, center, 20.0, alpha)
-		_text(_overlay, center + Vector2(0, 37), label, 18.0, color)
-	else:
-		_back(_overlay, center + Vector2(-20, 11), 10.0, alpha)
-		_text(_overlay, center + Vector2(10, 11), label, 17.0, color)
+	Wood.slip(_overlay, box, 0.03 if seat % 2 == 0 else -0.03)
+	if turn: # with the sentence that names them: two signals
+		_overlay.draw_line(Vector2(box.position.x + 8, box.end.y - 3), Vector2(box.end.x - 8, box.end.y - 3), Tiles.CHOICE, 3.0)
+	_text(_overlay, at, name, 17.0, Tiles.CHOICE if turn else (Tiles.INK if here else Tiles.SOFT))
+	var below := at + Vector2(0, 30)
+	if not here:
+		var words := "saiu" if player["out"] else "sem conexão"
+		var wide := _text_width(words, 14.0) + 14.0
+		_slip(_overlay, Rect2(below - Vector2(wide / 2.0, 10), Vector2(wide, 20)))
+		_text(_overlay, below, words, 14.0, Tiles.SOFT)
+		return
+	_lying(below, int(player["tiles"]), across)
+
+
+## `count` tiles face down, standing side by side as far as `room` allows, then over one another.
+func _lying(at: Vector2, count: int, room: float) -> void:
+	if count <= 0:
+		return
+	var width := 11.0 if _wide else 10.0
+	var step := minf(width + 2.0, (room - width) / maxi(count - 1, 1))
+	for i in count:
+		var spot := at + Vector2((i - (count - 1) / 2.0) * step, 0)
+		var size := Vector2(width, width * 2.0)
+		var box := StyleBoxFlat.new()
+		box.set_corner_radius_all(2)
+		box.bg_color = Tiles.SHADOW
+		_overlay.draw_style_box(box, Rect2(spot - size / 2.0 + Vector2(2, 3), size))
+		box.bg_color = Tiles.BACK.darkened(0.3)
+		_overlay.draw_style_box(box, Rect2(spot - size / 2.0 + Vector2(0, 2), size))
+		box.bg_color = Tiles.BACK_TINT
+		_overlay.draw_style_box(box, Rect2(spot - size / 2.0, size))
+		_overlay.draw_line(spot - Vector2(width / 2.0 - 2.0, 0), spot + Vector2(width / 2.0 - 2.0, 0), Tiles.BACK_LINE, 1.0)
 
 
 ## A tag across the foot of a chip.
 func _draw_sat_out(chip: Dictionary) -> void:
-	var drop := 61.0 if chip["upright"] else (32.0 if _wide else 30.0)
+	var drop := 30.0 if chip["upright"] else 46.0
 	var at: Vector2 = chip["center"] + Vector2(0, drop)
-	_panel(_overlay, Rect2(at - Vector2(34, 9), Vector2(68, 18)), Tiles.TEXT)
+	_slip(_overlay, Rect2(at - Vector2(34, 9), Vector2(68, 18)))
 	_text(_overlay, at, "passou", 13.0, Tiles.INK)
 
 
@@ -994,23 +1083,23 @@ func _score_box(index: int) -> Rect2:
 	return Rect2(4 + 188 * index, 54, 184, 30)
 
 
-## The match score of each pair; the outlined one is the bottom seat's.
+## The match score of each pair; the marked one is the bottom seat's.
 func _draw_score() -> void:
 	var teams := _ordered_teams()
 	var size := 15.0 if _wide else 14.0
 	for i in teams.size():
 		var box := _score_box(i)
-		_raised_panel(_overlay, box, Tiles.PANEL, Tiles.TEXT if i == 0 else Color.TRANSPARENT, 2 if i == 0 else 0)
+		_slip(_overlay, box, i == 0)
 		var y := box.get_center().y
 		var label := _team_name(teams[i]["seats"], size, box.size.x - 42.0)
-		_text(_overlay, Vector2(box.position.x + 8, y), label, size, Tiles.TEXT, -1)
-		_text(_overlay, Vector2(box.end.x - 9, y), str(teams[i]["score"]), 20.0, Tiles.TEXT, 1)
+		_text(_overlay, Vector2(box.position.x + 8, y), label, size, Tiles.INK, -1)
+		_text(_overlay, Vector2(box.end.x - 9, y), str(teams[i]["score"]), 20.0, Tiles.INK, 1)
 
 
 func _draw_reveal() -> void:
 	var panel := _reveal_panel()
 	var middle := panel.get_center().x
-	_panel(_overlay, panel, Color(Tiles.INK, 0.94))
+	Wood.slip(_overlay, panel)
 	var winners: Array = _reveal["winners"]
 	var who := "" if winners.is_empty() else _name_fit(winners[0], 18.0, 180.0)
 	var title: String = Duplas.headline(_reveal["reason"], _reveal["knock"], who)
@@ -1023,26 +1112,22 @@ func _draw_reveal() -> void:
 		under = Duplas.award(_reveal["points"], team)
 	elif _reveal["reason"] == "blocked":
 		under = "Empate" if winners.size() != 1 else ("Você venceu" if who == "Você" else "%s venceu" % who)
-	var ended := _end_line(20.0, panel.size.x - 24.0)
-	if ended != "":
-		if not _pairs():
-			under = title
-		title = ended
-	_text(_overlay, Vector2(middle, panel.position.y + 21), title, 18.0 if ended == "" else 20.0,
-			Tiles.TEXT if ended == "" else Tiles.GOLD_SOFT)
-	_text(_overlay, Vector2(middle, panel.position.y + 46), under, 17.0, Tiles.GOLD)
-	_text(_overlay, Vector2(middle, panel.end.y - 12), "Toque para fechar", 13.0, Color(Tiles.TEXT, 0.75))
+	if not _over():
+		_text(_overlay, Vector2(middle, panel.position.y + 21), title, 19.0, Tiles.INK)
+		_text(_overlay, Vector2(middle, panel.position.y + 46), under, 17.0, Tiles.SOFT)
+	_text(_overlay, Vector2(middle, panel.end.y - 12), "Toque para fechar", 13.0, Tiles.SOFT)
 	var hands := _reveal_hands()
 	for i in hands.size():
 		var hand: Dictionary = hands[i]
 		var row := _reveal_row(panel, i)
 		if _reveal["winners"].has(hand["seat"]):
-			_panel(_overlay, row, Color(Tiles.GOLD, 0.14), Tiles.GOLD, 2)
+			_overlay.draw_rect(row, Color(Tiles.CHOICE, 0.1))
+			_overlay.draw_rect(row, Tiles.CHOICE, false, 2.0)
 		var size := 16.0 if _pairs() else 17.5
 		var shown := _name_fit(hand["seat"], size, _name_column(panel) - 12.0)
-		_text(_overlay, Vector2(row.position.x + 8, row.get_center().y), shown, size, Tiles.TEXT, -1)
+		_text(_overlay, Vector2(row.position.x + 8, row.get_center().y), shown, size, Tiles.INK, -1)
 		var pips: String = "%d na mão" % hand["pips"]
-		_text(_overlay, Vector2(row.end.x - 8, row.get_center().y), pips, size, Tiles.TEXT, 1)
+		_text(_overlay, Vector2(row.end.x - 8, row.get_center().y), pips, size, Tiles.INK, 1)
 
 
 ## Names are user input: drawn as plain text, on one line, shortened to the width.
