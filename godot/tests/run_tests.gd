@@ -24,6 +24,7 @@ const ShotSounds := preload("res://pool/shot_sounds.gd")
 const Sounds := preload("res://shared/sounds.gd")
 const EndTests := preload("res://tests/end_tests.gd")
 const SoundTests := preload("res://tests/sound_tests.gd")
+const DominoTests := preload("res://tests/domino_tests.gd")
 const Cards := preload("res://shared/cards.gd")
 const CardView := preload("res://shared/card_view.gd")
 const TrucoModel := preload("res://truco/model.gd")
@@ -31,6 +32,7 @@ const DiscardModel := preload("res://discard/model.gd")
 const DiscardHand := preload("res://discard/hand_layout.gd")
 const CardsTests := preload("res://tests/cards_tests.gd")
 const DiscardTests := preload("res://tests/discard_tests.gd")
+const CapoteTests := preload("res://tests/capote_tests.gd")
 const EffectsTests := preload("res://tests/effects_tests.gd")
 const PoolEndTests := preload("res://tests/pool_end_tests.gd")
 
@@ -82,6 +84,7 @@ func _run() -> void:
 	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
+	DominoTests.run(root, _check)
 	await _test_sounds()
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
@@ -96,6 +99,9 @@ func _run() -> void:
 	await _test_capote_table()
 	await CardsTests.run(self)
 	await DiscardTests.run(self)
+	await CapoteTests.run(self)
+	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
+	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")
 	quit(1 if _failures else 0)
 
@@ -138,21 +144,26 @@ func _test_capote_table() -> void:
 	_tap_at(table, table._rests["5h"])
 	_tap_at(table, table._rests["6c"])
 	_check(sent == [{"type": "play", "card": "5h"}], "one tap plays one card: %s" % str(sent))
+	table.apply_update(_capote_update(5, "over", [0, 1, 2], 1, null))
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "draw",
 		"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}, {"seat": 2, "outcome": "loss"}]}})))
-	_check(table._status()[0] == "Empate: Você e Bia", "a shared win is named: " + table._status()[0])
+	var marked: Array = table._shown["players"].map(func(player: Dictionary) -> String: return table._note(player))
+	_check(table._status()[0] == "Empate" and marked.slice(0, 2) == ["empatou", "empatou"],
+			"a shared win is said and marked: %s %s" % [table._status()[0], str(marked)])
 	table.queue_free()
 
-	var constants: Dictionary = load("res://capote/capote_table.gd").get_script_constant_map()
+	var script: GDScript = load("res://capote/capote_table.gd")
+	var constants: Dictionary = script.get_script_constant_map()
 	for shape: String in ["WIDE", "TALL", "SQUARE"]:
 		var layout: Dictionary = constants[shape]
-		var card: Vector2 = CardView.size_of(layout["card"])
 		for others: int in constants["PLACES"]:
 			var places: Array = constants["PLACES"][others]
+			var trick: Dictionary = script.trick(layout, others + 1)
+			var card: Vector2 = CardView.size_of(trick["card"])
 			var boxes: Array = [layout["mine"], layout["vira"], layout["info"]] + layout["bids"]
 			boxes.append_array(places.map(func(place: String) -> Rect2: return layout["chips"][place]))
 			for place: String in places + ["bottom"]:
-				boxes.append(Rect2(layout["slots"][place] - card / 2.0, card))
+				boxes.append(Rect2(trick["slots"][place] - card / 2.0, card))
 			for i in boxes.size():
 				_check(Rect2(Vector2.ZERO, layout["size"]).encloses(boxes[i]), "%s: inside the frame %s" % [shape, boxes[i]])
 				for j in i:
@@ -1294,7 +1305,7 @@ func _test_duplas() -> void:
 	var ordered := Duplas.teams_in_order(teams, 3)
 	_check(ordered == [{"seats": [3, 1], "score": 1}, {"seats": [0, 2], "score": 3}], "the bottom seat's team first")
 	_check(Duplas.headline("out", "la_e_lo", "Bia") == "Bia bateu lá e lô", "the way of going out is named")
-	_check(Duplas.headline("blocked", "", "") == "Jogo travado", "a blocked hand names nobody")
+	_check(Duplas.headline("blocked", "", "") == "Mesa fechada", "a blocked hand names nobody")
 	_check(Duplas.award(2, "Você + Bia") == "+2 para Você + Bia", "points and who got them")
 	_check(Duplas.award(0, "") == "Empate: ninguém pontua", "a tie gives nothing")
 

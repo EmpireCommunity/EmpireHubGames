@@ -347,6 +347,8 @@ func _trick_id(seat: int, card: String) -> String:
 
 ## Where a seat's cards come from and go back to.
 func _seat_spot(seat: int) -> Vector2:
+	if _shown.is_empty():
+		return _heart()
 	var side := _side_of(seat, _seat_list())
 	if side == "bottom" and _your_seat != null:
 		return _metrics["hand"]
@@ -441,7 +443,7 @@ func _build_buttons(offer: Dictionary) -> void:
 	else:
 		var to: int = offer["raise"]
 		if to > 0:
-			_button("raise", _metrics["solo"], RAISE_LABEL[to], "call", "a mão passa a valer %d" % to)
+			_button("raise", _metrics["solo"], RAISE_LABEL[to], "call", "vale %d" % to)
 		if offer["cover"]:
 			_button("cover", _metrics["cover"], "Jogar coberta", "quiet", "toque para voltar" if _covering else "",
 					_covering)
