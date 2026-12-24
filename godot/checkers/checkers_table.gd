@@ -11,13 +11,13 @@ const Piece := preload("res://checkers/piece.gd")
 # player's slips and your sheet at its right. Upright, the height follows the canvas.
 const WIDE := {
 	"size": Vector2(800, 510), "origin": Vector2(176, 27), "cell": 56.0, "rim": 0.3, # ten units over the frame
-	"top": Vector2(32, 56), "top_step": Vector2(36, 40), "bottom": Vector2(32, 478), "bottom_step": Vector2(36, -40),
-	"row": 4, "icon": 42.0, "name": Rect2(660, 24, 132, 34), "clock": Rect2(660, 66, 84, 32),
+	"top": Vector2(24, 56), "top_step": Vector2(36, 40), "bottom": Vector2(24, 478), "bottom_step": Vector2(36, -40),
+	"row": 4, "icon": 40.0, "name": Rect2(660, 24, 132, 34), "clock": Rect2(660, 66, 84, 32),
 	"sheet": Rect2(656, 420, 140, 80),
 }
 const TALL := {
 	"size": Vector2(380, 540), "cell": 46.5, "rim": 0.085, # 46.5 is 44 px at 360 wide
-	"top_step": Vector2(30, 0), "bottom_step": Vector2(30, 0), "row": 12, "icon": 32.0, "name": Rect2(10, 8, 170, 30),
+	"top_step": Vector2(30, 0), "bottom_step": Vector2(30, 0), "row": 12, "icon": 32.0, "off": Vector2(-25, 27), "name": Rect2(10, 8, 170, 30),
 	"clock": Rect2(286, 8, 84, 30),
 }
 const PIECES_PER_SIDE := 12

@@ -51,8 +51,9 @@ func _board_design(wide: Dictionary, tall: Dictionary) -> Vector2:
 	var board: float = _metrics["cell"] * 8.0
 	var top := maxf(80.0, roundf((high - board) / 2.0) - 4.0)
 	_metrics["origin"] = Vector2(4, top)
-	_metrics["top"] = Vector2(22, top - 16.0)
-	_metrics["bottom"] = Vector2(22, top + board + 20.0)
+	var off: Vector2 = tall.get("off", Vector2(-16, 20)) # the pieces taken, from the board's edges
+	_metrics["top"] = Vector2(22, top + off.x)
+	_metrics["bottom"] = Vector2(22, top + board + off.y)
 	var sheet := 64.0 if high >= 600.0 else 48.0
 	_metrics["sheet"] = Rect2(6, high - sheet - 6.0, 368, sheet)
 	return _metrics["size"]
@@ -222,15 +223,18 @@ func _draw_far(canvas: CanvasItem, seat: int, far_note: Array, icon: Callable) -
 ## player who is to move; `beat` is the pulse of the last seconds.
 func _draw_sheet(canvas: CanvasItem, lines: Array, note: Array, framed: bool, beat := 1.0) -> void:
 	var sheet: Rect2 = _metrics["sheet"]
-	Wood.slip(canvas, sheet)
-	if framed:
-		canvas.draw_rect(sheet.grow(1.0), Wood.CHOICE, false, 3.0)
 	var small: String = lines[1]
 	var time: String = "" if note.is_empty() else note[0]
 	var ink: Color = Wood.BRICK if not note.is_empty() and note[1] else Wood.INK
+	var rows := [[lines[0], 20.0, Wood.INK], [time, 22.0 * beat, ink], [small, 14.0, Wood.INK]].filter(
+			func(row: Array) -> bool: return row[0] != "")
+	if _wide: # as high as its words, its foot where it is
+		var high := 24.0 * rows.size() + 20.0
+		sheet = Rect2(sheet.position.x, sheet.end.y - high, sheet.size.x, high)
+	Wood.slip(canvas, sheet)
+	if framed:
+		canvas.draw_rect(sheet.grow(1.0), Wood.CHOICE, false, 3.0)
 	if _wide: # a column: one thing under another, centred as a whole
-		var rows := [[lines[0], 20.0, Wood.INK], [time, 22.0 * beat, ink], [small, 14.0, Wood.INK]].filter(
-				func(row: Array) -> bool: return row[0] != "")
 		for i in rows.size():
 			var at := sheet.get_center() + Vector2(0, (i - (rows.size() - 1) / 2.0) * 24.0)
 			_text(canvas, at, rows[i][0], _fit(rows[i][0], rows[i][1], sheet.size.x - 10.0), rows[i][2])
