@@ -680,11 +680,10 @@ func _draw_marks(canvas: Node2D) -> void:
 	for entry: Dictionary in _shown["trick"]:
 		var side := _side_of(entry["seat"], _seat_list())
 		var at: Vector2 = _metrics["slots"][side]
-		var half := CardView.size_of(_metrics["card"]).y / 2.0
 		if entry["card"].is_empty():
 			_tag(canvas, at, "coberta", PAPER, INK_WOOD)
 		if entry["seat"] == _won:
-			_tag(canvas, at + Vector2(0, half - 6.0), "Leva!", PAPER, INK_WOOD, 19.0)
+			_tag(canvas, at, "Leva!", PAPER, INK_WOOD, 19.0) # across the middle: both indexes stay
 	if _tied:
 		_tag(canvas, _metrics["heart"], "Empatou", PAPER, INK_WOOD, 19.0)
 	if _shown["phase"] == "eleven" and not _shown["partner"].is_empty():
