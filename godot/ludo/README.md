@@ -1,6 +1,11 @@
 # The ludo pictures
 
-The owner's pick: the classic pawn with one large sign on its head, which tells the colours apart in grey too. The discs stay as a later choice.
+The owner's pick: the classic pawn with one large sign on its head, which tells the colours apart in grey too.
+
+Each person may pick another set in Ajustes (`settings.pieces.ludo`), for their own screen: `pawns-1.png` (flat
+piece), `pawns.png` (2, today's and the default), `pawns-3.png`, `pawns-4.png` (tall pawn on a base of the sign's
+shape), `pawns-5.png` (rimmed token). All are on the cell of `pawns.png`; 1, 4 and 5 have their own
+`pawn-shadow-N.png`.
 
 | File | Layout |
 |---|---|
