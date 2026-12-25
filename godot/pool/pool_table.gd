@@ -813,14 +813,10 @@ func _finger(control: Rect2) -> Rect2:
 
 
 func _press_at(at: Vector2) -> void:
-	if _holding() and _legal.is_empty():
-		_too_early()
-		return
-	if not _play.is_empty():
-		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
-		if not _legal.is_empty():
-			_sounds.hush()
-			_finish_play()
+	# A tap never ends the roll, for anyone (T-245): it is swallowed, and only one on the controls is answered.
+	if not _play.is_empty() or (_holding() and _legal.is_empty()):
+		if _on_controls(at):
+			_too_early()
 		return
 	if not _my_turn() or not _can_act():
 		return
@@ -862,6 +858,12 @@ func _press_at(at: Vector2) -> void:
 		_trail = [[Time.get_ticks_msec(), _angle]]
 		_look(at)
 	_redraw()
+
+
+## The bar, the two arrows and the spin button, where a finger means to do something.
+func _on_controls(at: Vector2) -> bool:
+	return _metrics["bar"].grow(6.0).has_point(at) or _finger(_metrics["left"]).has_point(at) \
+			or _finger(_metrics["right"]).has_point(at) or at.distance_to(_metrics["spin"]) <= _metrics["spin_radius"] + 8.0
 
 
 func _hold_arrow(way: String, step: int) -> void:
