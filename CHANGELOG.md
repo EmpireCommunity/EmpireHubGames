@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Ludo: who is not rolling no longer sees a pawn under the board where the die goes; it read as an extra piece.
 - Chess: the four choices of a promotion stand on violet blocks for white, so that pale pieces can be told apart.
 - Pool: a fast answer no longer cuts the shot being shown; the next one waits for the balls to rest.
 - Truco on the wood: moves wait for the new hand to be face up, the TRUCO! paper keeps off the score slips, and the
