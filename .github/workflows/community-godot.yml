@@ -1,0 +1,64 @@
+name: Community Godot games
+
+# A Godot project that is not one of ours is checked and packed here, apart from the job that builds our tables: its own
+# runner, a read-only token, no secret, no cache, and an artifact of its own.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: community-godot-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8-stable
+  # From SHA512-SUMS.txt of the 4.8-stable release in godotengine/godot-builds.
+  GODOT_EDITOR_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+
+jobs:
+  pack:
+    name: Check and pack community Godot games
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Test the checks
+        run: node --test tools/godot/
+
+      # Before the engine is here: a refused project is never opened.
+      - name: Check the projects
+        run: node tools/godot/community.ts check
+
+      # The editor alone: a pack needs no export templates.
+      - name: Install Godot
+        run: |
+          set -euo pipefail
+          editor="Godot_v${GODOT_VERSION}_linux.x86_64"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -O "https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION/$editor.zip"
+          echo "$GODOT_EDITOR_SHA512  $editor.zip" | sha512sum -c -
+          unzip -q "$editor.zip"
+          echo "GODOT=$RUNNER_TEMP/$editor" >> "$GITHUB_ENV"
+
+      - name: Pack
+        run: node tools/godot/community.ts build
+
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: community-games
+          path: build/community
+          if-no-files-found: ignore
+          retention-days: 7

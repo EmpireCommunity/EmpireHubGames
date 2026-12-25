@@ -1,0 +1,15 @@
+# Mesa Godot de um jogo de fora
+
+Um jogo que não é da casa traz o próprio projeto Godot 4.8 em `games/<id>/godot/`, com a cena indicada em `entry` no
+`game.ini`. O exemplo é [`games/velha`](../../games/velha).
+
+```bash
+node tools/godot/community.ts check games/velha   # confere o projeto
+node tools/godot/community.ts build games/velha   # gera build/community/velha/velha.pck (precisa do Godot 4.8)
+```
+
+- `bridge/bridge.gd` e `bridge/messages.gd` são nossos: copie de `godot/bridge/` e não altere.
+- O pacote tem no máximo 1 MiB e é gerado com o nosso `export_presets.cfg`.
+- Entram só arquivos de texto do Godot (`.gd`, `.tscn`, `.tres`, `.gdshader`), imagens, sons e fontes. `addons/`, scripts
+  `@tool`, plugins e recursos binários são recusados, assim como o acesso a rede, arquivos e ao navegador.
+- Nada que o jogo grava em `user://` fica guardado.
