@@ -45,7 +45,8 @@
   const write = (line) => { log.textContent += line + "\n"; log.scrollTop = log.scrollHeight; };
   const deliver = (json) => (receive ? receive(json) : queue.push(json));
   const send = (message) => deliver(JSON.stringify(message));
-  const settings = () => send({ v: 1, type: "settings", sfxVolume: 1, musicVolume: 1, reducedMotion: reduced.checked });
+  const settings = () => send({ v: 1, type: "settings", sfxVolume: 1, musicVolume: 1, reducedMotion: reduced.checked,
+    pieces: JSON.parse(query.get("pieces") ?? "{}") });
 
   let round = 0;
   // A reply still waiting when the scenario changes belongs to the old one and is dropped.
