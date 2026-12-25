@@ -145,7 +145,8 @@ export function checkSchema({ sections }: Ini): Problem[] {
 
   const game = sections.get("game")?.keys;
   const [runtime, entry] = [game?.get("runtime")?.value, game?.get("entry")];
-  if (entry && runtime === "web" && !entry.value.endsWith(".js")) fail(entry.line, "game.entry", "Com runtime = web, use um arquivo .js, como index.js.");
+  // The Hub's page loads this one name.
+  if (entry && runtime === "web" && entry.value !== "index.js") fail(entry.line, "game.entry", "Com runtime = web, use index.js.");
   if (entry && runtime === "godot" && !entry.value.endsWith(".tscn")) fail(entry.line, "game.entry", "Com runtime = godot, use um arquivo .tscn.");
   return problems;
 }

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Jogo web: `entry` só pode ser `index.js`, o único que a página do Hub carrega.
+
 ### Changed
 
 - Jogo web: a entrada é um script (`entry = index.js`) e a pasta `web/` não leva página `.html`; o Hub gera a do jogo.
