@@ -1205,6 +1205,7 @@ func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
 	var half := func(along: float) -> float: return (2.5 + 4.0 * along / 500.0) * unit
 	var spot := func(along: float, across: float) -> Vector2:
 		return tip + back * along * unit + side * across * half.call(along)
+	var smooth := Wood.pixel(_over)
 	for layer: Array in [[1.9, 0.10], [1.0, 0.24]]:
 		var near: float = half.call(0.0) * layer[0]
 		var far: float = half.call(500.0) * layer[0]
@@ -1212,11 +1213,18 @@ func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
 		var to := tip + back * 500.0 * unit + Vector2(20, 32) * unit
 		_over.draw_colored_polygon(PackedVector2Array([from + side * near, to + side * far, to - side * far,
 				from - side * near]), Color(0, 0, 0, layer[1]))
+		for edge: float in [1.0, -1.0]:
+			Wood.feather(_over, PackedVector2Array([from + side * near * edge, to + side * far * edge]),
+					from.lerp(to, 0.5), Color(0, 0, 0, layer[1]), smooth)
 	var part := func(from: float, to: float, colour: Color) -> void:
 		# A round rod: dark under, the colour in the middle, a shine towards the light.
 		for band: Array in [[-1.0, 1.0, colour.darkened(0.42)], [-0.45, 1.0, colour], [0.25, 0.62, colour.lightened(0.38)]]:
 			_over.draw_colored_polygon(PackedVector2Array([spot.call(from, band[1]), spot.call(to, band[1]),
 					spot.call(to, band[0]), spot.call(from, band[0])]), band[2])
+			# Each band's two long sides, or the thin ones break into dashes.
+			for edge: float in [band[0], band[1]]:
+				Wood.feather(_over, PackedVector2Array([spot.call(from, edge), spot.call(to, edge)]),
+						spot.call((from + to) / 2.0, (band[0] + band[1]) / 2.0), band[2], smooth)
 	part.call(0.0, 7.0, Color("5ec8e5"))
 	part.call(7.0, 20.0, Color("f4effa"))
 	part.call(20.0, 320.0, MAPLE)

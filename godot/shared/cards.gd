@@ -104,6 +104,11 @@ func _paint(canvas: CanvasItem, card: String, pixels: float) -> void:
 	paint(canvas, card, pixels)
 
 
+## Smooths the edge of the card drawn in `rect`, `tint` as it was drawn; a skin that needs it says how.
+func smooth(_canvas: CanvasItem, _rect: Rect2, _tint: Color) -> void:
+	pass
+
+
 ## The shadow under a card as it is drawn on the table: `lift` 0 rests on it, 1 is held above it, a longer one.
 ## `turned` is the card's own rotation, as the light does not turn with it.
 func shadow(canvas: CanvasItem, rect: Rect2, lift: float, turned: float, _under := Transform2D.IDENTITY) -> void:
