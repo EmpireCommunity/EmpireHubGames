@@ -1,5 +1,5 @@
 extends RefCounted
-## From key to intent on the ludo table, and when the keyboard offers nothing. The other tables have no keys yet.
+## From key to intent on the three board tables, and when the keyboard offers nothing.
 
 const Pawn := preload("res://ludo/pawn.gd")
 
@@ -7,6 +7,7 @@ const Pawn := preload("res://ludo/pawn.gd")
 static func run(root: Node, check: Callable) -> void:
 	_ludo(root, check)
 	_checkers(root, check)
+	_chess(root, check)
 	_nothing_to_focus(root, check)
 
 
@@ -65,7 +66,7 @@ static func _ludo(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
-## A watcher has nothing to focus, the mark goes when the turn passes, and the other tables take no key.
+## A watcher has nothing to focus, and the mark goes when the turn passes.
 static func _nothing_to_focus(root: Node, check: Callable) -> void:
 	var view := {"mode": "ludo", "turn": 0, "phase": "roll", "die": null, "players": [
 			{"seat": 0, "colour": 0, "pawns": [2, -1, -1, -1], "out": false},
@@ -95,16 +96,6 @@ static func _nothing_to_focus(root: Node, check: Callable) -> void:
 	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": []})
 	table.apply_update(update.merged({"seq": 2, "secret": null}, true))
 	check.call(not table._keyboard.visible, "the mark goes when the turn passes")
-	table.queue_free()
-
-	sent = []
-	table = _seated(root, "chess", sent)
-	table.apply_update({"seq": 1, "animate": false, "events": [], "secret": {"legal": ["e2e3"]}, "view": {
-			"mode": "xadrez", "white": 0, "black": 1, "check": null, "last": null, "end": null,
-			"captured": {"white": "", "black": ""}, "board": "........".repeat(6) + "....P..." + "........"}})
-	_key(table, KEY_ENTER)
-	_key(table, KEY_ENTER)
-	check.call(not table._keyboard.visible and sent.is_empty(), "chess takes no key yet")
 	table.queue_free()
 
 
@@ -167,4 +158,56 @@ static func _checkers(root: Node, check: Callable) -> void:
 	check.call(table._prefix == [18, 36] and sent.is_empty(), "the first landing: %s" % str(table._prefix))
 	_key(table, KEY_ENTER)
 	check.call(sent == [{"type": "move", "path": [18, 36, 54]}], "the second sends both: %s" % str(sent))
+	table.queue_free()
+
+
+static func _chess_update(seq: int, rows: String, legal: Array, check: Variant = null) -> Dictionary:
+	return {"seq": seq, "animate": false, "events": [], "secret": {"legal": legal}, "view": {"mode": "xadrez",
+			"white": 0, "black": 1, "check": check, "last": null, "end": null,
+			"captured": {"white": "", "black": ""}, "board": rows}}
+
+
+static func _chess(root: Node, check: Callable) -> void:
+	var sent: Array = []
+	var table := _seated(root, "chess", sent)
+	var empty := "........"
+	table.apply_update(_chess_update(1, empty.repeat(6) + "....P..." + "......N.", ["e2e3", "e2e4", "g1f3"]))
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ESCAPE)
+	check.call(table._selected == -1, "Esc lets the piece go")
+	_key(table, KEY_ENTER)
+	_key(table, KEY_RIGHT) # from e3 round to e4
+	_key(table, KEY_ENTER)
+	check.call(sent == [{"type": "move", "move": "e2e4"}], "piece, then square: %s" % str(sent))
+
+	# A promotion: the four pieces are offered, and the mark lies over their panel.
+	table.apply_update(_chess_update(2, empty + "....P..." + empty.repeat(6), ["e7e8q", "e7e8r", "e7e8b", "e7e8n"]))
+	_key(table, KEY_ENTER) # the piece
+	_key(table, KEY_ENTER) # its square
+	check.call(table._keyboard.z_index > table._overlay.z_index, "the mark is over the promotion panel")
+	for i in 3:
+		_key(table, KEY_RIGHT)
+	_key(table, KEY_SPACE)
+	check.call(sent.back() == {"type": "move", "move": "e7e8n"}, "the promotion is chosen: %s" % str(sent))
+
+	# Castling is the king's move two squares over, among its squares.
+	table.apply_update(_chess_update(3, empty.repeat(7) + "....K..R", ["e1d1", "e1g1"]))
+	_key(table, KEY_ENTER)
+	_key(table, KEY_RIGHT) # d1, then g1
+	_key(table, KEY_ENTER)
+	check.call(sent.back() == {"type": "move", "move": "e1g1"}, "the king castles: %s" % str(sent))
+
+	# In check a key is told why the other pieces are passed by; a finger's press does not outlive Esc.
+	sent.clear()
+	table.apply_update(_chess_update(4, "....r..k" + empty.repeat(5) + "........" + "R...K...", ["e1d1", "e1f1"],
+			"e1"))
+	table._notice = ""
+	_key(table, KEY_RIGHT)
+	check.call(table._notice == "Seu rei está em xeque", "said to a key too: %s" % table._notice)
+	table._press_at(table._center(4))
+	table._drag_to(table._center(5))
+	_key(table, KEY_ESCAPE)
+	table._release_at(table._center(5), false)
+	check.call(sent.is_empty() and table._press.is_empty(), "the release after Esc moves nothing: %s" % str(sent))
 	table.queue_free()

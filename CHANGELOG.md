@@ -22,6 +22,7 @@
 ### Added
 
 - Domino: a black set of tiles, chosen in the hub's settings on each screen; it changes at once, mid-match too.
+- Xadrez pelo teclado, com promoção e roque; em xeque a tecla também ouve o motivo.
 - Damas pelo teclado, captura passo a passo; num turno de captura obrigatória a tecla também ouve o motivo.
 - Ludo pelo teclado: setas escolhem entre o que o servidor oferece, Enter ou espaço joga, Esc desiste; Tab sai do jogo. Um toque esconde a marca do foco.
 - Peças à escolha em cada tela (`settings.pieces`): peões do Ludo e damas; nas damas o lado escuro leva o nome da cor.

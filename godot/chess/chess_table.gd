@@ -463,6 +463,71 @@ func _choice_rect(index: int) -> Rect2:
 	return Rect2(Vector2(left + index * (side + gap), centre.y - side / 2.0), Vector2.ONE * side)
 
 
+# --- keyboard -----------------------------------------------------------------
+
+## The pieces that can move, then the squares of the one chosen (castling is the king's square two over); while a
+## pawn is promoted, the four pieces.
+func _key_targets() -> Array:
+	if not _can_act() or _busy:
+		return []
+	if not _promoting.is_empty():
+		return range(_promoting.size()).map(func(i: int) -> Dictionary:
+			return {"id": "promotion%d" % i, "rect": _choice_rect(i)})
+	var squares := _offered()
+	if _selected < 0:
+		for move: Dictionary in _legal:
+			if not squares.has(move["from"]):
+				squares.append(move["from"])
+	return squares.map(func(square: int) -> Dictionary: return {"id": square, "rect": _square_rect(square, 0.0)})
+
+
+func _key_choose(id: Variant) -> void:
+	_drop_press()
+	if id is String:
+		_choose_promotion(_choice_rect(id.to_int()).get_center())
+	elif _selected < 0:
+		_selected = id
+		_redraw()
+	else:
+		_move(_selected, id, false)
+
+
+func _key_give_up() -> void:
+	_drop_press()
+	if not _promoting.is_empty():
+		_choose_promotion(Vector2(-1000, -1000)) # outside the four pieces: the move is given up
+		return
+	_selected = -1
+	_redraw()
+
+
+## A finger's press does not outlive a change made by key: released, it would act on a choice no longer there.
+func _drop_press() -> void:
+	if _press.is_empty():
+		return
+	var square: int = _press["square"]
+	_press = {}
+	_over_square = -1
+	var node: Node2D = _nodes[square]
+	node.position = _center(square)
+	node.z_index = _depth(square)
+	node.lift = 0.0
+	_underlay.queue_redraw()
+
+
+func _key_words() -> String:
+	return "" if _selected < 0 else "Enter confirma, Esc desiste"
+
+
+## The keys only reach what is offered, so a check is why they pass the other pieces by.
+func _key_reason() -> String:
+	return "Seu rei está em xeque" if _can_act() and _view["check"] >= 0 else ""
+
+
+func _notice_canvas() -> CanvasItem:
+	return _overlay
+
+
 # --- input --------------------------------------------------------------------
 
 func _press_at(at: Vector2) -> void:

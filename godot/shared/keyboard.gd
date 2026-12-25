@@ -111,9 +111,11 @@ func sync(slide := false) -> void:
 		return
 	var target: Dictionary = targets[_find(targets, _focus)]
 	_focus = target["id"]
-	# Over the pieces and the die, under the layer of the table's sentences, which the brackets must not cross.
+	# Over the pieces and the die, under the layer of the table's sentences, which the brackets must not cross. A
+	# button (the die, a promotion's pieces) may be drawn on that very layer: the mark goes over it.
 	var said: CanvasItem = _table._notice_canvas()
-	z_index = said.z_index - 1 if said else 30
+	var button: bool = target["id"] is String
+	z_index = said.z_index + (1 if button else -1) if said else 30
 	var rect: Rect2 = target["rect"]
 	if _slide:
 		_slide.kill()
