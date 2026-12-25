@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Sem o traço cinza ao lado dos nomes nos quartos do Ludo (e de outras fichas e botões baixos).
 - Xadrez e damas com o celular deitado ou no computador: a linha do modo quebra em vez de sair da ficha.
 - Damas: ao arrastar, a casa sob o dedo acende quando soltar ali joga, como no xadrez.
 - Xadrez no celular em pé: as peças capturadas ao pé do tabuleiro não cobrem mais a moldura.

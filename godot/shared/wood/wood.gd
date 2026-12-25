@@ -47,6 +47,8 @@ static func table(canvas: CanvasItem, area: Rect2) -> void:
 ## `margin` in picture pixels, `under` the transform already in force.
 static func nine(canvas: CanvasItem, picture: Texture2D, rect: Rect2, unit: float, margin: float,
 		under := Transform2D.IDENTITY) -> void:
+	# Never less room than the picture: squeezed, its rows jump and the mipmaps draw a grey line beside the shape.
+	unit = minf(unit, minf(rect.size.x, rect.size.y) / picture.get_width())
 	var box := StyleBoxTexture.new()
 	box.texture = picture
 	box.set_texture_margin_all(margin)
