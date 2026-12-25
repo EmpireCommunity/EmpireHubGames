@@ -55,7 +55,7 @@ components:
 
 > Versão 2. As oito mesas são de madeira, a linguagem que o dono escolheu em 2026-12-24. As composições das mesas continuam
 > sendo as do `DESIGN.md` do EmpireHub. O código comum é `godot/shared/wood/`; as imagens, medidas e cores já iluminadas
-> estão no `README.md` de lá e no da pasta de cada jogo.
+> estão no `README.md` de lá e no da pasta de cada jogo. O código ainda chama tudo isto de "A mesa de madeira".
 
 ## Overview
 
@@ -146,6 +146,7 @@ Peso, nunca efeito. Tudo desliza e assenta; nada salta.
 | Dado do ludo | Uma jogada de verdade, gravada de uma simulação: cai, rola sobre as arestas, balança e para na face do servidor | 0,93 s | `dice` |
 | Tacada | O taco bate e as bolas seguem a física; a que cai afunda na caçapa | 250 ms e 200 ms | `strike`, `pocket` |
 | Aumento | O bilhete é jogado na mesa | 200 ms | `call` |
+| Passar | A palavra, num papel (dominó) | 800 ms | `knock` |
 | Mão nova | A vaza volta para o baralho e vira no caminho | 280 ms por carta, 50 entre elas | nenhum; depois, `deal` |
 | Últimos 5 s | O número do relógio pulsa até 112%, uma vez por segundo, só na sua vez | 300 ms | `tick` |
 | Jogada recusada | A peça volta e balança | 160 ms | `refused` |
