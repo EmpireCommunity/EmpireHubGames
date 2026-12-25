@@ -1109,7 +1109,7 @@ func _draw_under() -> void:
 	_draw_ball_on()
 	if not _my_turn():
 		# What the other seat called is shown to everyone, aiming and while the shot rolls.
-		var called: int = _play.get("called", -1) if not _play.is_empty() else _live.shown.get("pocket", -1)
+		var called: int = _play.get("called", -1) if not _play.is_empty() else _theirs().get("pocket", -1)
 		if called >= 0:
 			_draw_called(called)
 		return
@@ -1206,7 +1206,7 @@ func _draw_over() -> void:
 			_over.draw_arc(cue, radius + 9.0, 0.0, TAU, 32, INVALID, 3.0, true)
 		if _drag != "place" and not _placing:
 			_draw_cue(cue, _angle, 8.0 + _power * 90.0)
-	elif not _live.shown.is_empty():
+	elif not _theirs().is_empty():
 		_draw_other_aim(_live.shown["angle"], _live.shown["power"])
 	for n: int in _risky():
 		if _view["balls"].has(n):
@@ -1216,9 +1216,14 @@ func _draw_over() -> void:
 		_draw_controls()
 		if _keys and _must_call():
 			_draw_pocket_keys()
-	elif not _live.shown.is_empty() and _play.is_empty():
+	elif not _theirs().is_empty() and _play.is_empty():
 		_draw_other_spin(_live.shown["spin"])
 	_draw_status()
+
+
+## The other seat's aim as this screen shows it: theirs may arrive before the ball taken off has left here.
+func _theirs() -> Dictionary:
+	return {} if _taking else _live.shown
 
 
 ## Where the other seat is aiming: their cue, pulled as far as their power, and the line to the first contact.
@@ -1274,6 +1279,9 @@ func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
 	var half := func(along: float) -> float: return (2.5 + 4.0 * along / 500.0) * unit
 	var spot := func(along: float, across: float) -> Vector2:
 		return tip + back * along * unit + side * across * half.call(along)
+	var smooth := Wood.pixel(_over)
+	var soft := Wood.Ramps.new() # the shadow's, drawn under the rod
+	var sides := Wood.Ramps.new() # the rod's, over all its bands
 	for layer: Array in [[1.9, 0.10], [1.0, 0.24]]:
 		var near: float = half.call(0.0) * layer[0]
 		var far: float = half.call(500.0) * layer[0]
@@ -1281,16 +1289,25 @@ func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
 		var to := tip + back * 500.0 * unit + Vector2(20, 32) * unit
 		_over.draw_colored_polygon(PackedVector2Array([from + side * near, to + side * far, to - side * far,
 				from - side * near]), Color(0, 0, 0, layer[1]))
+		for edge: float in [1.0, -1.0]:
+			soft.add(PackedVector2Array([from + side * near * edge, to + side * far * edge]),
+					from.lerp(to, 0.5), Color(0, 0, 0, layer[1]), smooth)
+	soft.draw(_over)
 	var part := func(from: float, to: float, colour: Color) -> void:
 		# A round rod: dark under, the colour in the middle, a shine towards the light.
 		for band: Array in [[-1.0, 1.0, colour.darkened(0.42)], [-0.45, 1.0, colour], [0.25, 0.62, colour.lightened(0.38)]]:
 			_over.draw_colored_polygon(PackedVector2Array([spot.call(from, band[1]), spot.call(to, band[1]),
 					spot.call(to, band[0]), spot.call(from, band[0])]), band[2])
+			# Each band's two long sides, or the thin ones break into dashes.
+			for edge: float in [band[0], band[1]]:
+				sides.add(PackedVector2Array([spot.call(from, edge), spot.call(to, edge)]),
+						spot.call((from + to) / 2.0, (band[0] + band[1]) / 2.0), band[2], smooth)
 	part.call(0.0, 7.0, Color("5ec8e5"))
 	part.call(7.0, 20.0, Color("f4effa"))
 	part.call(20.0, 320.0, MAPLE)
 	part.call(320.0, 332.0, Color("c9a35a"))
 	part.call(332.0, 500.0, BUTT)
+	sides.draw(_over)
 
 
 func _draw_controls() -> void:

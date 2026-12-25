@@ -5,6 +5,11 @@
 ### Fixed
 
 - Pool: a ball that drops during a long frame is still heard, and a key later than any shot is ignored.
+- Bordas serrilhadas em coisas inclinadas (fichas de papel, cartas, cartas viradas na mesa, taco, sinais do Ludo).
+- Sinuca: o taco de quem joga em seguida só aparece depois que a bola tirada pela falta saiu da mesa.
+
+### Fixed
+
 - Pool: a tap while the shot rolls no longer ends the film, for anyone.
 - Movimento reduzido: no Ludo a marca do último lance fica até o próximo; nas damas as casas da captura em sequência são marcadas; no xadrez a torre do roque também.
 

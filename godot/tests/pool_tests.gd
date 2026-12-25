@@ -164,6 +164,13 @@ static func _ball_taken_off(root: Node, check: Callable) -> void:
 		check.call(not table._balls.has(11) and is_instance_valid(table._leaving) and table._still_shows() > 0.5,
 				label + ": then it leaves, and the step waits for it")
 		check.call(table._news() == "Sua falta: caiu bola do adversário. A 11 de Leo saiu", "the line: " + table._news())
+		# T-250: nobody is on turn before the ball has left, though theirs may aim before this screen is done.
+		table.apply_preview({"seq": 2, "seat": 1, "preview": LiveAim.preview(0.0, 0.5, Vector2.ZERO, Vector2.INF)})
+		check.call(table._asks() == "" and table._turn_border(1) == Color.TRANSPARENT and table._theirs().is_empty(),
+				label + ": no turn, no row, no cue yet: " + table._asks())
+		table._taken()
+		check.call(table._asks() == "Vez de Leo" and table._turn_border(1) != Color.TRANSPARENT
+				and not table._theirs().is_empty(), label + ": and then all three: " + table._asks())
 		table.queue_free()
 
 	# Whoever plays next gets the controls only once the ball has left.
