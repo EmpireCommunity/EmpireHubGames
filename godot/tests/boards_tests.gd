@@ -17,6 +17,7 @@ static func run(root: Node, check: Callable) -> void:
 	_ludo_end(root, check)
 	_refused_in_check(root, check)
 	_refused_with_a_capture(root, check)
+	_taken_clear_the_board(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -248,4 +249,17 @@ static func _refused_with_a_capture(root: Node, check: Callable) -> void:
 	table.apply_update(update.merged({"seq": 2, "secret": {"view": null, "legal": [[18, 36]]}}, true))
 	_tap_square(table, 25)
 	check.call(table._notice == "Você precisa capturar", "one capture: %s" % table._notice)
+	table.queue_free()
+
+
+## Upright, the queen taken (the tallest picture, 121 px over its foot at 136 px a square) stays off the board's lip.
+static func _taken_clear_the_board(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	table._wide = false
+	table._design_size()
+	var metrics: Dictionary = table._metrics
+	var lip: float = metrics["origin"].y + metrics["cell"] * (8.0 + metrics["rim"])
+	var head: float = table._pile_spot("b", 0).y - 121.0 * metrics["icon"] / 136.0
+	check.call(head >= lip, "a taken queen at the foot clears the board: %.1f over %.1f" % [head, lip])
 	table.queue_free()

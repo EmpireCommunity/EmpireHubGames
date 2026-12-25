@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Xadrez no celular em pé: as peças capturadas ao pé do tabuleiro não cobrem mais a moldura.
 - Xadrez e damas: a casa recusada diz o motivo (xeque, captura obrigatória), e a captura de duas ou mais peças diz quantas.
 - Jogo web: `entry` só pode ser `index.js`, o único que a página do Hub carrega.
 - O CI também confere os tipos das regras, com o rigor do Hub (`pnpm run typecheck`).
