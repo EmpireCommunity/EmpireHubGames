@@ -6,6 +6,7 @@
 
 - `tools/manifest`: o formato `game.ini` e o validador de um jogo (`validate.ts`).
 - `games/<id>/game.ini`, capa e telas dos oito jogos, e `.github/CODEOWNERS`.
+- Workflow `Game manifests`: valida cada jogo e roda os testes das regras neste repositório.
 
 ### Changed
 

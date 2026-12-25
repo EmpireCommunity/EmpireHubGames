@@ -1,0 +1,60 @@
+name: Game manifests
+
+# Both jobs run a pull request's code or files with a read-only token and no secret.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manifest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Reads files only: no game code runs, and nothing of a game is installed.
+  static:
+    name: Game manifests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: tools/manifest/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: tools/manifest
+      - run: node --test
+        working-directory: tools/manifest
+      - run: node tools/manifest/validate.ts
+
+  # Runs the rules of every game: the modes against game.ini, and their tests.
+  rules:
+    name: Game manifests with rules
+    needs: static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: tools/manifest
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: node tools/manifest/validate.ts --with-rules
+      - run: pnpm test

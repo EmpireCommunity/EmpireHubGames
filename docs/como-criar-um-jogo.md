@@ -16,7 +16,7 @@ Nome, modos, como jogar, capa e licença vão em `games/<jogo>/game.ini`, com `c
 - `apply` recebe a intenção crua do cliente: valide tudo antes de usar.
 - `publicView` é o que um observador pode ver. O segredo de um lugar (a mão, por exemplo) sai só por `seatView`.
 - Sorteio vem de `ctx.randomInt`, nunca de `Math.random`, para os testes repetirem a partida.
-- Testes em `src/rules.test.ts`. Rodam, com lint e tipos, a partir de `source/` do EmpireHub, com este repositório em `apps/EmpireGames`.
+- Testes em `src/rules.test.ts`. Rodam aqui mesmo (`pnpm install --ignore-scripts` e `pnpm test`, na raiz). Lint e tipos ainda só rodam a partir de `source/` do EmpireHub, com este repositório em `apps/EmpireGames`: os tipos vêm de `@empirehub/shared-types`, que mora lá.
 
 ## 2. Mesa: `godot/<jogo>/`
 
