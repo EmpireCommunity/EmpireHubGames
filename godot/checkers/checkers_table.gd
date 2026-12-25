@@ -138,10 +138,19 @@ func _accepts_input() -> bool:
 ## The pieces this person chose; they change at once, in the middle of a match too.
 func apply_settings(message: Dictionary) -> void:
 	super(message)
+	var greeted := not _notice.is_empty() and _notice == _greeting()
 	if Piece.use(message.get("pieces", {}).get("checkers", "")):
+		if greeted:
+			_notice = _greeting()
 		for node: Node2D in _pieces.get_children():
 			node.redraw()
 		_redraw()
+
+
+## What a player of the match is told on a board nobody has moved on yet.
+func _greeting() -> String:
+	var black: bool = not _view.is_empty() and _view["black"] == _match_seat
+	return "Você joga de %s" % (Piece.dark_word() if black else "brancas")
 
 
 func apply_result(message: Dictionary) -> void:
@@ -189,7 +198,7 @@ func apply_update(message: Dictionary) -> void:
 		_sound_move(move, duration, arrived, crowned)
 	# A board nobody has moved on yet: each player is told which pieces are theirs.
 	if fresh and _match_seat != null and [_view["white"], _view["black"]].has(_match_seat):
-		_notify(_overlay, "Você joga de %s" % (Piece.dark_word() if _view["black"] == _match_seat else "brancas"))
+		_notify(_overlay, _greeting())
 	_settle_after(duration, _seq)
 
 
@@ -509,6 +518,7 @@ func _key_targets() -> Array:
 
 
 func _key_choose(square: Variant) -> void:
+	_drop_press()
 	var next: Array = _prefix + [square]
 	if not _prefix.is_empty():
 		var left := PathChoice.matching(_legal, next)
@@ -520,8 +530,24 @@ func _key_choose(square: Variant) -> void:
 
 
 func _key_give_up() -> void:
+	_drop_press()
 	_auto_select()
 	_redraw()
+
+
+## A finger's press does not outlive a change made by key: released, it would act on a choice no longer there, and
+## move another piece.
+func _drop_press() -> void:
+	if _press.is_empty():
+		return
+	var square: int = _press["square"]
+	_press = {}
+	_over_square = -1
+	var node: Node2D = _nodes[square]
+	node.position = _center(square)
+	node.z_index = _depth(square)
+	node.lift = 0.0
+	_underlay.queue_redraw()
 
 
 func _key_words() -> String:

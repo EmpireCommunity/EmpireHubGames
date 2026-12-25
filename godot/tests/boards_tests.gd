@@ -338,6 +338,10 @@ static func _chosen_pieces(root: Node, check: Callable) -> void:
 	board.apply_update({"seq": 1, "animate": false, "events": [], "secret": null, "view": {"mode": "brasileira",
 			"white": 0, "black": 1, "lastMove": null, "board": _board({0: "w", 63: "b"})}})
 	check.call(board._notice == "Você joga de vermelhas", "the dark side takes its set's colour: %s" % board._notice)
+	board.apply_settings(said.merged({"pieces": {"checkers": "3"}}, true))
+	check.call(board._notice == "Você joga de cinza", "a greeting on screen takes the new word: %s" % board._notice)
+	board._notice = "Você precisa capturar"
 	board.apply_settings(said.merged({"pieces": {}}, true))
+	check.call(board._notice == "Você precisa capturar", "another sentence is left as it was: %s" % board._notice)
 	check.call(Piece.dark_word() == "pretas", "no choice is today's")
 	board.queue_free()

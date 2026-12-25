@@ -131,6 +131,23 @@ static func _checkers(root: Node, check: Callable) -> void:
 	_key(table, KEY_ENTER)
 	check.call(sent == [{"type": "move", "path": [18, 27]}], "the second square is sent: %s" % str(sent))
 
+	# A finger holds a piece while a key lets the choice go: its release moves nothing.
+	sent.clear()
+	table.apply_update(update.merged({"seq": 2}, true))
+	table._press_at(table._center(18))
+	table._drag_to(table._center(29))
+	_key(table, KEY_ESCAPE)
+	table._release_at(table._center(29), false)
+	check.call(sent.is_empty() and table._press.is_empty(), "no other piece moves on release: %s" % str(sent))
+
+	# Another match says the keys again, to a person who never touched the screen.
+	table.apply_result({"result": {"reason": "normal",
+			"seats": [{"seat": 0, "outcome": "win"}, {"seat": 1, "outcome": "loss"}]}})
+	table.apply_update(update.merged({"seq": 3}, true))
+	table._notice = ""
+	_key(table, KEY_RIGHT)
+	check.call(table._notice.begins_with("Setas"), "the keys are said again: %s" % table._notice)
+
 	# A capture of two, one step at a time, by the only piece that may: chosen for the person already.
 	board = ".".repeat(64)
 	for square: int in [0, 18]:
@@ -138,7 +155,7 @@ static func _checkers(root: Node, check: Callable) -> void:
 	for square: int in [27, 45]:
 		board[square] = "b"
 	sent.clear()
-	table.apply_update(update.merged({"seq": 2, "secret": {"legal": [[18, 36, 54]]},
+	table.apply_update(update.merged({"seq": 4, "secret": {"legal": [[18, 36, 54]]},
 			"view": {"mode": "brasileira", "white": 0, "black": 1, "board": board, "lastMove": null}}, true))
 	table._notice = ""
 	_key(table, KEY_RIGHT)

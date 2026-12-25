@@ -97,9 +97,10 @@ func dismiss() -> void:
 	visible = false
 
 
-## Another match says the keys again.
+## Another match says the keys again, at its first key.
 func forget() -> void:
 	_told = false
+	dismiss()
 
 
 ## Puts the mark where the focus is now, or hides it when nothing is offered. Call it whenever the offer may have changed.

@@ -128,7 +128,8 @@ vendo o que escolheram.
 - **Joga-se igual com todos.** Mesma célula, mesmo ponto de apoio e mesma luz. No ludo o sinal é sempre o mesmo:
   quadrado verde, círculo laranja, triângulo vermelho, losango azul.
 - **As palavras seguem o conjunto:** o lado escuro das damas é "pretas" no 1, "vermelhas" no 2 e "cinza" no 3.
-- **A troca é na hora,** também no meio da partida. Um número desconhecido vale o padrão.
+- **A troca é na hora,** também no meio da partida. Um número desconhecido, ou a falta de escolha, volta ao conjunto de hoje
+  (peão 2, dominó 2, dama 1).
 - **Só o escolhido é carregado.**
 
 ### Moments
