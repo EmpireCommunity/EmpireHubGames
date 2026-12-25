@@ -15,6 +15,8 @@ static func run(root: Node, check: Callable) -> void:
 	_ludo_tap(root, check)
 	_at_rest_before_reported(root, check)
 	_ludo_end(root, check)
+	_refused_in_check(root, check)
+	_refused_with_a_capture(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -195,4 +197,55 @@ static func _ludo_centre(root: Node, check: Callable) -> void:
 				at = Vector2(15.0 - at.y, at.x) # back to the left triangle: corners (6, 6), (6, 9), (7.5, 7.5)
 			var clear := minf(at.x - 6.0, (7.5 - at.x - absf(at.y - 7.5)) / sqrt(2.0))
 			check.call(clear >= table.ARRIVED - 0.001, "colour %d, pawn %d keeps to its triangle: %f" % [colour, pawn, clear])
+	table.queue_free()
+
+
+static func _tap_square(table: Node2D, square: int) -> void:
+	table._press_at(table._center(square))
+	table._release_at(table._center(square), false)
+
+
+static func _drop_on(table: Node2D, from: int, to: int) -> void:
+	table._press_at(table._center(from))
+	table._drag_to(table._center(to))
+	table._release_at(table._center(to), false)
+
+
+## In check, a square the chosen piece may not go to is answered with the reason, tapped or dropped on.
+static func _refused_in_check(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "xadrez", "white": 0, "black": 1, "board": "....r..k" + ".".repeat(48) + "....K...",
+			"check": "e1", "last": null, "captured": {"white": "", "black": ""}}
+	table.apply_update({"seq": 1, "animate": false, "events": [], "view": view,
+			"secret": {"view": null, "legal": ["e1d1", "e1f1"]}})
+	table._notice = "" # the greeting of a new board
+	_drop_on(table, 4, 4)
+	check.call(table._notice == "", "a piece put back where it was says nothing: %s" % table._notice)
+	_tap_square(table, 12)
+	check.call(table._notice == "Seu rei está em xeque", "a tap on a refused square says why: %s" % table._notice)
+	table._notice = ""
+	_drop_on(table, 4, 12)
+	check.call(table._notice == "Seu rei está em xeque", "so does a drop: %s" % table._notice)
+	table.queue_free()
+
+
+## With a capture to make, the refusal says so; when it takes two, it says two, as a piece taking one is refused too.
+static func _refused_with_a_capture(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "brasileira", "white": 0, "black": 1, "lastMove": null,
+			"board": _board({0: "w", 18: "w", 27: "b", 45: "b", 63: "b"})}
+	var update := {"seq": 1, "animate": false, "events": [], "view": view,
+			"secret": {"view": null, "legal": [[18, 36, 54]]}}
+	table.apply_update(update)
+	for attempt: Callable in [_tap_square.bind(table, 25), _drop_on.bind(table, 18, 25), _tap_square.bind(table, 0)]:
+		table._notice = ""
+		attempt.call()
+		check.call(table._notice == "Capturar 2 peças é obrigatório", "a refusal says how many: %s" % table._notice)
+	table.apply_update(update.merged({"seq": 2, "secret": {"view": null, "legal": [[18, 36]]}}, true))
+	_tap_square(table, 25)
+	check.call(table._notice == "Você precisa capturar", "one capture: %s" % table._notice)
 	table.queue_free()

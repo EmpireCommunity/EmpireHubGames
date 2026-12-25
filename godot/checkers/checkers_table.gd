@@ -505,9 +505,11 @@ func _press_at(at: Vector2) -> void:
 	if _nodes.has(square) and _nodes[square].side == mine:
 		_sounds.play("refused")
 		if PathChoice.captures(_legal, _view["board"]):
-			_notify(_overlay, "Você precisa capturar")
+			_notify(_overlay, _must_capture())
 		if not _reduced:
 			_shake(_nodes[square], _center(square), 0.0)
+	elif not _prefix.is_empty() and square >= 0:
+		_refused_square()
 	_auto_select()
 	_redraw()
 
@@ -535,8 +537,12 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 	if press["dragging"]:
 		node.z_index = _depth(square)
 		var target := Geometry.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
-		if not canceled and target >= 0 and _choose(PathChoice.drop(_legal, _prefix, target), true):
-			return
+		if not canceled and target >= 0:
+			var choice := PathChoice.drop(_legal, _prefix, target)
+			if _choose(choice, true):
+				return
+			if choice.is_empty() and target != square:
+				_refused_square()
 		if _reduced:
 			node.position = _center(square)
 			node.lift = 0.0
@@ -549,6 +555,20 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 		_prefix = []
 		_auto_select()
 		_redraw()
+
+
+## The chosen piece may not go there: with a capture to make, the reason is said.
+func _refused_square() -> void:
+	if not PathChoice.captures(_legal, _view["board"]):
+		return
+	_sounds.play("refused")
+	_notify(_overlay, _must_capture())
+
+
+## Only the largest captures are offered, one piece a step: a piece that takes fewer is refused too, so say how many.
+func _must_capture() -> String:
+	var most: int = _legal.map(func(path: Array) -> int: return path.size() - 1).max()
+	return "Você precisa capturar" if most < 2 else "Capturar %d peças é obrigatório" % most
 
 
 ## Follows a tap or a drop. False when the square meant nothing, or when a dragged piece must go back.
