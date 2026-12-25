@@ -15,6 +15,7 @@ static func run(runner: SceneTree) -> void:
 	await _tap_before_the_table_is_ready(runner)
 	await _no_shake_on_a_moving_card(runner)
 	await _pairs_trick_is_seen(runner)
+	await _call_follows_the_canvas(runner)
 	await _clock_on_the_sheet(runner)
 
 
@@ -274,6 +275,25 @@ static func _pairs_trick_is_seen(runner: SceneTree) -> void:
 				runner._check(shared < 0.1, "%s: a card hides %d%% of another" % [str(canvas), roundi(shared * 100.0)])
 			for paper: Rect2 in [truco._manilha_rect(), truco._metrics["score"], truco._metrics["value"]]:
 				runner._check(not boxes[i].intersects(paper), "%s: a card over a paper: %s on %s" % [str(canvas), str(boxes[i]), str(paper)])
+		var hand_top: float = truco._metrics["hand"].y - truco._metrics["hand_card"] * 0.7
+		var watched: float = truco._metrics["chips"]["bottom"].position.y - 3.0 # the turn frame of a watcher's near name
+		for box: Rect2 in boxes:
+			runner._check(box.end.y <= minf(hand_top, watched), "%s: a trick card reaches the hand or the near name: %f" % [str(canvas), box.end.y])
 		truco.queue_free()
 		await runner.process_frame
 	runner.root.size = size_before
+
+
+## A phone turned with a call up: the call goes to its place in the new composition.
+static func _call_follows_the_canvas(runner: SceneTree) -> void:
+	var size_before: Vector2i = runner.root.size
+	runner.root.size = Vector2i(960, 608)
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_update(runner._truco_update(1, runner._truco_view(), runner._truco_secret(null)))
+	truco._show_call("Correu!", "", Color.WHITE, truco._metrics["call"], 52.0, false)
+	runner.root.size = Vector2i(390, 652)
+	truco._resize()
+	runner._check(truco._call.position == truco._metrics["call"], "the call moves with the layout: " + str(truco._call.position))
+	truco.queue_free()
+	runner.root.size = size_before
+	await runner.process_frame

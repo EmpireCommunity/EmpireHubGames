@@ -423,16 +423,12 @@ func _sheet_box() -> Rect2:
 	return _metrics["sheet"]
 
 
-func _resize() -> void:
-	# The old table can still receive size_changed between removal and queue_free.
-	if not is_inside_tree():
-		return
-	var words := _call_text.duplicate()
-	var size_ratio: float = words.get("size", 0.0) / _metrics["call_size"]
-	super()
-	if not words.is_empty():
-		_show_call(words["title"], words["sub"], words["color"], _metrics["call"],
-				size_ratio * _metrics["call_size"], false)
+func _call_spot() -> Vector2:
+	return _metrics["call"]
+
+
+func _call_size() -> float:
+	return _metrics["call_size"]
 
 
 func _heart() -> Vector2:
