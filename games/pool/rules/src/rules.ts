@@ -15,6 +15,8 @@ type ShotIntent = Extract<PoolIntent, { type: "shot" }>;
 
 /** The most the contract lets the clock wait for the table to stop. */
 const MAX_DELAY_MS = 30_000;
+/** How long the table shows a ball being taken off: `MARK_SECONDS + CARRY_SECONDS` of godot/pool/pool_table.gd. */
+const REMOVAL_MS = 1_300;
 
 const definitions: Readonly<Record<ModeId, PoolMode>> = {
   "bola-8": bola8,
@@ -89,7 +91,8 @@ function shoot(state: PoolState, intent: ShotIntent, ctx: RulesContext): Step {
   if (settled.removed) events.push(removedEvent(settled.removed));
   if (settled.state.decider && !state.decider) events.push({ type: "tiebreak", seat: settled.state.turn });
   // Every shot is a new turn, even for who keeps the table: a full clock once the balls have stopped.
-  return { state: conclude(settled, "normal"), events, newTurn: { delayMs: Math.min(simulation.durationMs, MAX_DELAY_MS) } };
+  const shownFor = simulation.durationMs + (settled.removed ? REMOVAL_MS : 0);
+  return { state: conclude(settled, "normal"), events, newTurn: { delayMs: Math.min(shownFor, MAX_DELAY_MS) } };
 }
 
 const toMove = (state: PoolState, seat: Seat): boolean => !state.result && state.turn === seat;
@@ -175,7 +178,7 @@ export const rules: GameRules<PoolState, PoolPublicView, null, PoolEvent, PoolLe
     return {
       state: conclude(settled, "timeout"),
       events: [{ type: "foul", seat, code: "timeout" }, ...(settled.removed ? [removedEvent(settled.removed)] : [])],
-      newTurn: { delayMs: 0 },
+      newTurn: { delayMs: settled.removed ? REMOVAL_MS : 0 },
     };
   },
 
