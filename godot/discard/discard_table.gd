@@ -27,7 +27,7 @@ const TALL := {
 	"size": Vector2(390, 640), "heart": Vector2(195, 214), "pile": Vector2(146, 208), "top": Vector2(248, 208),
 	"pile_card": 66.0, "top_card": 80.0, "colour": Vector2(195, 300), "status": Vector2(195, 340),
 	"hand": Rect2(6, 322, 378, 208), "hand_card": 72.0, "call": Vector2(195, 567), "call_size": 42.0,
-	"chips": {"top": Rect2(122, 8, 146, 74), "left": Rect2(4, 110, 100, 96), "right": Rect2(290, 110, 96, 96),
+	"chips": {"top": Rect2(122, 8, 146, 74), "left": Rect2(4, 110, 100, 96), "right": Rect2(294, 110, 92, 96),
 			"bottom": Rect2(122, 434, 146, 74)},
 	"sheet": Rect2(6, 540, 378, 96),
 }

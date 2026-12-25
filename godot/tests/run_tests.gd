@@ -111,6 +111,7 @@ func _run() -> void:
 	await CardsTests.run(self)
 	await DiscardTests.run(self)
 	await DiscardTests.readable_turn(self)
+	DiscardTests.plate_clear_of_pile(self)
 	await CapoteTests.run(self)
 	await CapoteTests.hand_then_bids(self)
 	await CapoteTests.rims(self)

@@ -87,3 +87,12 @@ static func readable_turn(runner: SceneTree) -> void:
 	runner._check(table._to_play(0) and not table._to_play(1), "the plate of who plays is framed")
 	table.queue_free()
 	await runner.process_frame
+
+
+## Upright, the right plate and its turn frame stay clear of the turned card on top of the pile.
+static func plate_clear_of_pile(runner: SceneTree) -> void:
+	var tall: Dictionary = load("res://discard/discard_table.gd").get_script_constant_map()["TALL"]
+	var half: Vector2 = Vector2(tall["top_card"], tall["top_card"] * 1.4) / 2.0
+	var reach: float = half.x * cos(0.06) + half.y * sin(0.06) # the card as turned
+	runner._check(tall["chips"]["right"].position.x - 1.0 >= tall["top"].x + reach,
+			"the plate meets the top card: %f %f" % [tall["chips"]["right"].position.x, tall["top"].x + reach])
