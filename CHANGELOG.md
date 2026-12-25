@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Pool: with reduced motion the shot still rolls from the strike to rest, instead of the table jumping to the end.
 - Pool: one bad key, ball or length in a shot no longer throws the whole film away; what is sound plays.
 - The tables no longer ask for the engine's page icon, which the Hub's policy refused on every one of them.
 - Pool: a phone turned sideways no longer reads the keyboard hint "(tecla B)".

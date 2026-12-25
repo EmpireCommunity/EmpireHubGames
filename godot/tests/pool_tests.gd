@@ -32,6 +32,7 @@ static func _last_points(root: Node, check: Callable) -> void:
 					{"n": 0, "keys": [[0, 450, 500], [100, 700, 500]], "pocket": null},
 					{"n": 3, "keys": [[0, 900, 500], [100, 2000, 0]], "pocket": 2}]}]}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._finish_play()
 	check.call(table._effects._shown.is_empty(), "no light on the wood, and no points at the end")
 	table.queue_free()
 
@@ -100,8 +101,26 @@ static func _unsound_shot(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
+## T-245: with reduced motion the shot still rolls from the strike to rest: in a game the motion is the information.
+static func _reduced_rolls(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	update.merge({"seq": 2, "animate": true, "events": [{"type": "shot", "durationMs": 3000, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [3000, 700, 500]], "pocket": null}]}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	check.call(not table._play.is_empty() and table._still_shows() > 2.0, "reduced motion: the shot still rolls")
+	table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
 	_finger_aim(root, check)
+	_reduced_rolls(root, check)
 	_unsound_shot(root, check)
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
