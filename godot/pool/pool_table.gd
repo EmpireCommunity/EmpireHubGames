@@ -601,6 +601,7 @@ func _carry_off(node: Node2D) -> float:
 	var ring := Node2D.new()
 	ring.draw.connect(func() -> void: ring.draw_arc(Vector2.ZERO, radius * 1.5, 0.0, TAU, 40, Wood.BRICK, 3.0, true))
 	node.add_child(ring)
+	node.z_index = 1 # over the strip it flies into
 	var tween := node.create_tween()
 	tween.tween_interval(MARK_SECONDS)
 	var to := _hud.spot(_removed["n"])
