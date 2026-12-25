@@ -27,7 +27,7 @@ const TALL := {
 	"size": Vector2(390, 640), "heart": Vector2(195, 214), "pile": Vector2(146, 208), "top": Vector2(248, 208),
 	"pile_card": 66.0, "top_card": 80.0, "colour": Vector2(195, 300), "status": Vector2(195, 340),
 	"hand": Rect2(6, 322, 378, 208), "hand_card": 72.0, "call": Vector2(195, 567), "call_size": 42.0,
-	"chips": {"top": Rect2(122, 8, 146, 74), "left": Rect2(4, 110, 82, 96), "right": Rect2(304, 110, 82, 96),
+	"chips": {"top": Rect2(122, 8, 146, 74), "left": Rect2(4, 110, 100, 96), "right": Rect2(290, 110, 96, 96),
 			"bottom": Rect2(122, 434, 146, 74)},
 	"sheet": Rect2(6, 540, 378, 96),
 }
@@ -510,10 +510,12 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		var at: Vector2 = placed["spots"][slot]
 		var raised := some_unplayable and playable.has(card)
 		if raised:
-			at.y -= 9.0
+			at.y -= 14.0
 		_rests[index] = at
 		goals[_hand_id(index)] = {"card": card, "position": at, "width": width,
-				"z": 3, "lift": 1.0 if index == _selected else 0.75 if raised else 0.0}
+				"z": 3, "lift": 1.0 if index == _selected else 0.75 if raised else 0.0,
+				# In a full hand a few units of lift are lost between the rows: what does not fit is dimmed.
+				"dim": not offer.is_empty() and not playable.has(card)}
 		if from.has(_hand_id(index)):
 			var deal := from.has("t%d" % _plays)
 			goals[_hand_id(index)]["delay"] = _gather_delay + dealt * (Wood.DEAL_GAP if deal else DRAW_STEP)
@@ -693,10 +695,17 @@ func _draw_direction(canvas: Node2D) -> void:
 	var at: Vector2 = _metrics["heart"] + Vector2(0, -_metrics["top_card"] * 0.9)
 	_tag(canvas, at, "Sentido horário" if clockwise else "Sentido anti-horário", PAPER, INK_WOOD)
 
+## The seat whose plate is framed: it is theirs to play.
+func _to_play(seat: int) -> bool:
+	return _result.is_empty() and _shown.get("turn") == seat
+
+
 func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var seat: int = player["seat"]
 	var alpha := 1.0 if _connected(seat) and not player["out"] else 0.72
 	Wood.slip(canvas, box, -0.02 if box.get_center().x < _metrics["heart"].x else 0.02)
+	if _to_play(seat):
+		canvas.draw_rect(box.grow(1.0), CHOICE, false, 3.0)
 	var middle := box.get_center().x
 	var room := box.size.x - 12.0
 	var lines := _name_lines(seat, 17.0, room) if box.size.y >= 84.0 \
