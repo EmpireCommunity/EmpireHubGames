@@ -18,12 +18,12 @@ const WIDE := {
 	"bids": [Rect2(550, 386, 113, 48), Rect2(671, 386, 113, 48), Rect2(550, 440, 113, 48), Rect2(671, 440, 113, 48)],
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 216), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [44, 82, 44, 37]},
+	"size": Vector2(390, 640), "heart": Vector2(195, 226), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [54, 89, 56, 40]},
 	"hand": Vector2(195, 464),
 	"hand_card": 92.0, "spread": 104.0,
-	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(278, 200, 108, 90), "left": Rect2(4, 200, 108, 90),
-			"right_high": Rect2(278, 150, 108, 90), "right_low": Rect2(278, 250, 108, 90),
-			"left_high": Rect2(4, 150, 108, 90), "left_low": Rect2(4, 250, 108, 90)},
+	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(282, 200, 104, 90), "left": Rect2(4, 200, 104, 90),
+			"right_high": Rect2(282, 150, 104, 90), "right_low": Rect2(282, 250, 104, 90),
+			"left_high": Rect2(4, 150, 104, 90), "left_low": Rect2(4, 250, 104, 90)},
 	"mine": Rect2(6, 354, 378, 32), "vira": Rect2(6, 6, 104, 84), "info": Rect2(280, 6, 104, 84),
 	"status": Vector2(195, 344), "sheet": Rect2(6, 532, 378, 104),
 	"bids": [Rect2(14, 574, 86, 54), Rect2(106, 574, 86, 54), Rect2(198, 574, 86, 54), Rect2(290, 574, 86, 54)],
@@ -533,7 +533,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		var at: Vector2 = _metrics["hand"] + Vector2((i - (cards.size() - 1) / 2.0) * _metrics["spread"], 0)
 		var can := playable.has(card)
 		if can:
-			at.y -= 8.0
+			at.y -= 14.0
 		if card == _pending_card:
 			at.y -= 16.0
 		_rests[card] = at
@@ -695,7 +695,8 @@ func _rim(player: Dictionary) -> Color:
 	var mark := _marked(player["seat"])
 	if mark != "":
 		return CHOICE
-	return CHOICE if _to_act(player) else Color.TRANSPARENT
+	var together: bool = _shown["phase"] == "bid" and _view["bidding"] == "together"
+	return CHOICE if _to_act(player) and not together else Color.TRANSPARENT
 
 
 func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
