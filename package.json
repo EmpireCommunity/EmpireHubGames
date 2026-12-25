@@ -7,11 +7,14 @@
     "node": ">=26.0.0"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "node tools/typecheck.mjs"
   },
   "devDependencies": {
     "@empirehub/rules-truco": "link:games/truco/rules",
+    "@empirehub/shared-types": "link:tools/shared-types",
     "chess.js": "1.4.0",
+    "typescript": "6.0.3",
     "vitest": "5.1.2"
   },
   "packageManager": "pnpm@11.29.1"

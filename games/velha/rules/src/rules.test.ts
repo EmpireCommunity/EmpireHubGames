@@ -1,6 +1,9 @@
-import assert from "node:assert/strict";
-// O CI usa o Vitest; no seu computador, o Node basta.
-const { test } = await import(process.env.VITEST ? "vitest" : "node:test");
+// O CI usa o Vitest; no seu computador, o Node basta. Os nomes vêm de variáveis para o tsc não pedir os tipos do Node.
+declare const process: { env: Record<string, string | undefined> };
+const runner: string = process.env.VITEST ? "vitest" : "node:test";
+const checks: string = "node:assert/strict";
+const { test } = await import(runner);
+const { default: assert } = await import(checks);
 import { rules } from "./index.ts";
 
 const ctx = {
@@ -20,7 +23,7 @@ test("init valida lugares e respeita first", () => {
 
 test("rejeita intenções inválidas sem mutar o estado", () => {
   const { state } = rules.init({ mode: "classico", seats: [0, 1] }, ctx);
-  const snapshot = structuredClone(state);
+  const snapshot = JSON.parse(JSON.stringify(state));
   const badIntents: unknown[] = [
     null,
     [],
@@ -50,7 +53,7 @@ test("vitória por linha encerra a partida e recusa novas jogadas", () => {
     [0, 2],
   ] as const) {
     const applied = rules.apply(state, seat, { type: "play", cell }, ctx);
-    assert.equal(applied.ok, true);
+    if (!applied.ok) throw new Error(applied.error);
     state = applied.state;
   }
   assert.deepEqual(rules.result(state), {
@@ -75,7 +78,7 @@ test("empate, timeout e forfeit funcionam como esperado", () => {
     [0, 7], [1, 6], [0, 8],
   ] as const) {
     const applied = rules.apply(state, seat, { type: "play", cell }, ctx);
-    assert.equal(applied.ok, true);
+    if (!applied.ok) throw new Error(applied.error);
     state = applied.state;
   }
   assert.equal(rules.result(state)?.reason, "draw");
@@ -98,6 +101,6 @@ test("empate, timeout e forfeit funcionam como esperado", () => {
 test("casa ocupada retorna illegal_move", () => {
   const { state } = rules.init({ mode: "classico", seats: [0, 1] }, ctx);
   const first = rules.apply(state, 0, { type: "play", cell: 4 }, ctx);
-  assert.equal(first.ok, true);
+  if (!first.ok) throw new Error(first.error);
   assert.deepEqual(rules.apply(first.state, 1, { type: "play", cell: 4 }, ctx), { ok: false, error: "illegal_move" });
 });

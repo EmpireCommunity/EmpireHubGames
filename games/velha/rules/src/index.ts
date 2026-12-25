@@ -101,7 +101,7 @@ function findWinLine(board: readonly (Seat | null)[]): number[] | null {
 }
 
 function otherSeat(seats: readonly Seat[], seat: Seat): Seat {
-  return seats[0] === seat ? seats[1] : seats[0];
+  return seats[0] === seat ? seats[1]! : seats[0]!; // há sempre duas cadeiras
 }
 
 function parseIntent(raw: unknown): { cell: number } | null {
@@ -148,7 +148,7 @@ function buildResult(state: VelhaState): MatchResult | null {
 function placeMark(state: VelhaState, seat: Seat, cell: number): Transition<VelhaState, VelhaEvent> {
   const board = state.board.slice();
   board[cell] = seat;
-  const mark = state.marks[String(seat)];
+  const mark = state.marks[String(seat)]!;
   const events: VelhaEvent[] = [{ type: "play", seat, cell, mark }];
   const line = findWinLine(board);
   const full = board.every((v) => v !== null);
@@ -167,14 +167,26 @@ function placeMark(state: VelhaState, seat: Seat, cell: number): Transition<Velh
   return { state: next, events };
 }
 
-export const rules = {
-  id: "velha" as const,
+// O que o hub espera das regras (o contrato do capítulo 3 do guia). Um método pode ignorar o que não usa.
+export interface GameRules<State, PublicView, SeatView, Event, Legal> {
+  readonly id: string;
+  readonly modes: readonly ModeSpec[];
+  init(setup: { mode: string; seats: readonly Seat[]; first?: Seat }, ctx: RulesContext): Transition<State, Event>;
+  apply(state: State, seat: Seat, intent: unknown, ctx: RulesContext): Applied<State, Event>;
+  legalIntents(state: State, seat: Seat): Legal | null;
+  publicView(state: State): PublicView;
+  seatView(state: State, seat: Seat): SeatView;
+  toAct(state: State): Seat[];
+  timeout(state: State, seat: Seat, ctx: RulesContext): Transition<State, Event>;
+  forfeit(state: State, seat: Seat, ctx: RulesContext): Transition<State, Event>;
+  result(state: State): MatchResult | null;
+}
+
+export const rules: GameRules<VelhaState, VelhaPublicView, null, VelhaEvent, VelhaLegal> = {
+  id: "velha",
   modes: MODES,
 
-  init(
-    setup: { mode: string; seats: readonly Seat[]; first?: Seat },
-    _ctx: RulesContext,
-  ): Transition<VelhaState, VelhaEvent> {
+  init(setup) {
     if (setup.mode !== "classico") {
       throw new Error(`Modo desconhecido: ${setup.mode}`);
     }
@@ -182,7 +194,7 @@ export const rules = {
       throw new Error("O jogo da velha exige exatamente dois lugares distintos.");
     }
     const seats = [...setup.seats];
-    const first = setup.first ?? seats[0];
+    const first = setup.first ?? seats[0]!;
     if (!seats.includes(first)) {
       throw new Error(`Lugar inicial inválido: ${String(first)}`);
     }
@@ -202,12 +214,7 @@ export const rules = {
     return { state, events: [] };
   },
 
-  apply(
-    state: VelhaState,
-    seat: Seat,
-    intent: unknown,
-    _ctx: RulesContext,
-  ): Applied<VelhaState, VelhaEvent> {
+  apply(state, seat, intent) {
     if (buildResult(state) !== null) return { ok: false, error: "illegal_move" };
     if (state.turn !== seat) return { ok: false, error: "not_your_turn" };
     const parsed = parseIntent(intent);
@@ -216,7 +223,7 @@ export const rules = {
     return { ok: true, ...placeMark(state, seat, parsed.cell) };
   },
 
-  legalIntents(state: VelhaState, seat: Seat): VelhaLegal | null {
+  legalIntents(state, seat) {
     if (buildResult(state) !== null || state.turn !== seat) return null;
     const legal: number[] = [];
     for (let i = 0; i < state.board.length; i += 1) {
@@ -225,33 +232,33 @@ export const rules = {
     return legal;
   },
 
-  publicView(state: VelhaState): VelhaPublicView {
+  publicView(state) {
     return {
       mode: state.mode,
       board: state.board.slice(),
-      marks: state.seats.map((seat) => ({ seat, mark: state.marks[String(seat)] })),
+      marks: state.seats.map((seat) => ({ seat, mark: state.marks[String(seat)]! })),
       turn: state.turn,
       lastMove: state.lastMove,
       winLine: state.winLine ? state.winLine.slice() : null,
     };
   },
 
-  seatView(_state: VelhaState, _seat: Seat): null {
+  seatView() {
     return null;
   },
 
-  toAct(state: VelhaState): Seat[] {
+  toAct(state) {
     return buildResult(state) === null ? [state.turn] : [];
   },
 
-  timeout(state: VelhaState, seat: Seat, _ctx: RulesContext): Transition<VelhaState, VelhaEvent> {
+  timeout(state, seat) {
     if (buildResult(state) !== null || state.turn !== seat) return { state, events: [] };
     const cell = state.board.indexOf(null);
     if (cell < 0) return { state, events: [] };
     return placeMark(state, seat, cell);
   },
 
-  forfeit(state: VelhaState, seat: Seat, _ctx: RulesContext): Transition<VelhaState, VelhaEvent> {
+  forfeit(state, seat) {
     if (buildResult(state) !== null || !state.seats.includes(seat)) return { state, events: [] };
     const winner = otherSeat(state.seats, seat);
     return {
@@ -260,7 +267,7 @@ export const rules = {
     };
   },
 
-  result(state: VelhaState): MatchResult | null {
+  result(state) {
     return buildResult(state);
   },
 };

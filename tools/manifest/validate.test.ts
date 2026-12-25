@@ -129,7 +129,7 @@ test("what the schema refuses", () => {
     ["author = ", 'author = "a\\nb" #', /game\.author/],
     ["entry = index.js", "entry = ../main.tscn", /game\.entry/],
     ["entry = index.js", "entry = index.html", /game\.entry/],
-    ["entry = index.js", "entry = outro.js", /web\/outro\.js/],
+    ["entry = index.js", "entry = main.js", /game\.entry[\s\S]*use index\.js/],
     ["step_1 =", "step_2 =", /step_1/],
     ["min_players = 2", "min_players = 3", /não pode passar/],
     ["teams = false", "teams = true\nmin_x = 1", /min_x/],

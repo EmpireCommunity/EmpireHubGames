@@ -116,6 +116,16 @@ E este é o `rules/tsconfig.json`, igual para todos, sem mudar nada:
 }
 ```
 
+## Antes de mandar
+
+Na raiz do repositório, o que o CI roda com as suas regras:
+
+```bash
+pnpm install --ignore-scripts
+pnpm test               # os testes das regras
+pnpm run typecheck      # os tipos, com o mesmo rigor do Hub; só um jogo: pnpm run typecheck games/velha
+```
+
 ## `--with-rules`
 
 ```bash
