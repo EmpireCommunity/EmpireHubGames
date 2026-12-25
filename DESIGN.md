@@ -193,7 +193,9 @@ celular de verdade.
 
 ### Reduced motion and mute
 
-Nada se desloca, treme nem se repete: aparece o último quadro, de uma vez, com as mesmas palavras e marcas, e só o som do momento.
+Num jogo o movimento é a informação: o que se moveu, de onde para onde, continua visível. Na Sinuca a tacada rola do golpe até o
+repouso, e a branca posta por outra pessoa viaja até o lugar; só sai o que enfeita (tremidas, pulsos, o voo do papel, a mesa que
+desliza). Nas outras mesas, por enquanto, aparece o último quadro de uma vez, com as mesmas palavras, marcas e sons.
 O mudo cala tudo e não muda a imagem: nenhuma informação está só no som.
 
 ### Keyboard
