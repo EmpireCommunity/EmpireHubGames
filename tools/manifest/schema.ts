@@ -49,7 +49,7 @@ const GAME = fields(
     version: like(/^\d+\.\d+\.\d+$/, "Use três números, como 1.0.0."),
     active: bool,
     runtime: oneOf("godot", "web"),
-    entry: like(/^[a-z0-9_-]+\.(tscn|html)$/, "Use o nome do arquivo de entrada: algo.tscn (godot) ou index.html (web)."),
+    entry: like(/^[a-z0-9_-]+\.(tscn|js)$/, "Use o nome do arquivo de entrada: algo.tscn (godot) ou index.js (web)."),
     categories: z.string().refine((v) => {
       const list = v.split(",").map((c) => c.trim());
       return list.length <= 3 && new Set(list).size === list.length && list.every((c) => CATEGORIES.includes(c));
@@ -145,7 +145,7 @@ export function checkSchema({ sections }: Ini): Problem[] {
 
   const game = sections.get("game")?.keys;
   const [runtime, entry] = [game?.get("runtime")?.value, game?.get("entry")];
-  if (entry && runtime === "web" && entry.value !== "index.html") fail(entry.line, "game.entry", "Com runtime = web, use index.html.");
+  if (entry && runtime === "web" && !entry.value.endsWith(".js")) fail(entry.line, "game.entry", "Com runtime = web, use um arquivo .js, como index.js.");
   if (entry && runtime === "godot" && !entry.value.endsWith(".tscn")) fail(entry.line, "game.entry", "Com runtime = godot, use um arquivo .tscn.");
   return problems;
 }

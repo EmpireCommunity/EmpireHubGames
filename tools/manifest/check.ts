@@ -186,10 +186,18 @@ export function checkGame(folder: string): Report {
 
   checkRules(id, read, fail);
 
+  // The Hub writes the only page of a game: a page of the author's would run without its guard.
+  for (const { path } of entries) {
+    const file = relative(root, path);
+    if (file.startsWith("web/") && /\.(x?html?|xht|shtml)$/i.test(file)) fail(file, "Página não é permitida: o Hub gera a do jogo. Mande só scripts, estilos e mídia.");
+  }
+
   const entry = game?.get("entry");
   if (game?.get("runtime")?.value === "web") {
     const files = entries.filter((e) => e.stats.isFile() && relative(root, e.path).startsWith("web/"));
-    if (!files.some((e) => relative(root, e.path) === "web/index.html")) fail("web/index.html", "Arquivo não encontrado. É a página do jogo.");
+    if (entry && /^[a-z0-9_-]+\.js$/.test(entry.value) && !files.some((e) => relative(root, e.path) === `web/${entry.value}`)) {
+      fail(`web/${entry.value}`, "Arquivo não encontrado. É o script que começa o jogo.");
+    }
     const raw = files.reduce((sum, e) => sum + e.stats.size, 0);
     if (files.length > 50 || raw > 2 * 1024 * 1024) fail("web", "A pasta web/ passa de 50 arquivos ou de 2 MiB.");
     else if (files.reduce((sum, e) => sum + gzipSync(readFileSync(e.path)).length, 0) > 1024 * 1024) fail("web", "A pasta web/ passa de 1 MiB compactada.");

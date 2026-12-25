@@ -25,10 +25,13 @@ games/velha/
 ├── cover.webp          # até 100 KiB e 1280×720
 ├── shots/              # opcional, até 150 KiB e 1920×1080 cada
 ├── rules/              # as regras: package.json e src/index.ts
-└── web/index.html      # quando runtime = web (até 50 arquivos, 2 MiB, 1 MiB compactada)
+└── web/index.js        # quando runtime = web: scripts, estilos e mídia, sem nenhuma página .html
+                        #   (até 50 arquivos, 2 MiB, 1 MiB compactada)
 ```
 
 Pode haver ainda `README.md`, `rules/README.md`, `godot/` e `dev/` (a sua página de teste, que o Hub não usa). `node_modules/`, `.godot/` e `build/` podem existir na sua máquina, mas nunca no git. Em `rules/src/` só arquivos `.ts`. Qualquer outro arquivo, nome começado por ponto ou atalho (symlink) é recusado.
+
+Com `runtime = web`, o Hub gera a página do jogo: ela tem um `<div id="root"></div>`, carrega `web/style.css` se existir e depois o seu script de entrada.
 
 ## `game.ini`
 
@@ -42,7 +45,7 @@ name = Jogo da Velha
 version = 1.0.0
 active = true
 runtime = web
-entry = index.html
+entry = index.js
 categories = estrategia, tabuleiro
 description = Alinhe três marcas antes do adversário.
 cover = cover.webp
