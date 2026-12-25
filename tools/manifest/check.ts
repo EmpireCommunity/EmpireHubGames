@@ -84,7 +84,7 @@ export function webpSize(bytes: Buffer): [number, number] | null {
 }
 
 /** Folders tools make on a person's machine: skipped, and git is asked about them apart. */
-const LOCAL = ["node_modules", ".godot"];
+const LOCAL = ["node_modules", ".godot", "build"];
 
 /** Every file under `folder`, without following links. */
 function walk(folder: string, found: { path: string; stats: Stats }[] = []) {
@@ -131,7 +131,7 @@ export function checkGame(folder: string): Report {
   for (const { path, stats } of entries) {
     if (!stats.isFile() && !stats.isDirectory()) fail(relative(root, path), "Atalho (symlink) ou arquivo especial não é permitido. Coloque o arquivo de verdade.");
   }
-  if (trackedModules(root)) fail(".", "node_modules ou .godot está no git, ou o git não respondeu. Apague do repositório (git rm -r --cached).");
+  if (trackedModules(root)) fail(".", "node_modules, .godot ou build está no git, ou o git não respondeu. Apague do repositório (git rm -r --cached).");
   for (const { path, stats } of entries) {
     const file = relative(root, path);
     const source = file.startsWith("rules/src/") && stats.isFile() && !file.endsWith(".ts");

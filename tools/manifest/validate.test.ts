@@ -183,6 +183,12 @@ test("a tracked node_modules, or a git that does not answer, is a refusal", () =
   assert.equal(checkGame(folder).problems.join("\n"), "");
   git(folder, "add", "-f", "rules/node_modules");
   assert.match(checkGame(folder).problems.join("\n"), /node_modules/);
+  mkdirSync(join(folder, "build/web"), { recursive: true });
+  writeFileSync(join(folder, "build/web/index.pck"), "x");
+  git(folder, "rm", "-rq", "--cached", "rules/node_modules");
+  assert.equal(checkGame(folder).problems.join("\n"), "");
+  git(folder, "add", "-f", "build");
+  assert.match(checkGame(folder).problems.join("\n"), /node_modules/);
   const broken = game();
   mkdirSync(join(broken, "..", "..", ".git"));
   assert.match(checkGame(broken).problems.join("\n"), /git não respondeu/);
