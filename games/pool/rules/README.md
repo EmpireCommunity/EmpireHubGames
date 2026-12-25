@@ -44,6 +44,8 @@ Onde o dono não disse, a escolha foi a menor que se sustenta, fácil de mudar:
 
 Quando há várias faltas na mesma tacada, sai uma bola só.
 
+Quando uma bola sai, o relógio do próximo só começa depois do tempo que a mesa leva para mostrar isso (`REMOVAL_MS`, 1,3 s), somado ao da tacada.
+
 Pontos em aberto, como o código faz hoje:
 
 - A 8 que cai na mesma tacada da última bola do grupo perde: antes da tacada ela ainda não era a bola da vez.

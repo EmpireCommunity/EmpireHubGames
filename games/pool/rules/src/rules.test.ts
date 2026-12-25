@@ -287,14 +287,14 @@ describe("the clock of a turn", () => {
   const balls = [ball(0, 1500, 750), ball(1, 1800, 900), ball(2, 300, 300), ball(10, 300, 700), ball(8, 1000, 200)];
 
   it.each([
-    ["keeps the table", strike(Math.atan2(1, 2), 0.25), 0],
-    ["passes the turn", strike(Math.PI, 0.1), 1],
-  ])("starts again after the balls of a shot that %s", (_name, intent, turn) => {
+    ["keeps the table", strike(Math.atan2(1, 2), 0.25), 0, 0],
+    ["passes the turn on a miss, and a ball leaves", strike(Math.PI, 0.1), 1, 1_300],
+  ])("starts again after the balls of a shot that %s", (_name, intent, turn, leaving) => {
     const after = play(position(balls, { groups: GROUPS }), intent);
     expect(after.state.turn).toBe(turn);
     const [shown] = after.events;
     expect(shown?.type === "shot" && shown.durationMs).toBeGreaterThan(0);
-    expect(after.newTurn).toEqual({ delayMs: shown?.type === "shot" && shown.durationMs });
+    expect(after.newTurn).toEqual({ delayMs: shown?.type === "shot" && shown.durationMs + leaving });
   });
 
   it("does not start again when the cue ball is only placed", () => {
@@ -427,6 +427,14 @@ describe("the bar rule for fouls in bola 8", () => {
     const atBreak = rules.timeout(position(spread, { breaking: true, ballInHand: "kitchen" }), 0, ctx).state;
     expect(atBreak).toMatchObject({ turn: 1, breaking: true, ballInHand: "kitchen" });
     expect(find(atBreak, 0)!.x).toBeLessThan(500);
+  });
+
+  it("gives the next player the time the ball takes to leave", () => {
+    const shot = play(grouped(), miss);
+    const rolled = shot.events.find((event) => event.type === "shot")!.durationMs;
+    expect(shot.newTurn).toEqual({ delayMs: rolled + 1_300 });
+    expect(rules.timeout(grouped(), 0, ctx).newTurn).toEqual({ delayMs: 1_300 });
+    expect(rules.timeout(position(spread), 0, ctx).newTurn).toEqual({ delayMs: 0 });
   });
 
   it("g: keeps both down when an own ball and the opponent's drop together, and passes the turn", () => {
