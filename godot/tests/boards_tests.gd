@@ -12,6 +12,7 @@ static func run(root: Node, check: Callable) -> void:
 	_stalemate(root, check)
 	_ludo_die(root, check)
 	_ludo_centre(root, check)
+	_ludo_tap(root, check)
 	_at_rest_before_reported(root, check)
 	_ludo_end(root, check)
 
@@ -157,6 +158,29 @@ static func _ludo_end(root: Node, check: Callable) -> void:
 	var lines: PackedStringArray = said["lines"]
 	check.call(lines.size() <= 3 and Array(lines).all(func(line: String) -> bool:
 		return table._text_width(line, said["size"]) <= 152.0), "the sentence keeps to its column: %s" % str(said))
+	table.queue_free()
+
+
+## A tap on the head of a pawn is that pawn, not the one standing on the square above.
+static func _ludo_tap(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Ana", "connected": true}]})
+	table.apply_update({"seq": 1, "animate": false, "events": [], "view": {"mode": "ludo", "turn": 0, "phase": "move",
+			"die": 2, "players": [{"seat": 0, "colour": 0, "pawns": [5, 6, -1, -1], "out": false}]},
+			"secret": {"view": null, "legal": {"roll": false, "pawns": [0, 1]}}})
+	var places: Dictionary = table._layout()["pawns"]
+	for pawn in 2:
+		var place: Dictionary = places["0:%d" % pawn]
+		var head: Vector2 = place["at"] - Vector2(0, place["radius"] * table.HEAD)
+		check.call(table._pawn_at(head) == pawn and table._pawn_at(place["at"]) == pawn,
+				"a tap on pawn %d, head or foot, is that pawn: %d %d" % [pawn, table._pawn_at(head), table._pawn_at(place["at"])])
+	# The dot a pawn would reach is just above the head of the pawn two squares ahead of it: it is still its own.
+	table.apply_update({"seq": 2, "animate": false, "events": [], "view": {"mode": "ludo", "turn": 0, "phase": "move",
+			"die": 1, "players": [{"seat": 0, "colour": 0, "pawns": [24, 26, -1, -1], "out": false}]},
+			"secret": {"view": null, "legal": {"roll": false, "pawns": [0, 1]}}})
+	var reached: Vector2 = table._offers().filter(func(offer: Dictionary) -> bool: return offer["pawn"] == 0)[0]["at"]
+	check.call(table._pawn_at(reached) == 0, "a tap on the dot of the pawn on 24 moves it: %d" % table._pawn_at(reached))
 	table.queue_free()
 
 

@@ -37,6 +37,12 @@ const RESPOT_SECONDS := 0.35 # a ball put back fades in where it goes
 const KEY_STEP := 10.0 # sim units a press of an arrow moves the cue ball in hand
 const KEY_SPIN := 0.1
 const PULSE_MS := 2000
+const TAP_SLOP := 10.0 # CSS pixels a finger may wander and still be a tap
+const TAP_MS := 300
+const AIM_ROLL := PI / 90.0 # 2 degrees: the most a lifting finger is taken to have moved the line
+const POWER_ROLL := 0.08
+const REPEAT_AFTER := 350 # ms an arrow is held before it turns by itself, then one step each REPEAT_EACH
+const REPEAT_EACH := 50
 const CENTRE := 53.0 # half the column of the controls: the narrow table moves there when they are gone
 const CENTRE_SECONDS := 0.35
 
@@ -54,7 +60,12 @@ var _sent := "" # type of the intent waiting for the server
 var _play := {} # the shot being shown: {tracks, start, end, angle, power, mine}
 var _foul := {} # {seat, code} of the last shot, until the next one
 var _finished := false # the hub has shown the result: nothing is next
-var _next: Array[Dictionary] = [] # updates and the result that arrived while a shot rolled, in order
+var _nudge := 0.0 # the rolling cue ball shivers when tapped too early
+var _trail: Array = [] # [ms, value] of the aim or power being dragged, for the lift
+var _bearing := NAN # where the finger of an aim drag stands around the cue ball
+var _dragged := false # the aim finger went further than a tap
+var _held_ms := 0 # when an arrow was pressed
+var _steps := 0 # turned by holding it
 var _area := Rect2()
 var _to_design := Transform2D.IDENTITY # from sim units
 var _metrics := Table.WIDE
@@ -121,6 +132,12 @@ func _process(delta: float) -> void:
 		_place_remote_cue()
 		_under.queue_redraw() # their called pocket
 		_over.queue_redraw()
+	if _drag == "left" or _drag == "right":
+		var due := maxi(0, Time.get_ticks_msec() - _held_ms - REPEAT_AFTER) / REPEAT_EACH
+		if due > _steps:
+			_angle = Aim.fine(_angle, (due - _steps) * (-1 if _drag == "left" else 1))
+			_steps = due
+			_redraw()
 	if _play.is_empty() and _my_turn() and _can_act():
 		var changed := _live.to_send(_preview_now(), Time.get_ticks_msec())
 		if not changed.is_empty():
@@ -225,20 +242,7 @@ func _on_rejected() -> void:
 
 # --- messages -----------------------------------------------------------------
 
-## A shot rolls to the end: what comes meanwhile (a fast answer) waits for the balls to rest. A rematch does not wait,
-## and neither does a snapshot that asks for no animation. With reduced motion nothing rolls, so nothing is held.
-func _waits(message: Dictionary) -> bool:
-	if _play.is_empty() or not (message["animate"] or message["seq"] == _seq):
-		return false
-	var over := _finished or _next.any(func(held: Dictionary) -> bool: return held.has("result"))
-	return not over or message["seq"] == _seq
-
-
 func apply_update(message: Dictionary) -> void:
-	if _waits(message):
-		_next.append(message)
-		return
-	_next.clear()
 	var view := Model.view(message["view"])
 	var secret := {}
 	if message["secret"] != null:
@@ -355,6 +359,25 @@ func _show_gain() -> void:
 
 # --- balls and playback -------------------------------------------------------
 
+## A shot rolls for as long as it takes, past any settle: the next step waits for it (game_table.gd, take).
+func _still_shows() -> float:
+	if _play.is_empty():
+		return super()
+	return maxf(0.001, (float(_play["start"]) + float(_play["end"]) - Time.get_ticks_msec()) / 1000.0)
+
+
+## A tap while a step waits behind the shot: heard, and the cue ball shivers, never silence.
+func _too_early() -> void:
+	if _match_seat == null: # who only watches is not answered
+		return
+	_sounds.play("refused")
+	if _reduced:
+		return
+	var shiver := create_tween()
+	for offset: float in [-6.0, 6.0, -3.0, 0.0]:
+		shiver.tween_property(self, "_nudge", offset, 0.04)
+
+
 func apply_preview(message: Dictionary) -> void:
 	# Late ones, and this person's own, are normal and dropped.
 	if _view.is_empty() or not _play.is_empty() or message["seq"] != _seq or message["seat"] == _your_seat \
@@ -368,9 +391,6 @@ func apply_preview(message: Dictionary) -> void:
 
 
 func apply_result(message: Dictionary) -> void:
-	if not _next.is_empty(): # it ends a shot not yet shown
-		_next.append(message)
-		return
 	_placing = false
 	_live.reset()
 	super(message)
@@ -424,8 +444,6 @@ func _end_pause() -> float:
 
 
 func before_update(message: Dictionary) -> void:
-	if _waits(message):
-		return
 	super(message)
 	_ending.stop()
 
@@ -539,7 +557,7 @@ func _move_balls(at: float) -> void:
 			down += 1
 		if ball.visible:
 			ball.roll(spot - ball.position)
-		ball.position = spot
+		ball.position = spot + Vector2(_nudge if n == 0 else 0.0, 0)
 		ball.scale = Vector2.ONE * (1.0 - 0.5 * sunk)
 		ball.modulate.a = 1.0 - sunk
 		ball.visible = sunk < 1.0
@@ -574,24 +592,7 @@ func _finish_play() -> void:
 	_settle_after(0.0, _seq) # the shared table holds "animated" for the end effect of a match
 	if not _result.is_empty():
 		_play_end()
-	_apply_next.call_deferred() # after "animated" of this shot has gone
 
-
-## What was held, in order: up to the next shot that rolls, and the result that goes with it.
-func _apply_next() -> void:
-	var held := _next
-	_next = []
-	while not held.is_empty() and (_play.is_empty() or held[0].has("result")):
-		var message: Dictionary = held.pop_front()
-		if message.has("result"):
-			apply_result(message)
-		else:
-			# The same step again (a late secret) is not shown twice.
-			if message["seq"] == _seq:
-				message = message.merged({"animate": false}, true)
-			before_update(message)
-			apply_update(message)
-	_next.append_array(held)
 
 
 ## A ball that is not where the shot left it (the 8, the 9, a colour or the cue ball put back) fades in there.
@@ -697,8 +698,9 @@ func _risky() -> Array:
 	return _legal[0].get("punished", [])
 
 
+## Whose turn it is is told when the balls rest, not while they roll.
 func _turn_border(seat: int) -> Color:
-	return Wood.CHOICE if not _finished and _turn_seats.has(seat) else Color.TRANSPARENT
+	return Wood.CHOICE if not _finished and _play.is_empty() and _turn_seats.has(seat) else Color.TRANSPARENT
 
 
 ## Names are user input: plain text, on one line, shortened to the width.
@@ -821,6 +823,9 @@ func _finger(control: Rect2) -> Rect2:
 
 
 func _press_at(at: Vector2) -> void:
+	if _holding() and _legal.is_empty():
+		_too_early()
+		return
 	if not _play.is_empty():
 		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
 		if not _legal.is_empty():
@@ -846,14 +851,15 @@ func _press_at(at: Vector2) -> void:
 		_spin_open = true
 		_drag = "spin_button"
 	elif _finger(_metrics["left"]).has_point(at):
-		_angle = Aim.fine(_angle, -1)
+		_hold_arrow("left", -1)
 	elif _finger(_metrics["right"]).has_point(at):
-		_angle = Aim.fine(_angle, 1)
+		_hold_arrow("right", 1)
 	elif _must_call() and _pocket_under(at) >= 0 and not _metrics["bar"].has_point(at):
 		_call_pocket(_pocket_under(at))
 	elif _metrics["bar"].grow(6.0).has_point(at):
 		_drag = "power"
 		_power = 0.0
+		_trail = [[Time.get_ticks_msec(), 0.0]]
 	elif _can_place() and at.distance_to(_to_design * _cue_at_rest()) <= maxf(
 			Table.ball_radius(_wide) * 2.0, 22.0 * DisplayServer.screen_get_scale() / scale.x):
 		_drag = "place"
@@ -861,16 +867,27 @@ func _press_at(at: Vector2) -> void:
 		_grab = _held - _to_design.affine_inverse() * at
 	elif (_cloth.transform * Rect2(Vector2.ZERO, Table.TABLE)).has_point(at):
 		_drag = "aim"
-		_aim_at(at)
+		_dragged = false
+		_bearing = _bearing_of(at)
+		_trail = [[Time.get_ticks_msec(), _angle]]
+		_look(at)
 	_redraw()
+
+
+func _hold_arrow(way: String, step: int) -> void:
+	_drag = way
+	_held_ms = Time.get_ticks_msec()
+	_steps = 0
+	_angle = Aim.fine(_angle, step)
 
 
 func _drag_to(at: Vector2) -> void:
 	match _drag:
 		"aim":
-			_aim_at(at)
+			_turn_aim(at)
 		"power":
 			_power = _power_at(at)
+			_trail.append([Time.get_ticks_msec(), _power])
 		"place":
 			_held = (_to_design.affine_inverse() * at + _grab).clamp(Vector2.ZERO, Table.SIZE)
 			_place_cue_node()
@@ -887,10 +904,17 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 	_drag = ""
 	_lens.close()
 	match drag:
+		"aim":
+			# A tap is short: a finger resting, or a correction within the slop, must not throw the aim away.
+			if not canceled and not _dragged and Time.get_ticks_msec() - _trail[0][0] < TAP_MS:
+				_point_at(at) # a tap points at the spot
+			elif not canceled:
+				_angle = Aim.settled(_trail, Time.get_ticks_msec(), AIM_ROLL)
 		"power":
 			# A tap on the bar is not a shot: it has to be pulled.
 			if not canceled and at.distance_to(_grab) >= 8.0 and _power_at(at) > 0.0:
-				_power = _power_at(at)
+				_trail.append([Time.get_ticks_msec(), _power_at(at)])
+				_power = Aim.settled(_trail, Time.get_ticks_msec(), POWER_ROLL)
 				_shoot()
 			if _sent != "shot":
 				_power = 0.0
@@ -908,17 +932,41 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 	_redraw()
 
 
-func _aim_at(at: Vector2) -> void:
+## Dragging anywhere turns the line round the cue ball (ux.md): the finger never has to cover what it aims at, and
+## the further it is, the finer it turns.
+func _turn_aim(at: Vector2) -> void:
+	if not _dragged and at.distance_to(_grab) <= TAP_SLOP * DisplayServer.screen_get_scale() / scale.x:
+		return
+	_dragged = true
+	var bearing := _bearing_of(at)
+	if not is_nan(bearing) and not is_nan(_bearing):
+		_angle = wrapf(_angle + angle_difference(_bearing, bearing), -PI, PI)
+	_bearing = bearing
+	_trail.append([Time.get_ticks_msec(), _angle])
+	_look(at)
+
+
+## The finger's direction from the cue ball; NAN on top of it, where a hair's move would spin the line.
+func _bearing_of(at: Vector2) -> float:
+	var point := _to_design.affine_inverse() * at
+	var cue := _cue_at_rest()
+	return cue.angle_to_point(point) if point.distance_to(cue) > 3.0 * Table.BALL_RADIUS else NAN
+
+
+func _point_at(at: Vector2) -> void:
 	var point := _to_design.affine_inverse() * at
 	var cue := _cue_at_rest()
 	if point.distance_to(cue) > Table.BALL_RADIUS:
 		_angle = cue.angle_to_point(point)
-	# The magnifier looks at the contact: half way between the two ball centres.
+
+
+## The magnifier looks at the contact: half way between the two ball centres.
+func _look(finger: Vector2) -> void:
 	var guide := _guide()
 	var contact: Vector2 = guide["point"]
 	if guide["target"] >= 0:
 		contact = contact.lerp(_view["balls"][guide["target"]], 0.5)
-	_magnify(at, contact)
+	_magnify(finger, contact)
 
 
 func _power_at(at: Vector2) -> float:
@@ -1274,7 +1322,9 @@ func _asks(short := false) -> String:
 		var ask := "Cante a caçapa" if short else ("Bola na mão: cante a caçapa" if _can_place() else "Cante a caçapa: toque nela")
 		return ask + " (1 a 6)" if _keys and not short else ask
 	if _power > 0.0:
-		return "Força %d%%" % roundi(_power * 100.0) if short else "Força %d%%: solte ou tecle Enter" % roundi(_power * 100.0)
+		if short:
+			return "Força %d%%" % roundi(_power * 100.0)
+		return "Força %d%%: " % roundi(_power * 100.0) + ("solte ou tecle Enter" if _keys else "solte para tacar")
 	if _can_place():
 		return "Bola na mão" if short else "Bola na mão: arraste a branca (tecla B)" if _wide else "Bola na mão: arraste a branca"
 	if _again:

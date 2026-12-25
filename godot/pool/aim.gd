@@ -6,6 +6,7 @@ const Table := preload("res://pool/geometry.gd")
 
 const FINE_STEP := PI / 720.0 # 0.25 degrees
 const CANCEL_BELOW := 0.02
+const LIFT_MS := 80
 const PATH := 270.27 # how far the guide follows the target ball: 120 units of the drawing
 
 
@@ -67,6 +68,20 @@ static func fine(angle: float, steps: int) -> float:
 static func power(at: float, zero: float, full: float) -> float:
 	var value := clampf((at - zero) / (full - zero), 0.0, 1.0)
 	return 0.0 if value < CANCEL_BELOW else value
+
+
+## What was meant when the finger lifted: it rolls a little on the way up. history holds [ms, value] of the drag; the
+## value of LIFT_MS before `now` stands if the latest is within `roll` of it, else the finger was still on its way.
+## Zero power is a cancel and is never undone. Values are angles, or power from 0 to 1.
+static func settled(history: Array, now: int, roll: float) -> float:
+	var latest: float = history.back()[1]
+	if latest == 0.0:
+		return latest
+	for i in range(history.size() - 1, -1, -1):
+		if now - history[i][0] >= LIFT_MS:
+			var rested: float = history[i][1] # 0.0 is where a pull starts, not a place it rested
+			return rested if rested != 0.0 and absf(angle_difference(rested, latest)) <= roll else latest
+	return latest
 
 
 ## The point of the cue ball under the finger: x to the right, y up (follow), inside the unit circle.

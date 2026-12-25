@@ -18,6 +18,14 @@
 
 ### Fixed
 
+- Ludo with four: a tap anywhere on a pawn picks it, the count over a shared square is readable, and the sheet says
+  when a pawn is to be chosen.
+- Domino pairs on a phone: the three names spread over the width and are lettered smaller before they are cut, and
+  each team's names stand on two lines.
+- Ludo: who is not rolling no longer sees a pawn under the board where the die goes; it read as an extra piece.
+- Card tables: a refused tap on a card still moving only flashes it, so that it comes to rest in its place.
+- No table cuts the move still on screen: what comes meanwhile waits for it, the turn and the clock included, and an
+  early tap on a board shakes the piece.
 - Ludo: who is not rolling no longer sees a pawn under the board where the die goes; it read as an extra piece.
 - Chess: the four choices of a promotion stand on violet blocks for white, so that pale pieces can be told apart.
 - Pool: a fast answer no longer cuts the shot being shown; the next one waits for the balls to rest.
@@ -69,6 +77,10 @@
 
 ### Changed
 
+- Capote with six on a phone: the trick's cards are a quarter wider, no plate is framed while all bid at once, and
+  your hand rises higher on your turn.
+- Pool under a finger: dragging anywhere turns the line round the cue ball (a tap still points), lifting the finger
+  moves nothing, a held arrow keeps turning, and the turn outline waits for the balls to rest.
 - Ludo on the wooden table: a printed board in a walnut frame, the classic pawns with a sign on the head, a die that
   rolls onto the server's face, every word on paper and the shared end.
 - Chess and checkers on the wooden table: maple and walnut boards, baked pieces, the taken ones beside the board, paper

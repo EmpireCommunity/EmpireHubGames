@@ -50,25 +50,21 @@ func _on_message(message: Dictionary) -> void:
 		"table":
 			_table = message
 			if _game:
-				_game.apply_table(message)
+				_game.take(message)
 		"settings":
 			_settings = message
 			_set_quality(message["light"])
 			if _game:
 				_game.apply_settings(message)
-		"update":
+		"update", "result": # the table lets a move on screen end before the next one
 			if _game:
-				_game.before_update(message)
-				_game.apply_update(message)
+				_game.take(message)
 		"rejected":
 			if _game:
 				_game.apply_rejected(message)
 		"preview":
 			if _game:
 				_game.apply_preview(message)
-		"result":
-			if _game:
-				_game.apply_result(message)
 
 
 ## The light quality, for a weak phone: fewer pixels to fill, and no lamp or flying diamonds in the effects. The engine

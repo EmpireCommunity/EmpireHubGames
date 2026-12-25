@@ -3,8 +3,8 @@ extends "res://shared/board_table.gd"
 ## and sends one of those paths.
 
 const Model := preload("res://checkers/model.gd")
-const PathChoice := preload("res://checkers/path_choice.gd")
 const Geometry := preload("res://shared/board_geometry.gd")
+const PathChoice := preload("res://checkers/path_choice.gd")
 const Piece := preload("res://checkers/piece.gd")
 
 # Safe areas, as the chess ones: the board in the middle, what was taken at its left in rows of four, the other
@@ -471,7 +471,7 @@ func _draw_overlay() -> void:
 			at += Vector2(0.28, -0.28) * cell
 		var said := " e ".join(numbers[square])
 		var wide := maxf(cell * 0.46, _text_width(said, cell * 0.34) + 8.0)
-		Wood.slip(_overlay, Rect2(at - Vector2(wide / 2.0, cell * 0.23), Vector2(wide, cell * 0.46)))
+		_chip(_overlay, Rect2(at - Vector2(wide / 2.0, cell * 0.23), Vector2(wide, cell * 0.46)))
 		_text(_overlay, at, said, cell * 0.34, Wood.INK)
 
 
@@ -481,6 +481,8 @@ func _press_at(at: Vector2) -> void:
 	if not _press.is_empty():
 		_press = {}
 		_refresh(false)
+	if _holding():
+		_too_early(at)
 	if not _can_act():
 		return
 	if _busy:

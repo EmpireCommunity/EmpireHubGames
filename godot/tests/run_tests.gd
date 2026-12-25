@@ -39,6 +39,7 @@ const CapoteTests := preload("res://tests/capote_tests.gd")
 const EffectsTests := preload("res://tests/effects_tests.gd")
 const WoodEndingTests := preload("res://tests/wood_ending_tests.gd")
 const PoolEndTests := preload("res://tests/pool_end_tests.gd")
+const HoldTests := preload("res://tests/hold_tests.gd")
 
 var _failures := 0
 
@@ -98,6 +99,7 @@ func _run() -> void:
 	await _test_checkers_sounds()
 	await _test_domino_sounds()
 	await _test_mode_looks()
+	await HoldTests.run(root, _check)
 	_test_chess_model()
 	await _test_chess_table()
 	await _test_told_end()
@@ -110,6 +112,8 @@ func _run() -> void:
 	await DiscardTests.run(self)
 	await CapoteTests.run(self)
 	await CapoteTests.hand_then_bids(self)
+	await CapoteTests.rims(self)
+	await CapoteTests.raised_hand(self)
 	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
 	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")

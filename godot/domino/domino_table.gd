@@ -23,7 +23,7 @@ const TALL := {
 	"hand_width": 368.0, "baseline": 376.0, "target": 44.0, "boneyard": Rect2(268, 0, 108, 52),
 }
 # Duplas keeps the score under the chips of the tall composition, so the chain gives up some room there.
-const TALL_PAIRS_CHAIN := Rect2(8, 90, 364, 262)
+const TALL_PAIRS_CHAIN := Rect2(8, 100, 364, 252)
 const LIFT := 22.0
 # How high a tile of the hand is held above the table (TileView.lift).
 const RAISED := 0.3
@@ -458,7 +458,7 @@ func _seating() -> Array:
 ## seat -> {center, upright, player}: where each other seat's chip sits.
 func _chips() -> Dictionary:
 	var others := _seating().slice(1)
-	var places := Seats.places(others.size(), _wide)
+	var places := Seats.places(others.size(), _wide, _pairs())
 	var chips := {}
 	for i in places.size():
 		chips[others[i]["seat"]] = places[i].merged({"player": others[i]})
@@ -1017,17 +1017,23 @@ func _draw_chip(seat: int, chip: Dictionary) -> void:
 	var connected: bool = _seats.get(seat, {}).get("connected", true)
 	var here: bool = connected and not player["out"]
 	var across: float = 180.0 if _wide else [150.0, 116.0, 84.0][clampi(_view["players"].size() - 2, 0, 2)]
+	if _pairs() and not _wide:
+		across = 122.0 # no pile beside them, so each has a third of the width
 	if upright:
 		across = 84.0
-	var name := _name_fit(seat, 17.0, across - 14.0)
-	var width := clampf(_text_width(name, 17.0) + 24.0, 72.0, across)
+	# A long name is lettered smaller before it is cut.
+	var size := 17.0
+	while size > 13.0 and _name_fit(seat, size, across - 14.0).ends_with("…"):
+		size -= 1.0
+	var name := _name_fit(seat, size, across - 14.0)
+	var width := clampf(_text_width(name, size) + 24.0, 72.0, across)
 	var at := center - Vector2(0, 34.0 if upright else 8.0)
 	var box := Rect2(at - Vector2(width / 2.0, 14), Vector2(width, 28))
 	var turn := _turn_seats.has(seat) and _result.is_empty()
 	Wood.slip(_overlay, box, 0.03 if seat % 2 == 0 else -0.03)
 	if turn: # with the sentence that names them: two signals
 		_overlay.draw_line(Vector2(box.position.x + 8, box.end.y - 3), Vector2(box.end.x - 8, box.end.y - 3), Tiles.CHOICE, 3.0)
-	_text(_overlay, at, name, 17.0, Tiles.CHOICE if turn else (Tiles.INK if here else Tiles.SOFT))
+	_text(_overlay, at, name, size, Tiles.CHOICE if turn else (Tiles.INK if here else Tiles.SOFT))
 	var below := at + Vector2(0, 30)
 	if not here:
 		var words := "saiu" if player["out"] else "sem conexão"
@@ -1080,7 +1086,7 @@ func _team_name(seats: Array, size: float, width: float) -> String:
 func _score_box(index: int) -> Rect2:
 	if _wide:
 		return Rect2(4, 4 + 30 * index, 236, 28)
-	return Rect2(4 + 188 * index, 54, 184, 30)
+	return Rect2(4 + 188 * index, 60, 184, 38)
 
 
 ## The match score of each pair; the marked one is the bottom seat's.
@@ -1091,8 +1097,15 @@ func _draw_score() -> void:
 		var box := _score_box(i)
 		_slip(_overlay, box, i == 0)
 		var y := box.get_center().y
-		var label := _team_name(teams[i]["seats"], size, box.size.x - 42.0)
-		_text(_overlay, Vector2(box.position.x + 8, y), label, size, Tiles.INK, -1)
+		if _wide:
+			var label := _team_name(teams[i]["seats"], size, box.size.x - 42.0)
+			_text(_overlay, Vector2(box.position.x + 8, y), label, size, Tiles.INK, -1)
+		else: # upright, one name to a line: side by side both were cut
+			var seats: Array = teams[i]["seats"]
+			for k in seats.size():
+				var line := y + (k - (seats.size() - 1) / 2.0) * 16.0
+				_text(_overlay, Vector2(box.position.x + 8, line), _name_fit(seats[k], 13.0, box.size.x - 36.0), 13.0,
+						Tiles.INK, -1)
 		_text(_overlay, Vector2(box.end.x - 9, y), str(teams[i]["score"]), 20.0, Tiles.INK, 1)
 
 
@@ -1158,6 +1171,9 @@ func _press_at(at: Vector2) -> void:
 	if _reveal_shown and not _reveal.is_empty() and _reveal_panel().has_point(at):
 		_close_reveal(_reveal_id)
 		return
+	if _holding():
+		_too_early(at)
+		return
 	for key: int in _hits:
 		if _hits[key].has_point(at):
 			if key != _pending_key:
@@ -1171,6 +1187,18 @@ func _press_at(at: Vector2) -> void:
 		var play := _play_at(_selected, at)
 		if not play.is_empty():
 			_send(play, _selected)
+
+
+## A tap while a step waits behind the move on screen: heard, and the tile under it shakes, never silence.
+func _too_early(at: Vector2) -> void:
+	if _match_seat == null: # who only watches taps at nothing
+		return
+	_sounds.play("refused")
+	if _reduced or (_motion and _motion.is_running()):
+		return
+	for key: int in _hits:
+		if _hits[key].has_point(at) and _nodes.has(key):
+			_shake(_nodes[key], _nodes[key].position, 0.0)
 
 
 func _drag_to(at: Vector2) -> void:
