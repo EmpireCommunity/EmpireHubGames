@@ -50,6 +50,7 @@ var _sent := {} # move waiting for the server
 var _dragged := false # the sent piece already stands at its destination
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _taken_square := -1 # where a move shown without motion took a piece, marked until the next update
+var _rook: Array = [] # and the rook's two squares, when it castled
 var _over_square := -1 # the offered square under a dragged piece
 
 
@@ -129,6 +130,7 @@ func apply_update(message: Dictionary) -> void:
 	var duration := _sync_pieces(move if moving else {}, arrived)
 	_busy = duration > 0.0
 	_taken_square = -1 if moving or move.is_empty() else int(move["captured"])
+	_rook = [] if moving or move.is_empty() else move["rook"]
 	_redraw()
 	if message["animate"] and not move.is_empty():
 		_sound_move(move, 0.0 if duration == 0.0 or arrived else (TAKE_LEAD + MOVE if move["captured"] >= 0 else MOVE),
@@ -363,7 +365,7 @@ func _draw_underlay() -> void:
 		return
 	_draw_slips()
 	var cell: float = _metrics["cell"]
-	for square: int in _view["last"]:
+	for square: int in _view["last"] + _rook:
 		_ring(_underlay, _center(square), LAST)
 	var check: int = _view["check"]
 	if check >= 0:
