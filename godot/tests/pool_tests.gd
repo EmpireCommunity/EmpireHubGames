@@ -5,6 +5,8 @@ const Messages := preload("res://bridge/messages.gd")
 const Modes := preload("res://pool/modes.gd")
 const Model := preload("res://pool/model.gd")
 const LiveAim := preload("res://pool/live_aim.gd")
+const Aim := preload("res://pool/aim.gd")
+const AIM_ROLL := PI / 90.0
 
 
 static func _key(table: Node2D, code: Key) -> void:
@@ -34,7 +36,34 @@ static func _last_points(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
+## A finger on the cloth: a tap points, a drag turns the line round the cue ball, and lifting moves nothing.
+static func _finger_aim(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 900, "y": 500}], "ballInHand": null, "scores": [],
+			"fouls": [], "ballOn": null}
+	table.apply_update(Messages.parse(JSON.stringify({"v": 1, "type": "update", "seq": 1, "view": view, "events": [],
+			"animate": false, "secret": {"seq": 1, "view": null,
+					"legal": {"shot": true, "place": false, "targets": [], "mustCallPocket": false}}})))
+	var spot := func(x: float, y: float) -> Vector2: return table._to_design * Vector2(x, y)
+	table._press_at(spot.call(1400, 500))
+	table._release_at(spot.call(1400, 500), false)
+	check.call(absf(table._angle) < 0.001, "a tap points the cue at the spot: %f" % table._angle)
+	# A quarter turn of the finger below the ball turns the line a quarter, wherever the finger is.
+	table._press_at(spot.call(900, 900))
+	table._drag_to(spot.call(500, 500))
+	check.call(absf(table._angle - PI / 2.0) < 0.001, "a drag turns the line by its own turn: %f" % table._angle)
+	table._release_at(spot.call(500, 500), false)
+
+	check.call(Aim.settled([[0, 1.0], [500, 1.02]], 530, AIM_ROLL) == 1.0, "a roll on the way up is undone")
+	check.call(Aim.settled([[0, 1.0], [500, 1.4]], 530, AIM_ROLL) == 1.4, "a move still on its way stands")
+	check.call(Aim.settled([[0, 0.05], [500, 0.0]], 530, 0.08) == 0.0, "a cancelled pull stays cancelled")
+	table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
+	_finger_aim(root, check)
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
 	var sent: Array[Dictionary] = []
