@@ -10,11 +10,12 @@ const CHILD = fileURLToPath(new URL("rules-child.ts", import.meta.url));
 
 export function checkAgainstRules(folder: string, id: string, ini: Ini, timeout = 30_000): string[] {
   const fail = (message: string) => [printable(`games/${id}/rules/src/index.ts:1: [rules.modes] ${message}`)];
-  const child = spawnSync(process.execPath, [CHILD, folder], { env: {}, timeout, stdio: ["ignore", "ignore", "ignore", "pipe"] });
+  const child = spawnSync(process.execPath, [CHILD, folder], { env: {}, timeout, killSignal: "SIGKILL", stdio: ["ignore", "ignore", "ignore", "pipe"] });
   let answer: { id?: unknown; modes?: unknown; error?: unknown };
   try {
     if (child.status !== 0) throw new Error();
     answer = JSON.parse(String(child.output[3]));
+    if (typeof answer !== "object" || answer === null) throw new Error();
   } catch {
     return fail("As regras encerraram o processo ou passaram do tempo, sem responder.");
   }

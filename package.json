@@ -7,7 +7,7 @@
     "node": ">=26.0.0"
   },
   "scripts": {
-    "test": "vitest run games"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@empirehub/rules-truco": "link:games/truco/rules",

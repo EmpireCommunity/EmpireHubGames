@@ -134,8 +134,9 @@ export function checkGame(folder: string): Report {
   if (trackedModules(root)) fail(".", "node_modules, .godot ou build está no git, ou o git não respondeu. Apague do repositório (git rm -r --cached).");
   for (const { path, stats } of entries) {
     const file = relative(root, path);
+    const agent = /^(CLAUDE|AGENTS|GEMINI)\.md$/i.test(basename(file)); // an agent would take them as orders
     const source = file.startsWith("rules/src/") && stats.isFile() && !file.endsWith(".ts");
-    if (source || file.split("/").some((part) => part.startsWith(".")) || !ALLOWED.some((pattern) => pattern.test(file))) {
+    if (agent || source || file.split("/").some((part) => part.startsWith(".")) || !ALLOWED.some((pattern) => pattern.test(file))) {
       fail(file, "Arquivo fora da lista do que um jogo pode ter (veja o README). Apague.");
     }
   }

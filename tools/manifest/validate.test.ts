@@ -170,7 +170,7 @@ test("a tsconfig of its own, or any file outside the list, is refused", () => {
   assert.match(problems({ "rules/tsconfig.json": null }), /rules\/tsconfig\.json/);
   for (const file of [
     ".gitattributes", ".claude/settings.json", "rules/binding.gyp", "rules/.npmrc", "rules/pnpm-workspace.yaml",
-    "rules/.pnpmfile.mjs", "rules/tsconfig.build.json", "rules/src/run.js", "rules/src/.hidden.ts", "i18n/en.ini", "web/.env",
+    "rules/.pnpmfile.mjs", "web/CLAUDE.md", "godot/AGENTS.md", "dev/sub/gemini.md", "rules/tsconfig.build.json", "rules/src/run.js", "rules/src/.hidden.ts", "i18n/en.ini", "web/.env",
   ]) {
     assert.match(problems({ [file]: "x" }), /fora da lista/, file);
   }
@@ -211,6 +211,10 @@ test("one game cannot answer for another", () => {
   assert.match(out.stdout, /ok velha/); // the second game, checked after the first gave up
   const { ini: read } = checkGame(loops);
   assert.match(checkAgainstRules(loops, "velha", read!, 1_000).join("\n"), /sem responder/);
+  const deaf = game({ "rules/src/index.ts": 'process.on("SIGTERM", () => {});\nfor (;;) {}\n' });
+  assert.match(checkAgainstRules(deaf, "velha", read!, 1_000).join("\n"), /sem responder/);
+  const nothing = game({ "rules/src/index.ts": 'import { writeSync } from "node:fs";\nwriteSync(3, "null");\nprocess.exit(0);\n' });
+  assert.match(checkAgainstRules(nothing, "velha", read!).join("\n"), /sem responder/);
 });
 
 test("the command: exit code, no game code without --with-rules, the modes with it", () => {
