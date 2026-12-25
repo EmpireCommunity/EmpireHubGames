@@ -3,8 +3,8 @@ extends "res://shared/board_table.gd"
 ## of those moves.
 
 const Model := preload("res://chess/model.gd")
-const Piece := preload("res://chess/piece.gd")
 const Geometry := preload("res://shared/board_geometry.gd")
+const Piece := preload("res://chess/piece.gd")
 
 # Safe areas. WIDE: the board in the middle, what was taken at its left, the other player's slips and your sheet at its
 # right. Upright, the height follows the canvas (_design_size).
@@ -468,6 +468,8 @@ func _press_at(at: Vector2) -> void:
 	if not _press.is_empty():
 		_press = {}
 		_refresh(false)
+	if _holding():
+		_too_early(at)
 	if not _can_act():
 		return
 	if not _promoting.is_empty():

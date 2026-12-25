@@ -17,6 +17,7 @@ const LOW_MS := 20_000 # a clock below this warns
 const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 const LEAST_PIXELS := 13 # of any text, as the page counts them
 const NOTICE := 2.0 # seconds a sentence stays on the table
+const MOST_STEPS := 3 # steps that may wait behind the one on screen
 const END_SIZE := 34.0 # the words of the end effect (effects.gd)
 const END_LEAST := 24.0 # the banner shrinks this far to keep a name whole
 
@@ -47,6 +48,9 @@ var _notice_round := 0
 var _pulse := 1.0 # the size of the clock's digits, which beat in the last seconds
 var _turn_left := 0 # ms on the running clock when the hub last said
 var _turn_at := -1 # ticks of that moment, -1 when nothing runs
+var _queued: Array[Dictionary] = [] # {message, at}: what waits for the move still on screen, in order (take)
+var _cap_round := 0
+var _taken_seq := 0 # the seq of the latest update handed to take()
 
 
 func _ready() -> void:
@@ -110,7 +114,96 @@ func _on_settled() -> void:
 	pass
 
 
+## Seconds of the last move still on screen: 0 at rest, -1 when something is shown and its length is not known. A table
+## whose moves do not go through _settle_after says it here.
+func _still_shows() -> float:
+	return maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
+
+
 # --- messages -----------------------------------------------------------------
+
+## How the loader hands over "table", "update" and "result": no message cuts the move still on screen. What comes
+## meanwhile waits for it, in order, and is let through when the move rests, or a second after the time the table said it
+## still needed. A snapshot of another step (a reconnection, a rematch) lets everything through at once.
+func take(message: Dictionary) -> void:
+	var update: bool = message["type"] == "update"
+	var jump: bool = update and not message["animate"] and message["seq"] != _taken_seq
+	if update:
+		_taken_seq = message["seq"]
+	if _queued.is_empty() and not _must_wait(message):
+		_deliver(message, 0)
+		return
+	_queued.append({"message": message, "at": Time.get_ticks_msec()})
+	# A table left far behind (two quick players) catches up at once.
+	if jump or _queued.filter(_is_step).size() > MOST_STEPS:
+		while not _queued.is_empty():
+			_deliver_next()
+	elif _queued.size() == 1:
+		_arm_cap()
+
+
+func _must_wait(message: Dictionary) -> bool:
+	if _still_shows() == 0.0:
+		return false
+	match message["type"]:
+		"table": # the turn and the clock it brings belong to the step that comes after it; a change of chair does not wait
+			return typeof(message["yourSeat"]) == typeof(_your_seat) and message["yourSeat"] == _your_seat
+		"update": # the same step again, with a late secret, would start it over
+			return message["animate"] or message["seq"] == _seq
+	return false # a result alone waits by itself for the move to rest
+
+
+func _deliver(message: Dictionary, waited: int) -> void:
+	match message["type"]:
+		"table":
+			if waited > 0: # the clock kept running while it waited
+				message = message.merged({"turnMsLeft": maxi(0, message.get("turnMsLeft", 0) - waited)}, true)
+			apply_table(message)
+		"update":
+			if message["seq"] == _seq: # the step on screen again, with a late secret: not played twice
+				message = message.merged({"animate": false}, true)
+			before_update(message)
+			apply_update(message)
+		"result":
+			apply_result(message)
+
+
+func _deliver_next() -> Dictionary:
+	var next: Dictionary = _queued.pop_front()
+	_deliver(next["message"], Time.get_ticks_msec() - next["at"])
+	return next["message"]
+
+
+## What waited, up to the next step that moves; `overdue` sends one step through although the table still shows the
+## last, which by its own count it should not.
+func _release(overdue := false) -> void:
+	while not _queued.is_empty() and (overdue or _still_shows() == 0.0 or _queued[0]["message"]["type"] == "result"):
+		if _deliver_next()["type"] == "update":
+			overdue = false
+	_cap_round += 1
+	if not _queued.is_empty():
+		_arm_cap()
+
+
+func _arm_cap() -> void:
+	var left := _still_shows()
+	_cap_round += 1
+	get_tree().create_timer(left + 1.0 if left >= 0.0 else 4.0).timeout.connect(_capped.bind(_cap_round))
+
+
+func _capped(round_id: int) -> void:
+	if round_id == _cap_round:
+		_release(true)
+
+
+## A step is waiting behind the one on screen: nothing is offered, and a tap is answered as too early.
+func _holding() -> bool:
+	return _queued.any(_is_step)
+
+
+static func _is_step(held: Dictionary) -> bool:
+	return held["message"]["type"] == "update"
+
 
 ## The loader calls this ahead of each update: the effects of the last one stop, and a snapshot of a match already
 ## over is remembered, as its result shows none (DESIGN.md, "How a match ends").
@@ -164,6 +257,11 @@ func apply_rejected(message: Dictionary) -> void:
 		return
 	_pending = false
 	_on_rejected()
+
+
+## Each game shows its step here; the loader calls take().
+func apply_update(_message: Dictionary) -> void:
+	pass
 
 
 ## Only games that show a move being prepared use it.
@@ -326,7 +424,7 @@ func _draw_clock(canvas: CanvasItem, centre: Vector2, seat: int) -> void:
 # --- helpers ------------------------------------------------------------------
 
 func _can_act() -> bool:
-	return not _pending and not _legal.is_empty()
+	return not _pending and not _legal.is_empty() and not _holding()
 
 
 func _emit_intent(move: Dictionary) -> void:
@@ -351,12 +449,15 @@ func _settle_after(hold: float, seq: int) -> void:
 func _settle(round_id: int, seq: int, effect := 0.0) -> void:
 	if round_id != _settle_round:
 		return
+	_rest_at = mini(_rest_at, Time.get_ticks_msec()) # the timer may run a few ms ahead of the ticks
 	_on_settled()
 	_announce_turn()
 	if effect > 0.0:
 		get_tree().create_timer(effect).timeout.connect(_report.bind(round_id, seq))
 	else:
 		animated.emit(seq)
+	if not _queued.is_empty():
+		_release.call_deferred() # after "animated" of this step has gone
 
 
 func _report(round_id: int, seq: int) -> void:

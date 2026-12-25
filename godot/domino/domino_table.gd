@@ -1158,6 +1158,9 @@ func _press_at(at: Vector2) -> void:
 	if _reveal_shown and not _reveal.is_empty() and _reveal_panel().has_point(at):
 		_close_reveal(_reveal_id)
 		return
+	if _holding():
+		_too_early(at)
+		return
 	for key: int in _hits:
 		if _hits[key].has_point(at):
 			if key != _pending_key:
@@ -1171,6 +1174,16 @@ func _press_at(at: Vector2) -> void:
 		var play := _play_at(_selected, at)
 		if not play.is_empty():
 			_send(play, _selected)
+
+
+## A tap while a step waits behind the move on screen: heard, and the tile under it shakes, never silence.
+func _too_early(at: Vector2) -> void:
+	_sounds.play("refused")
+	if _reduced or (_motion and _motion.is_running()):
+		return
+	for key: int in _hits:
+		if _hits[key].has_point(at) and _nodes.has(key):
+			_shake(_nodes[key], _nodes[key].position, 0.0)
 
 
 func _drag_to(at: Vector2) -> void:

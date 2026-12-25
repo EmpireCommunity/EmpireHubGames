@@ -13,6 +13,7 @@ static func run(runner: SceneTree) -> void:
 	await _paper_follows_the_canvas(runner)
 	await _truco_hand_up_first(runner)
 	await _tap_before_the_table_is_ready(runner)
+	await _no_shake_on_a_moving_card(runner)
 	await _clock_on_the_sheet(runner)
 
 
@@ -225,5 +226,27 @@ static func _clock_on_the_sheet(runner: SceneTree) -> void:
 	runner._check(truco._sheet_clock() == "0:45", "the sheet says the time: " + truco._sheet_clock())
 	truco.apply_result(_won())
 	runner._check(truco._sheet_clock() == "", "no clock after the end")
+	truco.queue_free()
+	await runner.process_frame
+
+
+## A refused tap flashes a card in flight, or one already shaking, without moving where it comes to rest.
+static func _no_shake_on_a_moving_card(runner: SceneTree) -> void:
+	var truco: Node2D = runner._truco_scene()[0]
+	truco.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	truco.apply_update(runner._truco_update(1, runner._truco_view(), runner._truco_secret(null)))
+	var id: String = truco._hand_id(0, "Ah")
+	var card: Node2D = truco._nodes[id]
+	var flight: Tween = card.create_tween()
+	flight.tween_property(card, "position", card.position + Vector2(0, 90), 5.0)
+	truco._motion[id] = flight
+	var before: int = truco._feedback.size()
+	truco._release_at(card.position, false)
+	runner._check(truco._feedback.size() == before and card.ring == truco.BRICK, "in flight it only flashes")
+	flight.kill()
+	truco._motion.erase(id)
+	truco._release_at(card.position, false)
+	truco._release_at(card.position, false)
+	runner._check(truco._feedback.size() == before + 1, "a second tap does not shake a shaking card: %d" % (truco._feedback.size() - before))
 	truco.queue_free()
 	await runner.process_frame

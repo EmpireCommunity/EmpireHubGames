@@ -5,6 +5,7 @@ extends "res://shared/game_table.gd"
 
 const Wood := preload("res://shared/wood/wood.gd")
 const Ending := preload("res://shared/wood/ending.gd")
+const Squares := preload("res://shared/board_geometry.gd")
 
 const TALL_HIGH := [540.0, 760.0] # the least and the most height upright
 # Direction A (DESIGN.md): violet for what you may choose, orange for the last move, brick for what warns.
@@ -109,6 +110,18 @@ func _far_first(side: String, count: int) -> Array:
 	var sorted: Array = Array(order)
 	sorted.sort_custom(func(a: int, b: int) -> bool: return _pile_spot(side, a).y < _pile_spot(side, b).y)
 	return sorted
+
+
+## A tap while a step still waits behind the move on screen: heard, and the piece under it shakes, never silence.
+func _too_early(at: Vector2) -> void:
+	_sounds.play("refused")
+	var square := Squares.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
+	if _reduced or not _nodes.has(square):
+		return
+	var node: Node2D = _nodes[square]
+	var rest := Squares.center(square, _flipped, _metrics["origin"], _metrics["cell"])
+	if node.position.is_equal_approx(rest): # one still on its way is left to arrive
+		_shake(node, rest, 0.0)
 
 
 # --- the end ------------------------------------------------------------------

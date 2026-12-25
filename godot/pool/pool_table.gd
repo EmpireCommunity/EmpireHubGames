@@ -54,7 +54,7 @@ var _sent := "" # type of the intent waiting for the server
 var _play := {} # the shot being shown: {tracks, start, end, angle, power, mine}
 var _foul := {} # {seat, code} of the last shot, until the next one
 var _finished := false # the hub has shown the result: nothing is next
-var _next: Array[Dictionary] = [] # updates and the result that arrived while a shot rolled, in order
+var _nudge := 0.0 # the rolling cue ball shivers when tapped too early
 var _area := Rect2()
 var _to_design := Transform2D.IDENTITY # from sim units
 var _metrics := Table.WIDE
@@ -225,20 +225,7 @@ func _on_rejected() -> void:
 
 # --- messages -----------------------------------------------------------------
 
-## A shot rolls to the end: what comes meanwhile (a fast answer) waits for the balls to rest. A rematch does not wait,
-## and neither does a snapshot that asks for no animation. With reduced motion nothing rolls, so nothing is held.
-func _waits(message: Dictionary) -> bool:
-	if _play.is_empty() or not (message["animate"] or message["seq"] == _seq):
-		return false
-	var over := _finished or _next.any(func(held: Dictionary) -> bool: return held.has("result"))
-	return not over or message["seq"] == _seq
-
-
 func apply_update(message: Dictionary) -> void:
-	if _waits(message):
-		_next.append(message)
-		return
-	_next.clear()
 	var view := Model.view(message["view"])
 	var secret := {}
 	if message["secret"] != null:
@@ -355,6 +342,23 @@ func _show_gain() -> void:
 
 # --- balls and playback -------------------------------------------------------
 
+## A shot rolls for as long as it takes, past any settle: the next step waits for it (game_table.gd, take).
+func _still_shows() -> float:
+	if _play.is_empty():
+		return super()
+	return maxf(0.001, (float(_play["start"]) + float(_play["end"]) - Time.get_ticks_msec()) / 1000.0)
+
+
+## A tap while a step waits behind the shot: heard, and the cue ball shivers, never silence.
+func _too_early() -> void:
+	_sounds.play("refused")
+	if _reduced:
+		return
+	var shiver := create_tween()
+	for offset: float in [-6.0, 6.0, -3.0, 0.0]:
+		shiver.tween_property(self, "_nudge", offset, 0.04)
+
+
 func apply_preview(message: Dictionary) -> void:
 	# Late ones, and this person's own, are normal and dropped.
 	if _view.is_empty() or not _play.is_empty() or message["seq"] != _seq or message["seat"] == _your_seat \
@@ -368,9 +372,6 @@ func apply_preview(message: Dictionary) -> void:
 
 
 func apply_result(message: Dictionary) -> void:
-	if not _next.is_empty(): # it ends a shot not yet shown
-		_next.append(message)
-		return
 	_placing = false
 	_live.reset()
 	super(message)
@@ -424,8 +425,6 @@ func _end_pause() -> float:
 
 
 func before_update(message: Dictionary) -> void:
-	if _waits(message):
-		return
 	super(message)
 	_ending.stop()
 
@@ -539,7 +538,7 @@ func _move_balls(at: float) -> void:
 			down += 1
 		if ball.visible:
 			ball.roll(spot - ball.position)
-		ball.position = spot
+		ball.position = spot + Vector2(_nudge if n == 0 else 0.0, 0)
 		ball.scale = Vector2.ONE * (1.0 - 0.5 * sunk)
 		ball.modulate.a = 1.0 - sunk
 		ball.visible = sunk < 1.0
@@ -574,24 +573,7 @@ func _finish_play() -> void:
 	_settle_after(0.0, _seq) # the shared table holds "animated" for the end effect of a match
 	if not _result.is_empty():
 		_play_end()
-	_apply_next.call_deferred() # after "animated" of this shot has gone
 
-
-## What was held, in order: up to the next shot that rolls, and the result that goes with it.
-func _apply_next() -> void:
-	var held := _next
-	_next = []
-	while not held.is_empty() and (_play.is_empty() or held[0].has("result")):
-		var message: Dictionary = held.pop_front()
-		if message.has("result"):
-			apply_result(message)
-		else:
-			# The same step again (a late secret) is not shown twice.
-			if message["seq"] == _seq:
-				message = message.merged({"animate": false}, true)
-			before_update(message)
-			apply_update(message)
-	_next.append_array(held)
 
 
 ## A ball that is not where the shot left it (the 8, the 9, a colour or the cue ball put back) fades in there.
@@ -821,6 +803,9 @@ func _finger(control: Rect2) -> Rect2:
 
 
 func _press_at(at: Vector2) -> void:
+	if _holding() and _legal.is_empty():
+		_too_early()
+		return
 	if not _play.is_empty():
 		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
 		if not _legal.is_empty():
