@@ -21,6 +21,8 @@
 ### Added
 
 - Domino: a black set of tiles, chosen in the hub's settings on each screen; it changes at once, mid-match too.
+- Damas pelo teclado, captura passo a passo; num turno de captura obrigatória a tecla também ouve o motivo.
+- Ludo pelo teclado: setas escolhem entre o que o servidor oferece, Enter ou espaço joga, Esc desiste; Tab sai do jogo. Um toque esconde a marca do foco.
 - Peças à escolha em cada tela (`settings.pieces`): peões do Ludo e damas; nas damas o lado escuro leva o nome da cor.
 - A Godot game that is not one of ours is checked and packed by a CI job of its own (`tools/godot`), with `games/velha` as
   the example, inactive. Our own pack is checked to hold only our folders.
