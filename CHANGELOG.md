@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Movimento reduzido: no Ludo a marca do último lance fica até o próximo; nas damas as casas da captura em sequência são marcadas; no xadrez a torre do roque também.
+
+### Fixed
+
 - Tables: four steps arriving at once no longer make the table catch up and drop the film on screen.
 - Pool: with reduced motion the shot still rolls from the strike to rest, instead of the table jumping to the end.
 - Pool: one bad key, ball or length in a shot no longer throws the whole film away; what is sound plays.
