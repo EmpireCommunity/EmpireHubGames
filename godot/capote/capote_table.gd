@@ -794,8 +794,7 @@ func _draw_over(canvas: Node2D) -> void:
 			_star_on(canvas, node, 9.0)
 	for entry: Dictionary in _shown["trick"]:
 		if entry["seat"] == _won:
-			var half := CardView.size_of(_trick_card()).y / 2.0
-			_tag(canvas, _slot(_won) + Vector2(0, half - 4.0), "Leva!", PAPER, INK_WOOD, 19.0)
+			_tag(canvas, _slot(_won), "Leva!", PAPER, INK_WOOD, 16.0) # across the middle: both indexes stay
 	if _tied:
 		_tag(canvas, _metrics["heart"], "Ninguém leva", PAPER, INK_WOOD, 19.0)
 	var said := _status()
