@@ -723,6 +723,11 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	Wood.slip(canvas, box, turned)
 	if rim.a > 0.0:
 		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
+	if _shape() == "wide" and middle != _design_size().x / 2.0 and not _is_you(seat):
+		var side := 1.0 if middle < _design_size().x / 2.0 else -1.0
+		for i in player["cards"]: # what is left in that hand, toward the middle of the table
+			_lay_back(canvas, Vector2(middle + side * (box.size.x / 2.0 + 18.0 + i * 9.0), box.get_center().y), 30.0,
+					(i - (player["cards"] - 1) / 2.0) * 0.12, alpha)
 	_text(canvas, Vector2(middle, box.position.y + (box.size.y * 0.13 if k > 1.0 else 11.0)), _name_of(seat, size, room),
 			size, Color(INK_WOOD, alpha))
 	var tall := box.size.y >= 90.0
