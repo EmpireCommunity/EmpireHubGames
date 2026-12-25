@@ -1191,6 +1191,8 @@ func _press_at(at: Vector2) -> void:
 
 ## A tap while a step waits behind the move on screen: heard, and the tile under it shakes, never silence.
 func _too_early(at: Vector2) -> void:
+	if _match_seat == null: # who only watches taps at nothing
+		return
 	_sounds.play("refused")
 	if _reduced or (_motion and _motion.is_running()):
 		return
