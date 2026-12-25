@@ -1,0 +1,13 @@
+# Everything needs the maintainer's review, except the folder of a game that is not one of ours. Rules run on the
+# server, so every game's rules need it too. The last matching line wins.
+*                  @Or4cu1o
+/games/
+/games/*/rules/    @Or4cu1o
+/games/capote/     @Or4cu1o
+/games/checkers/   @Or4cu1o
+/games/chess/      @Or4cu1o
+/games/discard/    @Or4cu1o
+/games/domino/     @Or4cu1o
+/games/ludo/       @Or4cu1o
+/games/pool/       @Or4cu1o
+/games/truco/      @Or4cu1o

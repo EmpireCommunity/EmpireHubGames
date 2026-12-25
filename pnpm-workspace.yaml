@@ -1,0 +1,4 @@
+# Only to run the rules' tests in this repository alone. In the Hub, games/*/rules are members of its own workspace.
+packages: []
+minimumReleaseAge: 1440
+strictDepBuilds: true

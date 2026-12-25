@@ -1,18 +1,22 @@
 # Como criar um jogo
 
-Um jogo são duas peças: as **regras**, em TypeScript, que rodam só no servidor, e a **mesa**, uma cena Godot que desenha o que o servidor manda e devolve a jogada. A mesa não decide nada. O contrato entre elas está em `docs/specs/002-playable-activity/contracts.md` do EmpireHub (seções 3 e 8). Use a dama (`rules/checkers` e `godot/checkers`) como exemplo: é o menor jogo completo.
+Um jogo são duas peças: as **regras**, em TypeScript, que rodam só no servidor, e a **mesa**, uma cena Godot que desenha o que o servidor manda e devolve a jogada. A mesa não decide nada. O contrato entre elas está em `docs/specs/002-playable-activity/contracts.md` do EmpireHub (seções 3 e 8). Use a dama (`games/checkers/rules/` e `godot/checkers`) como exemplo: é o menor jogo completo.
 
 Um jogo novo muda o contrato do Hub (`GameId` é uma lista fechada). Combine antes com quem cuida dele.
 
-## 1. Regras: `rules/<jogo>/`
+## 0. A ficha: `games/<jogo>/game.ini`
 
-- Copie `package.json` e `tsconfig.json` de `rules/checkers` (pacote `@empirehub/rules-<jogo>`).
+Nome, modos, como jogar, capa e licença vão em `games/<jogo>/game.ini`, com `cover.webp` ao lado. O formato e o programa que confere a pasta estão em [`tools/manifest`](../tools/manifest/README.md); os oito jogos da casa servem de exemplo.
+
+## 1. Regras: `games/<jogo>/rules/`
+
+- Copie `package.json` e `tsconfig.json` de `games/checkers/rules/` (pacote `@empirehub/rules-<jogo>`).
 - `src/index.ts` exporta `rules`, um `GameRules` de `@empirehub/shared-types`: `modes`, `init`, `apply`, `legalIntents`, `publicView`, `seatView`, `toAct`, `timeout`, `forfeit`, `result` e, se os outros devem ver a jogada sendo preparada, `preview`.
 - `init` recebe `mode`, `seats` e, numa série, `first`: o lugar que abre a partida. Sem `first`, a regra escolhe; um `first` que não está em `seats` é um erro, como uma lista de lugares ruim.
 - `apply` recebe a intenção crua do cliente: valide tudo antes de usar.
 - `publicView` é o que um observador pode ver. O segredo de um lugar (a mão, por exemplo) sai só por `seatView`.
 - Sorteio vem de `ctx.randomInt`, nunca de `Math.random`, para os testes repetirem a partida.
-- Testes em `src/rules.test.ts`. Rodam, com lint e tipos, a partir de `source/` do EmpireHub, com este repositório em `apps/EmpireGames`.
+- Testes em `src/rules.test.ts`. Rodam aqui mesmo (`pnpm install --ignore-scripts` e `pnpm test`, na raiz). Lint e tipos ainda só rodam a partir de `source/` do EmpireHub, com este repositório em `apps/EmpireGames`: os tipos vêm de `@empirehub/shared-types`, que mora lá.
 
 ## 2. Mesa: `godot/<jogo>/`
 

@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- `tools/manifest`: o formato `game.ini` e o validador de um jogo (`validate.ts`).
+- `games/<id>/game.ini`, capa e telas dos oito jogos, e `.github/CODEOWNERS`.
+- Workflow `Game manifests`: valida cada jogo e roda os testes das regras neste repositório.
+
+### Changed
+
+- As regras passam de `rules/<id>/` para `games/<id>/rules/`.
+
+### Removed
+
+- `EmpireGamesDevelopment/`, `gamelist.ini` e `gamelist-project.md`, vazios ou sem uso.
+
 ### Fixed
 
 - Ludo with four: a tap anywhere on a pawn picks it, the count over a shared square is readable, and the sheet says

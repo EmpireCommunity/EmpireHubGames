@@ -2,21 +2,21 @@
 
 Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo, capote e Duno - Last Card, um jogo de cartas de descarte. No workspace do Hub, este repositório é o submodule `source/apps/EmpireGames`.
 
-- `rules/`: as regras, em TypeScript, executadas só no servidor.
+- `games/<id>/`: cada jogo, com o seu `game.ini` (nome, modos, como jogar; formato em [`tools/manifest`](tools/manifest/README.md)), a capa e, em `rules/`, as regras em TypeScript, executadas só no servidor.
 - `godot/`: as mesas, um único projeto Godot exportado para a web, que o Hub abre num `iframe`.
 
 ## Jogos
 
 | Jogo | Lugares | Modos (`id`) | Regras | Mesa |
 |---|---|---|---|---|
-| Dominó | 2 a 4 (duplas: 4) | Compra (`draw`), Bloqueio (`block`), Duplas (`duplas`) | `rules/domino/` | `godot/domino/` |
-| Damas | 2 | Brasileira (`brasileira`), Relâmpago (`relampago`), Perde-ganha (`perde-ganha`) | `rules/checkers/` | `godot/checkers/` |
-| Sinuca | 2 | Bola 8 (`bola-8`), Bola 9 (`bola-9`), Regra brasileira (`regra-brasileira`) | `rules/pool/` | `godot/pool/` |
-| Truco Paulista | 2 ou 4 | 1 x 1 (`paulista`), duplas (`paulista-duplas`) | `rules/truco/` | `godot/truco/` |
-| Xadrez | 2 | Xadrez (`xadrez`), Relâmpago (`xadrez-relampago`) | `rules/chess/` | `godot/chess/` |
-| Ludo | 2 a 4 | Ludo (`ludo`), Ludo rápido (`ludo-rapido`) | `rules/ludo/` | `godot/ludo/` |
-| Capote | 2 a 6 | Capote (`capote`) | `rules/capote/` | `godot/capote/` |
-| Duno - Last Card | 2 a 4 | Descarte (`descarte`) | `rules/discard/` | `godot/discard/` |
+| Dominó | 2 a 4 (duplas: 4) | Compra (`draw`), Bloqueio (`block`), Duplas (`duplas`) | `games/domino/rules/` | `godot/domino/` |
+| Damas | 2 | Brasileira (`brasileira`), Relâmpago (`relampago`), Perde-ganha (`perde-ganha`) | `games/checkers/rules/` | `godot/checkers/` |
+| Sinuca | 2 | Bola 8 (`bola-8`), Bola 9 (`bola-9`), Regra brasileira (`regra-brasileira`) | `games/pool/rules/` | `godot/pool/` |
+| Truco Paulista | 2 ou 4 | 1 x 1 (`paulista`), duplas (`paulista-duplas`) | `games/truco/rules/` | `godot/truco/` |
+| Xadrez | 2 | Xadrez (`xadrez`), Relâmpago (`xadrez-relampago`) | `games/chess/rules/` | `godot/chess/` |
+| Ludo | 2 a 4 | Ludo (`ludo`), Ludo rápido (`ludo-rapido`) | `games/ludo/rules/` | `godot/ludo/` |
+| Capote | 2 a 6 | Capote (`capote`) | `games/capote/rules/` | `godot/capote/` |
+| Duno - Last Card | 2 a 4 | Descarte (`descarte`) | `games/discard/rules/` | `godot/discard/` |
 
 ## Projeto Godot
 
@@ -49,22 +49,22 @@ O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
 | `godot/ludo/` | Cena do ludo, para os dois modos: tabuleiro virado para o seu quintal ficar embaixo à esquerda, peões distinguidos também por símbolo, peões na mesma casa lado a lado, casas seguras marcadas, destaque dos que podem andar e de onde cairiam, o dado e, no fim, quem venceu |
 | `godot/tests/` | Testes das leituras, dos layouts, da escolha de caminho, da orientação, da bola fantasma, dos trajetos e do toque até a intenção: `godot --headless --path godot --import` (num checkout novo, para os sons) e `godot --headless --path godot --script res://tests/run_tests.gd` (fora do export) |
 | `godot/sounds/` | Os sons das mesas, com licenças e `assets.lock.json`; vêm do EmpireAssets por `tools/sounds.sh`, sem edição (quem toca é `shared/sounds.gd`) |
-| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `rules/domino`, `rules/checkers`, `rules/pool`, `rules/truco`, `rules/chess`, `rules/ludo`, `rules/capote` e `rules/discard` (fora do export) |
+| `godot/dev/` | Página de desenvolvimento que faz o papel do hub com mensagens gravadas de `games/domino/rules/`, `games/checkers/rules/`, `games/pool/rules/`, `games/truco/rules/`, `games/chess/rules/`, `games/ludo/rules/`, `games/capote/rules/` e `games/discard/rules/` (fora do export) |
 
 Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório com `python3 -m http.server --bind 127.0.0.1` e abra `http://127.0.0.1:8000/godot/dev/`.
 
 ## Regras
 
-`rules/<jogo>/` guarda as regras em TypeScript puro, executadas só no `EmpireServer` (contrato: `docs/specs/002-playable-activity/contracts.md` do EmpireHub). Cada pasta é um pacote `@empirehub/rules-<jogo>` do workspace do EmpireHub e exporta `rules` por `src/index.ts`. Numa série, `init` recebe `first`, o lugar que abre a partida; lint, tipos e testes rodam a partir de `source/` do Hub.
+`games/<jogo>/rules/` guarda as regras em TypeScript puro, executadas só no `EmpireServer` (contrato: `docs/specs/002-playable-activity/contracts.md` do EmpireHub). Cada pasta é um pacote `@empirehub/rules-<jogo>` do workspace do EmpireHub e exporta `rules` por `src/index.ts`. Numa série, `init` recebe `first`, o lugar que abre a partida; lint, tipos e testes rodam a partir de `source/` do Hub.
 
-- `rules/domino`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares, e Duplas (`duplas`), 2 contra 2 até 6 pontos ([fontes e pontuação](rules/domino/README.md)).
-- `rules/checkers`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](rules/checkers/README.md)).
-- `rules/pool`: sinuca, modos `bola-8`, `bola-9` e `regra-brasileira`; a tacada é simulada no servidor ([mesa, física e regras](rules/pool/README.md)).
-- `rules/truco`: Truco Paulista, modos `paulista` e `paulista-duplas` ([regras](rules/truco/README.md)).
-- `rules/chess`: xadrez, modos `xadrez` e `xadrez-relampago` ([regras e uso do chess.js](rules/chess/README.md)).
-- `rules/ludo`: modos `ludo` e `ludo-rapido`, de 2 a 4 lugares; o dado é rolado no servidor ([regras](rules/ludo/README.md)).
-- `rules/capote`: palpite de vazas com o baralho do truco, de 2 a 6 lugares ([regras](rules/capote/README.md)).
-- `rules/discard`: Duno - Last Card, o jogo de descarte, modo `descarte`, de 2 a 4 lugares ([regras](rules/discard/README.md)).
+- `games/domino/rules/`: modos Compra (`draw`) e Bloqueio (`block`), de 2 a 4 lugares, e Duplas (`duplas`), 2 contra 2 até 6 pontos ([fontes e pontuação](games/domino/rules/README.md)).
+- `games/checkers/rules/`: damas 8x8, modos `brasileira`, `relampago` e `perde-ganha` ([fonte das regras](games/checkers/rules/README.md)).
+- `games/pool/rules/`: sinuca, modos `bola-8`, `bola-9` e `regra-brasileira`; a tacada é simulada no servidor ([mesa, física e regras](games/pool/rules/README.md)).
+- `games/truco/rules/`: Truco Paulista, modos `paulista` e `paulista-duplas` ([regras](games/truco/rules/README.md)).
+- `games/chess/rules/`: xadrez, modos `xadrez` e `xadrez-relampago` ([regras e uso do chess.js](games/chess/rules/README.md)).
+- `games/ludo/rules/`: modos `ludo` e `ludo-rapido`, de 2 a 4 lugares; o dado é rolado no servidor ([regras](games/ludo/rules/README.md)).
+- `games/capote/rules/`: palpite de vazas com o baralho do truco, de 2 a 6 lugares ([regras](games/capote/rules/README.md)).
+- `games/discard/rules/`: Duno - Last Card, o jogo de descarte, modo `descarte`, de 2 a 4 lugares ([regras](games/discard/rules/README.md)).
 
 ## Créditos
 
@@ -73,10 +73,9 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 - Fonte das mesas: [Inter](https://github.com/rsms/inter), dos autores do projeto Inter (OFL 1.1); [licença](godot/fonts/License-inter.txt).
 - Lances de xadrez: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
 
+As capas (`games/<id>/cover.webp`) são renders próprios. Sinuca, damas, dominó e ludo: madeiras e linho do Poly Haven e dado de `2d/dice/thirdparty/dice-jameswhite` (CC0 1.0). Xadrez: peças `3d/games/thirdparty/polyhaven-chess-set` (CC0 1.0). Truco e capote: figuras de `2d/cards/thirdparty/english-pattern-diamond-courts`, de Dmitry Fomin (CC0 1.0). Duno: desenhada com as nossas cartas. As telas em `shots/` são capturas das mesas.
+
 ## Criar um jogo
 
 [`docs/como-criar-um-jogo.md`](docs/como-criar-um-jogo.md): as regras, a mesa em Godot, os testes e o que muda no Hub.
 
-## O que sobrou do desenho anterior
-
-`EmpireGamesDevelopment/`, `gamelist.ini` e `gamelist-project.md` são do desenho com templates da `EmpireEngine`. Nada no jogo de hoje os usa: os jogos instalados são registrados no código do `EmpireServer`.
