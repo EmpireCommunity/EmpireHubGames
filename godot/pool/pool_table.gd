@@ -34,6 +34,7 @@ const LENS_ZOOM := 2.5
 const KEY_POWER := 0.02
 const FACE_UP_SECONDS := 0.35
 const RESPOT_SECONDS := 0.35 # a ball put back fades in where it goes
+# The rules give the next player this much more time (REMOVAL_MS in rules.ts): change both together.
 const MARK_SECONDS := 0.6 # the ring says which ball a foul takes off
 const CARRY_SECONDS := 0.7 # then it is lifted to its strip, or fades with reduced motion
 const KEY_STEP := 10.0 # sim units a press of an arrow moves the cue ball in hand
