@@ -63,6 +63,11 @@ static func _finger_aim(root: Node, check: Callable) -> void:
 	table._release_at(spot.call(1400, 900), false)
 	check.call(table._angle == before, "a resting finger keeps the aim: %f" % table._angle)
 
+	# A wide screen under a finger (a phone turned sideways) reads no keyboard hint.
+	table._wide = true
+	table._legal = [{"shot": true, "place": true, "targets": [], "must_call": false}]
+	check.call(table._asks() == "Bola na mão: arraste a branca", "no key is named to a finger: " + table._asks())
+
 	check.call(Aim.settled([[0, 0.0], [90, 0.06]], 100, 0.08) == 0.06, "a soft quick pull is not lost")
 	check.call(Aim.settled([[0, 1.0], [500, 1.02]], 530, AIM_ROLL) == 1.0, "a roll on the way up is undone")
 	check.call(Aim.settled([[0, 1.0], [500, 1.4]], 530, AIM_ROLL) == 1.4, "a move still on its way stands")

@@ -1326,7 +1326,7 @@ func _asks(short := false) -> String:
 			return "Força %d%%" % roundi(_power * 100.0)
 		return "Força %d%%: " % roundi(_power * 100.0) + ("solte ou tecle Enter" if _keys else "solte para tacar")
 	if _can_place():
-		return "Bola na mão" if short else "Bola na mão: arraste a branca (tecla B)" if _wide else "Bola na mão: arraste a branca"
+		return "Bola na mão" if short else "Bola na mão: arraste a branca (tecla B)" if _keys else "Bola na mão: arraste a branca"
 	if _again:
 		return "Jogue de novo" if short else "Você continua: jogue de novo"
 	return "Sua vez" if short else "Sua vez: puxe a barra e solte"
