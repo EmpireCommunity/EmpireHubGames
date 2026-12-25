@@ -98,6 +98,8 @@ static func _unsound_shot(root: Node, check: Callable) -> void:
 	check.call(tracks.size() == 2 and tracks[0]["keys"].size() == 3 and tracks[1]["pocket"] == -1,
 			"only what is unsound is left out: %s" % str(tracks))
 	check.call(shot.get("duration_ms") == 200.0, "no length sent: the last key's time")
+	update["events"][0]["durationMs"] = 1.0e12
+	check.call(Model.shot(update["events"]).get("duration_ms") == 300.0, "a huge length does not hold the table")
 	table.queue_free()
 
 

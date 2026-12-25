@@ -7,6 +7,7 @@ const Messages := preload("res://bridge/messages.gd")
 const MODES: Array[String] = ["bola-8", "bola-9", "regra-brasileira"]
 const HANDS: Array[String] = ["anywhere", "kitchen", "d"]
 const HIGHEST_BALL := 15
+const SPARE_MS := 100.0 # a shot's stated length may pass its last key by this much
 
 
 ## {mode, balls: {n: Vector2 in sim units}, ball_in_hand: "" | "anywhere" | "kitchen" | "d",
@@ -116,7 +117,9 @@ static func shot(events: Array) -> Dictionary:
 			tracks.append(parsed)
 			last = maxf(last, parsed["keys"][parsed["keys"].size() - 1].x)
 		var length: Variant = event.get("durationMs")
-		var found := {"duration_ms": float(length) if Messages.is_number(length) else last, "tracks": tracks}
+		# Never shorter than the keys, and a number too big must not hold the table.
+		var film := clampf(float(length), last, last + SPARE_MS) if Messages.is_number(length) else last
+		var found := {"duration_ms": film, "tracks": tracks}
 		if pocket(event.get("calledPocket")) >= 0:
 			found["called"] = pocket(event.get("calledPocket"))
 		return found
