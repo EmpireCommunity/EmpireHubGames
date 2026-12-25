@@ -77,7 +77,8 @@ As cores são de tinta e de papel, já iluminadas pela janela.
 - **Palavras** (`words`): todo texto no papel; `soft-words` para o que é secundário.
 - **Violeta** (`choice`): a ação principal, o que se pode escolher, de quem é a vez e a sua vitória.
 - **Tijolo** (`brick`): o aumento, o aviso e o carimbo da coroa. **Areia** (`sand`): a saída.
-- **Laranja** (`last-move`): só a última jogada.
+- **Laranja** (`last-move`): só a última jogada e, no Capote, o número ou as vidas que acabaram de mudar: 1,4 s com contorno laranja de
+  2,5 e o mesmo laranja a 16% por dentro, com movimento ou sem.
 - **Tinta e claro** (`ink`, `text`): o par da marca do foco do teclado.
 
 **A Regra dos Dois Sinais.** A cor nunca vem sozinha. A manilha está escrita e tem estrela; o que se pode escolher tem anel ou
@@ -195,7 +196,8 @@ celular de verdade.
 
 Num jogo o movimento é a informação: o que se moveu, de onde para onde, continua visível. Na Sinuca a tacada rola do golpe até o
 repouso, e a branca posta por outra pessoa viaja até o lugar; só sai o que enfeita (tremidas, pulsos, o voo do papel, a mesa que
-desliza). Nas outras mesas, por enquanto, aparece o último quadro de uma vez, com as mesmas palavras, marcas e sons.
+desliza). No Capote nada voa, mas cada momento fica parado na mesa o tempo de ser lido: a carta jogada, a vaza inteira, o palpite, a
+vida perdida, quem saiu. Nas outras mesas, por enquanto, aparece o último quadro de uma vez, com as mesmas palavras, marcas e sons.
 O mudo cala tudo e não muda a imagem: nenhuma informação está só no som.
 
 ### Keyboard
