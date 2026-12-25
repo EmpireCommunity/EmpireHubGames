@@ -244,7 +244,9 @@ static func _refused_with_a_capture(root: Node, check: Callable) -> void:
 	var update := {"seq": 1, "animate": false, "events": [], "view": view,
 			"secret": {"view": null, "legal": [[18, 36, 54]]}}
 	table.apply_update(update)
-	for attempt: Callable in [_tap_square.bind(table, 25), _drop_on.bind(table, 18, 25), _tap_square.bind(table, 0)]:
+	# 36 is the first of the two landings: the most natural drag there.
+	for attempt: Callable in [_tap_square.bind(table, 25), _drop_on.bind(table, 18, 25), _drop_on.bind(table, 18, 36),
+			_tap_square.bind(table, 0)]:
 		table._notice = ""
 		attempt.call()
 		check.call(table._notice == "Capturar 2 peças é obrigatório", "a refusal says how many: %s" % table._notice)
@@ -287,8 +289,9 @@ static func _lit_under_the_finger(root: Node, check: Callable) -> void:
 	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
 	root.add_child(table)
 	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
-	table.apply_update({"seq": 1, "animate": false, "events": [], "secret": {"view": null, "legal": [[18, 25], [18, 27]]},
-			"view": {"mode": "brasileira", "white": 0, "black": 1, "lastMove": null, "board": _board({18: "w", 63: "b"})}})
+	var update := {"seq": 1, "animate": false, "events": [], "secret": {"view": null, "legal": [[18, 25], [18, 27]]},
+			"view": {"mode": "brasileira", "white": 0, "black": 1, "lastMove": null, "board": _board({18: "w", 63: "b"})}}
+	table.apply_update(update)
 	table._press_at(table._center(18))
 	table._drag_to(table._center(27))
 	check.call(table._over_square == 27, "the square under the finger lights: %d" % table._over_square)
@@ -297,4 +300,8 @@ static func _lit_under_the_finger(root: Node, check: Callable) -> void:
 	table._drag_to(table._center(25))
 	table._release_at(table._center(25), true)
 	check.call(table._over_square == -1, "and nothing stays lit: %d" % table._over_square)
+	table._press_at(table._center(18))
+	table._drag_to(table._center(27))
+	table.apply_update(update.merged({"seq": 2}, true))
+	check.call(table._over_square == -1, "nor when an update ends the drag: %d" % table._over_square)
 	table.queue_free()

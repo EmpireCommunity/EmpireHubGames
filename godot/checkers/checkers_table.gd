@@ -165,6 +165,7 @@ func apply_update(message: Dictionary) -> void:
 	_sent = []
 	_dragged = false
 	_press = {}
+	_over_square = -1
 	_settle_round += 1
 
 	var moving: bool = message["animate"] and not _reduced
@@ -556,9 +557,12 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 		var target := Geometry.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
 		if not canceled and target >= 0:
 			var choice := PathChoice.drop(_legal, _prefix, target)
+			# Read before _choose, which moves _prefix on at a fork. A square on the way only, as the first of two
+			# landings, leaves the choice where it was.
+			var stays: bool = choice.is_empty() or choice.get("prefix") == _prefix
 			if _choose(choice, true):
 				return
-			if choice.is_empty() and target != square:
+			if stays and target != square:
 				_refused_square()
 		if _reduced:
 			node.position = _center(square)

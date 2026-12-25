@@ -16,7 +16,7 @@ const WIDE := {
 }
 const TALL := {
 	"size": Vector2(380, 540), "cell": 46.5, "rim": 0.085, # 46.5 is 44 px at 360 wide
-	"top_step": Vector2(15, 0), "bottom_step": Vector2(15, 0), "row": 15, "icon": 24.0, "off": Vector2(-16, 26),
+	"top_step": Vector2(15, 0), "bottom_step": Vector2(15, 0), "row": 15, "icon": 24.0, "off": Vector2(-16, 28),
 	"name": Rect2(10, 8, 170, 30),
 	"clock": Rect2(286, 8, 84, 30),
 }
