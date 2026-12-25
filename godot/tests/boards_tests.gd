@@ -331,3 +331,13 @@ static func _chosen_pieces(root: Node, check: Callable) -> void:
 		Piece.use(id)
 		check.call(load(Piece.SETS[id]["art"]).get_width() == int(Piece.SIZE.x) * 4, "checkers %s has four men" % id)
 	Piece.use(Piece.DEFAULT)
+	var board: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(board)
+	board.apply_settings(said.merged({"pieces": {"checkers": "2"}}, true))
+	board.apply_table({"yourSeat": 1, "turnSeats": [0], "seats": []})
+	board.apply_update({"seq": 1, "animate": false, "events": [], "secret": null, "view": {"mode": "brasileira",
+			"white": 0, "black": 1, "lastMove": null, "board": _board({0: "w", 63: "b"})}})
+	check.call(board._notice == "Você joga de vermelhas", "the dark side takes its set's colour: %s" % board._notice)
+	board.apply_settings(said.merged({"pieces": {}}, true))
+	check.call(Piece.dark_word() == "pretas", "no choice is today's")
+	board.queue_free()
