@@ -14,6 +14,7 @@ static func run(runner: SceneTree) -> void:
 	await _truco_hand_up_first(runner)
 	await _tap_before_the_table_is_ready(runner)
 	await _no_shake_on_a_moving_card(runner)
+	await _pairs_trick_is_seen(runner)
 	await _clock_on_the_sheet(runner)
 
 
@@ -250,3 +251,27 @@ static func _no_shake_on_a_moving_card(runner: SceneTree) -> void:
 	runner._check(truco._feedback.size() == before + 1, "a second tap does not shake a shaking card: %d" % (truco._feedback.size() - before))
 	truco.queue_free()
 	await runner.process_frame
+
+
+## In pairs the four cards of a trick lie apart: none hides a tenth of another, in any composition.
+static func _pairs_trick_is_seen(runner: SceneTree) -> void:
+	var size_before: Vector2i = runner.root.size
+	for canvas: Vector2i in [Vector2i(390, 652), Vector2i(500, 500), Vector2i(960, 608)]:
+		runner.root.size = canvas
+		var truco: Node2D = runner._truco_scene()[0]
+		var trick: Array = [0, 1, 2, 3].map(func(seat: int) -> Dictionary: return {"seat": seat, "card": "%dh" % (seat + 4)})
+		var players: Array = [0, 1, 2, 3].map(func(seat: int) -> Dictionary: return {"seat": seat, "cards": 2})
+		truco.apply_update(runner._truco_update(1, runner._truco_view({"mode": "paulista-duplas", "players": players,
+				"sides": [{"side": 0, "seats": [0, 2], "points": 0}, {"side": 1, "seats": [1, 3], "points": 0}],
+				"trick": trick}), runner._truco_secret(null, ["2h", "3h"])))
+		var boxes: Array = trick.map(func(entry: Dictionary) -> Rect2:
+			var node: Node2D = truco._nodes[entry["card"]]
+			var size := Vector2(node.width, node.width * 1.4)
+			return Rect2(node.position - size / 2.0, size))
+		for i in boxes.size():
+			for j in i:
+				var shared: float = boxes[i].intersection(boxes[j]).get_area() / boxes[i].get_area()
+				runner._check(shared < 0.1, "%s: a card hides %d%% of another" % [str(canvas), roundi(shared * 100.0)])
+		truco.queue_free()
+		await runner.process_frame
+	runner.root.size = size_before

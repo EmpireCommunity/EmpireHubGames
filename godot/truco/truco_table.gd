@@ -6,7 +6,8 @@ const Model := preload("res://truco/model.gd")
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
 # name tags, their backs beside them; `sheet` is the paper at your side, with the sentence and the blocks.
 const WIDE := {
-	"size": Vector2(800, 500), "heart": Vector2(400, 196), "card": 96.0, "hand": Vector2(344, 390), "hand_card": 116.0,
+	"size": Vector2(800, 500), "heart": Vector2(400, 196), "card": 96.0, "pairs_card": 72.0,
+	"pairs": {"bottom": Vector2(400, 256), "right": Vector2(480, 204), "top": Vector2(400, 150), "left": Vector2(320, 204)}, "hand": Vector2(344, 390), "hand_card": 116.0,
 	"slots": {"bottom": Vector2(400, 214), "right": Vector2(452, 194), "top": Vector2(400, 176), "left": Vector2(348, 194)},
 	"chips": {"top": Rect2(335, 46, 130, 32), "left": Rect2(10, 236, 120, 32), "right": Rect2(670, 236, 120, 32),
 			"bottom": Rect2(335, 300, 130, 32)},
@@ -15,7 +16,8 @@ const WIDE := {
 	"ask_size": 46.0, "spread": 124.0, "sheet": Rect2(536, 374, 258, 120),
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "hand": Vector2(195, 424), "hand_card": 112.0,
+	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "pairs_card": 76.0,
+	"pairs": {"bottom": Vector2(195, 284), "right": Vector2(262, 248), "top": Vector2(195, 176), "left": Vector2(128, 248)}, "hand": Vector2(195, 424), "hand_card": 112.0,
 	"slots": {"bottom": Vector2(195, 266), "right": Vector2(250, 252), "top": Vector2(195, 232), "left": Vector2(140, 252)},
 	"chips": {"top": Rect2(130, 48, 130, 32), "left": Rect2(4, 236, 82, 32), "right": Rect2(304, 236, 82, 32),
 			"bottom": Rect2(130, 352, 130, 32)},
@@ -24,7 +26,8 @@ const TALL := {
 	"ask_size": 46.0, "spread": 119.0, "sheet": Rect2(6, 516, 378, 118),
 }
 const SQUARE := {
-	"size": Vector2(500, 500), "heart": Vector2(250, 196), "card": 76.0, "hand": Vector2(250, 326), "hand_card": 86.0,
+	"size": Vector2(500, 500), "heart": Vector2(250, 196), "card": 76.0, "pairs_card": 60.0,
+	"pairs": {"bottom": Vector2(250, 228), "right": Vector2(316, 183), "top": Vector2(250, 138), "left": Vector2(184, 183)}, "hand": Vector2(250, 326), "hand_card": 86.0,
 	"slots": {"bottom": Vector2(250, 208), "right": Vector2(292, 192), "top": Vector2(250, 176), "left": Vector2(208, 192)},
 	"chips": {"top": Rect2(190, 42, 120, 30), "left": Rect2(6, 214, 104, 30), "right": Rect2(390, 214, 104, 30),
 			"bottom": Rect2(190, 260, 120, 30)},
@@ -311,13 +314,22 @@ func _heart() -> Vector2:
 	return _metrics["heart"]
 
 
+## Pairs put four cards on the table: smaller and set apart, so that the partner's is never under another.
+func _slots() -> Dictionary:
+	return _metrics["pairs" if not _shown.is_empty() and _duplas() else "slots"]
+
+
+func _trick_width() -> float:
+	return _metrics["pairs_card" if not _shown.is_empty() and _duplas() else "card"]
+
+
 func _sheet_box() -> Rect2:
 	return _metrics["sheet"]
 
 
 ## Over the lower part of the last trick.
 func _end_at() -> Vector2:
-	return Vector2(_design_size().x / 2.0, _metrics["heart"].y + CardView.size_of(_metrics["card"]).y * 0.55)
+	return Vector2(_design_size().x / 2.0, _metrics["heart"].y + CardView.size_of(_trick_width()).y * 0.55)
 
 
 func _end_neighbours() -> Array:
@@ -410,7 +422,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		return
 	var goals := {}
 	var offer := _offer()
-	var width: float = _metrics["card"]
+	var width := _trick_width()
 
 	var deck: Vector2 = _metrics["deck"]
 	var small: float = _metrics["deck_card"]
@@ -425,7 +437,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		var side := _side_of(seat, seats)
 		var id := _trick_id(seat, entry["card"])
 		var turned: float = {"bottom": 0.0, "right": 0.06, "top": -0.03, "left": -0.06}[side]
-		goals[id] = {"card": entry["card"], "position": _metrics["slots"][side], "width": width, "rotation": turned,
+		goals[id] = {"card": entry["card"], "position": _slots()[side], "width": width, "rotation": turned,
 				"ring": CHOICE if seat == _won else Color.TRANSPARENT, "z": 3 if seat == _won else 1,
 				"dim": entry["card"].is_empty(), "lift": 1.0 if seat == _won else 0.0}
 		if not from.has(id) and not _nodes.has(id):
@@ -679,7 +691,7 @@ func _draw_marks(canvas: Node2D) -> void:
 		_star_on(canvas, _nodes[id], 11.0)
 	for entry: Dictionary in _shown["trick"]:
 		var side := _side_of(entry["seat"], _seat_list())
-		var at: Vector2 = _metrics["slots"][side]
+		var at: Vector2 = _slots()[side]
 		if entry["card"].is_empty():
 			_tag(canvas, at, "coberta", PAPER, INK_WOOD)
 		if entry["seat"] == _won:
@@ -688,7 +700,7 @@ func _draw_marks(canvas: Node2D) -> void:
 		_tag(canvas, _metrics["heart"], "Empatou", PAPER, INK_WOOD, 19.0)
 	if _shown["phase"] == "eleven" and not _shown["partner"].is_empty():
 		var middle: Vector2 = _metrics["heart"]
-		var half := CardView.size_of(_metrics["card"]).y / 2.0
+		var half := CardView.size_of(_trick_width()).y / 2.0
 		_tag(canvas, middle - Vector2(0, half + 16.0), "Cartas do parceiro", PAPER, INK_WOOD)
 
 

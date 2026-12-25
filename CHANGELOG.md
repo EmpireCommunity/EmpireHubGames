@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Truco in pairs: the four cards of a trick lie apart, so that none hides another.
 - Ludo with four: a tap anywhere on a pawn picks it, the count over a shared square is readable, and the sheet says
   when a pawn is to be chosen.
 - Domino pairs on a phone: the three names spread over the width and are lettered smaller before they are cut, and
