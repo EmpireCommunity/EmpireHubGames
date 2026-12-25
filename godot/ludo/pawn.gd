@@ -11,6 +11,8 @@ const SETS := {
 			"shade": "res://ludo/disc-shadow.png", "shade_size": Vector2(72, 64), "shade_foot": Vector2(28, 28)},
 	"2": {"art": "res://ludo/pawns.png", "size": Vector2(96, 128), "foot": Vector2(48, 92), "head": 1.6,
 			"shade": "res://ludo/pawn-shadow.png", "shade_size": Vector2(96, 72), "shade_foot": Vector2(28, 24)},
+	"3": {"art": "res://ludo/pawns-3.png", "size": Vector2(96, 128), "foot": Vector2(48, 92), "head": 1.6,
+			"shade": "res://ludo/pawn-shadow.png", "shade_size": Vector2(96, 72), "shade_foot": Vector2(28, 24)},
 }
 const DEFAULT := "2"
 const COLUMN := [2, 0, 1, 3] # the sheet's green, orange, red, blue; here by the game's colour
