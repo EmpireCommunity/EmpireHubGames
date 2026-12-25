@@ -90,6 +90,15 @@ static func _ludo_die(root: Node, check: Callable) -> void:
 	table.apply_update({"seq": 1, "view": view, "animate": false, "secret": null, "events": [
 			{"type": "pass", "seat": 1, "reason": "no_move"}]})
 	check.call(table._die.value == 0, "a turn opens with no number on the die: %d" % table._die.value)
+	check.call(not table._offers_roll(), "nothing to roll with before the server offers it")
+	table.apply_update({"seq": 1, "view": view, "animate": false, "events": [], "secret": {"view": null,
+			"legal": {"roll": true, "pawns": []}}})
+	check.call(table._offers_roll(), "whoever is to roll has the block in the die's place")
+	table.apply_table({"yourSeat": null, "turnSeats": [0], "seats": []})
+	table.apply_update({"seq": 1, "view": view, "animate": false, "events": [], "secret": null})
+	check.call(not table._offers_roll(), "who watches has nothing there, neither a die nor a pawn")
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Ana", "connected": true},
+			{"seat": 1, "name": "Bia", "connected": true}]})
 	for face in 6:
 		table._die.aim(face)
 		table._die.tumble(0.5, face + 1, 1.0)

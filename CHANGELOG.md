@@ -9,6 +9,7 @@
 - Card tables: a refused tap on a card still moving only flashes it, so that it comes to rest in its place.
 - No table cuts the move still on screen: what comes meanwhile waits for it, the turn and the clock included, and an
   early tap on a board shakes the piece.
+- Ludo: who is not rolling no longer sees a pawn under the board where the die goes; it read as an extra piece.
 - Chess: the four choices of a promotion stand on violet blocks for white, so that pale pieces can be told apart.
 - Pool: a fast answer no longer cuts the shot being shown; the next one waits for the balls to rest.
 - Truco on the wood: moves wait for the new hand to be face up, the TRUCO! paper keeps off the score slips, and the
