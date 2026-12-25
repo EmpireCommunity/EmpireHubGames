@@ -64,6 +64,7 @@
 
 ### Changed
 
+- Duno: what cannot be played is dimmed on your turn, the plate of who plays is framed and names have more room.
 - Capote with six on a phone: the trick's cards are a quarter wider, no plate is framed while all bid at once, and
   your hand rises higher on your turn.
 - Pool under a finger: dragging anywhere turns the line round the cue ball (a tap still points), lifting the finger
