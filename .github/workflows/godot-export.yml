@@ -64,6 +64,14 @@ jobs:
           if grep -q '^ERROR:' export.log; then exit 1; fi
           for f in index.html index.js index.wasm index.pck; do test -s "build/web/$f"; done
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Only our folders in our pack
+        run: node tools/godot/own-pack.ts build/web/index.pck
+
       # The hub server sends index.wasm.br, when it is there, to whoever accepts Brotli. Quality 11 is too slow to do on
       # each request. Node's own zlib: nothing to download.
       - name: Precompress the engine

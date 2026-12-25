@@ -2,8 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Jogo web: a entrada é um script (`entry = index.js`) e a pasta `web/` não leva página `.html`; o Hub gera a do jogo.
+
 ### Added
 
+- A Godot game that is not one of ours is checked and packed by a CI job of its own (`tools/godot`), with `games/velha` as
+  the example, inactive. Our own pack is checked to hold only our folders.
 - `tools/manifest`: o formato `game.ini` e o validador de um jogo (`validate.ts`).
 - `games/<id>/game.ini`, capa e telas dos oito jogos, e `.github/CODEOWNERS`.
 - Workflow `Game manifests`: valida cada jogo e roda os testes das regras neste repositório.

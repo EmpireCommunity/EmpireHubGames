@@ -1,0 +1,16 @@
+config_version=5
+
+[application]
+
+config/name="Template Velha"
+run/main_scene="res://velha.tscn"
+run/low_processor_mode=true
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0.91, 0.925, 0.945, 1)
+boot_splash/show_image=false
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0.91, 0.925, 0.945, 1)
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
