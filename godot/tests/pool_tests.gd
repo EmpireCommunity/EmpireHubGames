@@ -75,8 +75,34 @@ static func _finger_aim(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
+## T-245: one bad key, track or number never throws the film away; what is sound plays.
+static func _unsound_shot(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 700, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	update.merge({"seq": 2, "animate": true, "events": [{"type": "shot", "durationMs": null, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [100, 600, 500], [99, 640, 500], [150, null, 500], [200, 700, 500]],
+					"pocket": null},
+			{"n": 2, "keys": [[0, 900, 500]], "pocket": 9},
+			{"n": 77, "keys": [[0, 1, 1]], "pocket": null},
+			{"n": 3, "keys": [], "pocket": null}]}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	check.call(not table._play.is_empty(), "a shot with one bad key still plays")
+	var shot: Dictionary = Model.shot(update["events"])
+	var tracks: Array = shot.get("tracks", [])
+	check.call(tracks.size() == 2 and tracks[0]["keys"].size() == 3 and tracks[1]["pocket"] == -1,
+			"only what is unsound is left out: %s" % str(tracks))
+	check.call(shot.get("duration_ms") == 200.0, "no length sent: the last key's time")
+	table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
 	_finger_aim(root, check)
+	_unsound_shot(root, check)
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
 	var sent: Array[Dictionary] = []

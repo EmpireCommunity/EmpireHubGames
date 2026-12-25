@@ -104,33 +104,36 @@ static func pocket(value: Variant) -> int:
 ## The shot in these events as {duration_ms, called (only when a pocket was), tracks: [{n, keys: [ms, x, y] as Vector3, pocket: -1..5}]}, or {}.
 static func shot(events: Array) -> Dictionary:
 	for event: Dictionary in events:
-		if event["type"] != "shot" or not event.get("tracks") is Array or not Messages.is_number(event.get("durationMs")):
+		if event["type"] != "shot" or not event.get("tracks") is Array:
 			continue
+		# A film is never thrown away for one bad part (T-245): what is sound plays.
 		var tracks: Array = []
+		var last := 0.0
 		for track: Variant in event["tracks"]:
 			var parsed := _track(track)
 			if parsed.is_empty():
-				return {}
+				continue
 			tracks.append(parsed)
-		var found := {"duration_ms": float(event["durationMs"]), "tracks": tracks}
+			last = maxf(last, parsed["keys"][parsed["keys"].size() - 1].x)
+		var length: Variant = event.get("durationMs")
+		var found := {"duration_ms": float(length) if Messages.is_number(length) else last, "tracks": tracks}
 		if pocket(event.get("calledPocket")) >= 0:
 			found["called"] = pocket(event.get("calledPocket"))
 		return found
 	return {}
 
 
+## {} when nothing of the track is sound. A key that is not three numbers, or goes back in time, is left out.
 static func _track(value: Variant) -> Dictionary:
-	if not value is Dictionary or not _is_ball(value.get("n")) or not value.get("keys") is Array \
-			or value["keys"].is_empty():
+	if not value is Dictionary or not _is_ball(value.get("n")) or not value.get("keys") is Array:
 		return {}
 	var keys := PackedVector3Array()
 	var last := 0.0
 	for key: Variant in value["keys"]:
 		if not key is Array or key.size() != 3 or not key.all(Messages.is_number) or key[0] < last:
-			return {}
+			continue
 		last = key[0]
 		keys.append(Vector3(key[0], key[1], key[2]))
-	var pocket: Variant = value.get("pocket")
-	if pocket != null and not (Messages.is_natural(pocket) and pocket <= 5):
+	if keys.is_empty():
 		return {}
-	return {"n": int(value["n"]), "keys": keys, "pocket": -1 if pocket == null else int(pocket)}
+	return {"n": int(value["n"]), "keys": keys, "pocket": pocket(value.get("pocket"))}

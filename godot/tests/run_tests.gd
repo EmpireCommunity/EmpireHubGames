@@ -1303,7 +1303,7 @@ func _test_pool_parsing() -> void:
 	var event := {"type": "shot", "durationMs": 10.0, "tracks": [{"n": 0.0, "keys": [[0.0, 1.0, 2.0], [10.0, 3.0, 4.0]]}]}
 	_check(PoolModel.shot([event]).get("tracks", []).size() == 1, "a shot parses")
 	event["tracks"][0]["keys"] = [[10.0, 1.0, 2.0], [0.0, 3.0, 4.0]]
-	_check(PoolModel.shot([event]).is_empty(), "keys out of order")
+	_check(PoolModel.shot([event]).get("tracks", [{}])[0].get("keys", []).size() == 1, "a key out of order is left out")
 
 
 func _test_seats() -> void:
