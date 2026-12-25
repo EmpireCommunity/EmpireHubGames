@@ -16,8 +16,8 @@ const WIDE := {
 	"ask_size": 46.0, "spread": 124.0, "sheet": Rect2(536, 374, 258, 120),
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "pairs_card": 76.0,
-	"pairs": {"bottom": Vector2(195, 284), "right": Vector2(262, 248), "top": Vector2(195, 176), "left": Vector2(128, 248)}, "hand": Vector2(195, 424), "hand_card": 112.0,
+	"size": Vector2(390, 640), "heart": Vector2(195, 252), "card": 100.0, "pairs_card": 70.0,
+	"pairs": {"bottom": Vector2(195, 280), "right": Vector2(264, 276), "top": Vector2(195, 176), "left": Vector2(126, 276)}, "hand": Vector2(195, 424), "hand_card": 112.0,
 	"slots": {"bottom": Vector2(195, 266), "right": Vector2(250, 252), "top": Vector2(195, 232), "left": Vector2(140, 252)},
 	"chips": {"top": Rect2(130, 48, 130, 32), "left": Rect2(4, 236, 82, 32), "right": Rect2(304, 236, 82, 32),
 			"bottom": Rect2(130, 352, 130, 32)},

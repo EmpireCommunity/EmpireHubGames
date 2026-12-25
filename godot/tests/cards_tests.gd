@@ -272,6 +272,8 @@ static func _pairs_trick_is_seen(runner: SceneTree) -> void:
 			for j in i:
 				var shared: float = boxes[i].intersection(boxes[j]).get_area() / boxes[i].get_area()
 				runner._check(shared < 0.1, "%s: a card hides %d%% of another" % [str(canvas), roundi(shared * 100.0)])
+			for paper: Rect2 in [truco._manilha_rect(), truco._metrics["score"], truco._metrics["value"]]:
+				runner._check(not boxes[i].intersects(paper), "%s: a card over a paper: %s on %s" % [str(canvas), str(boxes[i]), str(paper)])
 		truco.queue_free()
 		await runner.process_frame
 	runner.root.size = size_before
