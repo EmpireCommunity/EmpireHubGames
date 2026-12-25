@@ -123,6 +123,7 @@ static func _checkers(root: Node, check: Callable) -> void:
 			"the first key shows where and says the keys: %s" % table._notice)
 	_key(table, KEY_ENTER)
 	check.call(table._prefix == [18], "Enter takes the piece: %s" % str(table._prefix))
+	check.call(table._keyboard.z_index < table._overlay.z_index, "a sentence on the table lies over the mark")
 	_key(table, KEY_ESCAPE)
 	check.call(table._prefix.is_empty(), "Esc lets it go")
 	_key(table, KEY_ENTER)

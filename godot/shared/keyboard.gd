@@ -23,7 +23,6 @@ var _slide: Tween
 
 func _init(table: Node2D) -> void:
 	_table = table
-	z_index = 45 # over the pieces, the die, the effects and the calls; under the paper of the end
 	visible = false
 
 
@@ -111,6 +110,9 @@ func sync(slide := false) -> void:
 		return
 	var target: Dictionary = targets[_find(targets, _focus)]
 	_focus = target["id"]
+	# Over the pieces and the die, under the layer of the table's sentences, which the brackets must not cross.
+	var said: CanvasItem = _table._notice_canvas()
+	z_index = said.z_index - 1 if said else 30
 	var rect: Rect2 = target["rect"]
 	if _slide:
 		_slide.kill()
