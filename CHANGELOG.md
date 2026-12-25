@@ -4,7 +4,12 @@
 
 ### Fixed
 
+- Pool: a ball that drops during a long frame is still heard, and a key later than any shot is ignored.
 - Pool: a tap while the shot rolls no longer ends the film, for anyone.
+- Movimento reduzido: no Ludo a marca do último lance fica até o próximo; nas damas as casas da captura em sequência são marcadas; no xadrez a torre do roque também.
+
+### Fixed
+
 - Tables: four steps arriving at once no longer make the table catch up and drop the film on screen.
 - Pool: with reduced motion the shot still rolls from the strike to rest, instead of the table jumping to the end.
 - Pool: one bad key, ball or length in a shot no longer throws the whole film away; what is sound plays.
@@ -21,11 +26,14 @@
 
 ### Changed
 
+- Pool, Bola 8: the Brazilian bar rule for fouls. A foul takes the lowest ball of the opponent off the table (new `removed` event) instead of giving the cue ball in hand; no rail and a soft break are no longer fouls.
 - Jogo web: a entrada é um script (`entry = index.js`) e a pasta `web/` não leva página `.html`; o Hub gera a do jogo.
 
 ### Added
 
+- Pool, Bola 8: the table says which ball a foul took off, and the ball leaves after the shot has come to rest (it fades with reduced motion).
 - Domino: a black set of tiles, chosen in the hub's settings on each screen; it changes at once, mid-match too.
+- Xadrez pelo teclado, com promoção e roque; em xeque a tecla também ouve o motivo.
 - Damas pelo teclado, captura passo a passo; num turno de captura obrigatória a tecla também ouve o motivo.
 - Ludo pelo teclado: setas escolhem entre o que o servidor oferece, Enter ou espaço joga, Esc desiste; Tab sai do jogo. Um toque esconde a marca do foco.
 - Peças à escolha em cada tela (`settings.pieces`): peões do Ludo e damas; nas damas o lado escuro leva o nome da cor.

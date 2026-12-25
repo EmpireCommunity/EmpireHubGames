@@ -6,7 +6,7 @@ Sinuca para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.
 
 [WPA Rules of Play, em vigor desde 2026-10-21](https://wpapool.com/wp-content/uploads/2026/10/WPA-Rules-2026-10-21-211.pdf), capítulos 1 a 4. Consultada em 2026-12-23.
 
-Implementado: saída atrás da linha de saída, mesa aberta, grupos, primeira bola tocada, tabela depois do contato, branca encaçapada e bola na mão, caçapa indicada na 8, vitória e derrota na 8.
+Implementado: saída atrás da linha de saída, mesa aberta, grupos, primeira bola tocada, caçapa indicada na 8, vitória e derrota na 8. As faltas não são as da WPA: são as da regra de bar brasileira, a seguir.
 
 Simplificações em relação à WPA:
 
@@ -14,13 +14,37 @@ Simplificações em relação à WPA:
 |---|---|
 | A bola e a caçapa são indicadas em toda tacada, e há "safety" (1.7, 4.6) | Só a caçapa da 8 é indicada |
 | Grupo definido pela bola indicada (4.4) | Pela primeira bola do jogador que cai, depois da saída |
-| Saída inválida ou com falta: o adversário escolhe entre aceitar a mesa, mandar sair de novo ou ter bola na mão (4.3) | Falta na saída dá bola na mão atrás da linha de saída |
+| Saída inválida ou com falta: o adversário escolhe entre aceitar a mesa, mandar sair de novo ou ter bola na mão (4.3) | Não há saída inválida; falta na saída dá bola na mão |
 | 8 na saída: recolocar ou sair de novo, à escolha (4.3 e) | A 8 volta à marca do fundo; sem falta, quem saiu continua |
 | Jogar de trás da linha de saída tem restrições (3.10, 3.11) | Só a posição da branca é limitada |
 | Bola "congelada" na tabela não conta como levada à tabela (2.7) | Todo toque conta |
 | Bola fora da mesa, toque na bola, tacada dupla e faltas do jogador (3.4 a 3.9) | Não existem na simulação |
 
-Quem sai é o `first` que o servidor passa a `init` (séries); sem ele, o menor `seat`. Vale para os três modos. No tempo esgotado a vez passa com bola na mão (atrás da linha de saída, se ainda for a saída).
+Quem sai é o `first` que o servidor passa a `init` (séries); sem ele, o menor `seat`. Vale para os três modos.
+
+### Falta: a regra de bar brasileira
+
+Faltas: a branca não toca em bola nenhuma (`no_contact`), toca primeiro em uma do adversário (`wrong_ball_first`), cai (`scratch`) ou cai uma bola do adversário (`wrong_ball_potted`).
+
+A pena: a menor bola do **adversário de quem fez a falta** sai da mesa (ajuda o adversário, que passa a ter uma a menos) e a vez passa a ele. O evento `removed` diz qual saiu.
+
+1. Tocar primeiro em uma bola própria e não encaçapar nada não é falta: a vez passa e nada sai.
+2. Depois da falta a branca fica onde parou; se caiu, volta à área de saída.
+3. Se ao adversário só resta a 8, ela fica, e ele recebe a bola na mão.
+
+Onde o dono não disse, a escolha foi a menor que se sustenta, fácil de mudar:
+
+- a. Com a mesa aberta ninguém tem bola: só são falta não tocar em nada e a branca cair (tocar primeiro na 8 não é). Nada sai, e o adversário recebe a bola na mão.
+- b. Falta na saída: como em a. Não há exigência de tabela na saída.
+- c. Tocar primeiro na 8 tendo bolas próprias é falta, com a mesma pena. A 8 encaçapada antes da hora ou com falta continua valendo derrota.
+- d. A bola do adversário encaçapada fica fora **e** sai também a menor das que restam; se só resta a 8, vale a regra 3.
+- e. Não levar bola à tabela deixou de ser falta neste modo.
+- f. Tempo esgotado é falta com a mesma pena; três seguidas continuam tirando o jogador da mesa.
+- g. Uma própria e uma do adversário na mesma tacada: falta; as duas ficam fora, sai também a menor das restantes e a vez passa.
+
+Quando há várias faltas na mesma tacada, sai uma bola só.
+
+Quando uma bola sai, o relógio do próximo só começa depois do tempo que a mesa leva para mostrar isso (`REMOVAL_MS`, 1,3 s), somado ao da tacada.
 
 Pontos em aberto, como o código faz hoje:
 
@@ -135,6 +159,7 @@ O efeito é simplificado: `spin.y` (seguir ou puxar) age uma vez, no primeiro co
 
 - Evento `shot`: leva `calledPocket` quando a intenção o trouxe.
 - Evento `{ "type": "tiebreak", "seat" }`: houve empate na regra brasileira; `seat` é quem foi sorteado para jogar.
+- Evento `{ "type": "removed", "seat", "n", "x", "y" }`: a falta da Bola 8 tirou a bola `n`, do dono `seat`, que estava em `x`, `y`. Vem depois do `foul`; a bola já não está em `publicView.balls`.
 - `publicView.ended`: como a partida foi decidida. Ausente enquanto ela corre e quando acaba por desistência ou tempo esgotado, que estão em `result.reason`.
 
 | `ended` | Significado |

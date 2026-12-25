@@ -211,14 +211,6 @@ describe("break", () => {
     }
   });
 
-  it("passes the turn with the cue behind the head string after an illegal break", () => {
-    const state = position([ball(0, 450, 500), ball(1, 1000, 500), ball(8, 1500, 200)], { breaking: true });
-    const after = play(state, strike(0, 0.3));
-    expect(fouls(after.events)).toEqual(["illegal_break"]);
-    expect(after.state).toMatchObject({ turn: 1, ballInHand: "kitchen", breaking: false });
-    expect(find(after.state, 0)!.x).toBeLessThan(500);
-  });
-
   it("spots the 8 potted on the break and lets the breaker go on", () => {
     // Cue, 8 and the top left pocket in one line.
     const state = position([ball(0, 400, 200), ball(8, 200, 100), ball(1, 1500, 200)], { breaking: true });
@@ -226,41 +218,6 @@ describe("break", () => {
     expect(rules.result(after.state)).toBeNull();
     expect(after.state.turn).toBe(0);
     expect(find(after.state, 8)).toMatchObject({ x: 1500, y: 500 });
-  });
-});
-
-describe("fouls", () => {
-  const spread = [ball(0, 900, 500), ball(1, 1000, 500), ball(9, 900, 800), ball(8, 1700, 200)];
-  const cue = spread[0]!;
-
-  it.each([
-    ["scratch", [ball(0, 1500, 750), ball(1, 300, 300), ball(8, 1700, 200)], Math.atan2(1, 2), 0.3],
-    ["no_contact", spread, Math.PI, 0.1],
-    ["wrong_ball_first", spread, aim(cue, 900, 800), 0.4],
-    ["no_rail", spread, 0, 0.1],
-  ] as const)("calls %s and gives the cue ball in hand", (code, balls, angle, power) => {
-    const state = position([...balls], { groups: GROUPS });
-    const after = play(state, strike(angle, power));
-    expect(fouls(after.events)).toEqual([code]);
-    expect(after.state).toMatchObject({ turn: 1, ballInHand: "anywhere" });
-    expect(find(after.state, 0)).toBeDefined();
-    expectSoundTable(after.state.balls);
-  });
-
-  it("calls the 8 touched first on an open table", () => {
-    const state = position([cue, ball(1, 1000, 500), ball(9, 900, 800), ball(8, 700, 300)]);
-    expect(fouls(play(state, strike(aim(cue, 700, 300), 0.3)).events)).toEqual(["wrong_ball_first"]);
-  });
-
-  it("passes the turn with the ball in hand on timeout, without a shot", () => {
-    const state = position(spread);
-    const after = rules.timeout(state, 0, ctx);
-    expect(fouls(after.events)).toEqual(["timeout"]);
-    expect(after.state).toMatchObject({ turn: 1, ballInHand: "anywhere", balls: spread });
-    expect(rules.timeout(state, 1, ctx)).toEqual({ state, events: [] });
-    const atBreak = rules.timeout(position(spread, { breaking: true, ballInHand: "kitchen" }), 0, ctx).state;
-    expect(atBreak).toMatchObject({ turn: 1, breaking: true, ballInHand: "kitchen" });
-    expect(find(atBreak, 0)!.x).toBeLessThan(500);
   });
 });
 
@@ -330,14 +287,14 @@ describe("the clock of a turn", () => {
   const balls = [ball(0, 1500, 750), ball(1, 1800, 900), ball(2, 300, 300), ball(10, 300, 700), ball(8, 1000, 200)];
 
   it.each([
-    ["keeps the table", strike(Math.atan2(1, 2), 0.25), 0],
-    ["passes the turn", strike(Math.PI, 0.1), 1],
-  ])("starts again after the balls of a shot that %s", (_name, intent, turn) => {
+    ["keeps the table", strike(Math.atan2(1, 2), 0.25), 0, 0],
+    ["passes the turn on a miss, and a ball leaves", strike(Math.PI, 0.1), 1, 1_300],
+  ])("starts again after the balls of a shot that %s", (_name, intent, turn, leaving) => {
     const after = play(position(balls, { groups: GROUPS }), intent);
     expect(after.state.turn).toBe(turn);
     const [shown] = after.events;
     expect(shown?.type === "shot" && shown.durationMs).toBeGreaterThan(0);
-    expect(after.newTurn).toEqual({ delayMs: shown?.type === "shot" && shown.durationMs });
+    expect(after.newTurn).toEqual({ delayMs: shown?.type === "shot" && shown.durationMs + leaving });
   });
 
   it("does not start again when the cue ball is only placed", () => {
@@ -347,6 +304,147 @@ describe("the clock of a turn", () => {
 
   it("starts at once after a timeout", () => {
     expect(rules.timeout(position(balls), 0, ctx).newTurn).toEqual({ delayMs: 0 });
+  });
+});
+
+const removals = (events: PoolEvent[]) => events.flatMap((event) => (event.type === "removed" ? [event] : []));
+
+// The Brazilian bar rule of Bola 8: a foul takes the lowest ball of the opponent off the table and passes the turn.
+// The numbers are the owner's rules 1 to 3; the letters, the choices made where the owner said nothing (README).
+describe("the bar rule for fouls in bola 8", () => {
+  // Seat 0 has the solids and shoots; 9 is the lowest of the opponent.
+  const spread = [ball(0, 900, 500), ball(1, 1000, 500), ball(11, 900, 800), ball(9, 300, 800), ball(8, 1700, 200)];
+  const cue = spread[0]!;
+  const grouped = (balls: Ball[] = spread, overrides: Partial<PoolState> = {}) => position(balls, { groups: GROUPS, ...overrides });
+  const miss = strike(Math.PI, 0.1);
+  const opponentFirst = strike(aim(cue, 900, 800), 0.4);
+  // Each object ball sits on the line from the cue ball to the bottom right pocket.
+  const toCorner = strike(Math.atan2(1, 2), 0.5);
+  const pushIn = [ball(0, 1300, 650), ball(1, 1600, 800), ball(9, 1800, 900), ball(8, 1000, 200)];
+
+  it.each([
+    ["no_contact", miss],
+    ["wrong_ball_first", opponentFirst],
+  ])("takes the opponent's lowest ball off on %s and passes the turn", (code, intent) => {
+    const after = play(grouped(), intent);
+    expect(fouls(after.events)).toEqual([code]);
+    expect(after.events.map((event) => event.type)).toEqual(["shot", "foul", "removed"]);
+    expect(removals(after.events)).toEqual([{ type: "removed", seat: 1, n: 9, x: 300, y: 800 }]);
+    expect(find(after.state, 9)).toBeUndefined();
+    expect(after.state.turn).toBe(1);
+    expect(rules.publicView(after.state).scores[1]!.score).toBe(6);
+    expectSoundTable(after.state.balls);
+  });
+
+  it("1: is no foul to hit an own ball first and pot nothing, rail or no rail (e)", () => {
+    const after = play(grouped(), strike(0, 0.1));
+    expect(fouls(after.events)).toEqual([]);
+    expect(removals(after.events)).toEqual([]);
+    expect(after.state).toMatchObject({ turn: 1, ballInHand: null });
+    expect(after.state.balls).toHaveLength(spread.length);
+  });
+
+  it("2: leaves the cue ball where it stopped, or in the kitchen when it was potted", () => {
+    const stopped = play(grouped(), opponentFirst);
+    const track = stopped.events.find((event) => event.type === "shot")!.tracks.find((entry) => entry.n === 0)!;
+    const [, x, y] = track.keys.at(-1)!;
+    expect(stopped.state.ballInHand).toBeNull();
+    expect(Math.hypot(find(stopped.state, 0)!.x - x, find(stopped.state, 0)!.y - y)).toBeLessThan(1);
+    const scratch = play(grouped([ball(0, 1500, 750), ball(1, 300, 300), ball(9, 300, 700), ball(8, 1700, 200)]),
+      strike(Math.atan2(1, 2), 0.3));
+    expect(fouls(scratch.events)).toEqual(["scratch"]);
+    expect(removals(scratch.events).map((event) => event.n)).toEqual([9]);
+    expect(scratch.state.ballInHand).toBe("kitchen");
+    expect(find(scratch.state, 0)!.x).toBeLessThan(500);
+  });
+
+  it("3: keeps the 8 of an opponent with nothing else, who gets the cue ball in hand", () => {
+    const after = play(grouped([ball(0, 900, 500), ball(1, 1000, 500), ball(8, 1700, 200)]), miss);
+    expect(fouls(after.events)).toEqual(["no_contact"]);
+    expect(removals(after.events)).toEqual([]);
+    expect(find(after.state, 8)).toBeDefined();
+    expect(after.state).toMatchObject({ turn: 1, ballInHand: "anywhere" });
+  });
+
+  it.each([
+    ["a scratch", [ball(0, 1500, 750), ball(1, 300, 300), ball(9, 300, 700), ball(8, 1700, 200)], toCorner],
+    ["no contact", spread, miss],
+  ])("a: takes nothing off an open table on %s, and gives the cue ball in hand", (_name, balls, intent) => {
+    const after = play(position([...balls]), intent);
+    expect(fouls(after.events)).toHaveLength(1);
+    expect(removals(after.events)).toEqual([]);
+    expect(after.state).toMatchObject({ turn: 1, ballInHand: "anywhere" });
+  });
+
+  it("a: is no foul to touch the 8 first while the table is open", () => {
+    const state = position([cue, ball(1, 1000, 500), ball(9, 900, 800), ball(8, 700, 300)]);
+    expect(fouls(play(state, strike(aim(cue, 700, 300), 0.3)).events)).toEqual([]);
+  });
+
+  it("b: judges a foul on the break as on an open table, and asks for no rails", () => {
+    const breaking = { breaking: true, ballInHand: "kitchen" } as const;
+    const missed = play(position(spread, breaking), miss);
+    expect(fouls(missed.events)).toEqual(["no_contact"]);
+    expect(removals(missed.events)).toEqual([]);
+    expect(missed.state).toMatchObject({ turn: 1, ballInHand: "anywhere" });
+    const soft = play(position(spread, breaking), strike(0, 0.1));
+    expect(fouls(soft.events)).toEqual([]);
+    expect(soft.state).toMatchObject({ turn: 1, ballInHand: null, breaking: false });
+  });
+
+  it("c: punishes the 8 touched first while own balls remain", () => {
+    const balls = [...spread.filter((entry) => entry.n !== 8), ball(8, 700, 300)];
+    const after = play(grouped(balls), strike(aim(cue, 700, 300), 0.3));
+    expect(fouls(after.events)).toEqual(["wrong_ball_first"]);
+    expect(removals(after.events).map((event) => event.n)).toEqual([9]);
+  });
+
+  it("d: leaves a potted ball of the opponent down and takes the lowest of the rest too", () => {
+    const after = play(grouped([...pushIn, ball(11, 300, 300), ball(13, 300, 700)]), toCorner);
+    expect(fouls(after.events)).toEqual(["wrong_ball_potted"]);
+    expect(removals(after.events).map((event) => event.n)).toEqual([11]);
+    expect(after.state.balls.map((entry) => entry.n).sort((a, b) => a - b)).toEqual([0, 1, 8, 13]);
+    expect(after.state).toMatchObject({ turn: 1, ballInHand: null });
+  });
+
+  it("d: gives the cue ball in hand when the potted ball was the opponent's last", () => {
+    const after = play(grouped(pushIn), toCorner);
+    expect(fouls(after.events)).toEqual(["wrong_ball_potted"]);
+    expect(removals(after.events)).toEqual([]);
+    expect(after.state).toMatchObject({ turn: 1, ballInHand: "anywhere" });
+  });
+
+  it("f: punishes a timeout the same way, with the table as it was", () => {
+    const after = rules.timeout(grouped(), 0, ctx);
+    expect(fouls(after.events)).toEqual(["timeout"]);
+    expect(removals(after.events).map((event) => event.n)).toEqual([9]);
+    expect(after.state).toMatchObject({ turn: 1, ballInHand: null });
+    expect(after.state.balls).toEqual(spread.filter((entry) => entry.n !== 9));
+    expect(rules.timeout(grouped(), 1, ctx).events).toEqual([]);
+    const open = rules.timeout(position(spread), 0, ctx);
+    expect(removals(open.events)).toEqual([]);
+    expect(open.state).toMatchObject({ turn: 1, ballInHand: "anywhere" });
+    const atBreak = rules.timeout(position(spread, { breaking: true, ballInHand: "kitchen" }), 0, ctx).state;
+    expect(atBreak).toMatchObject({ turn: 1, breaking: true, ballInHand: "kitchen" });
+    expect(find(atBreak, 0)!.x).toBeLessThan(500);
+  });
+
+  it("gives the next player the time the ball takes to leave", () => {
+    const shot = play(grouped(), miss);
+    const rolled = shot.events.find((event) => event.type === "shot")!.durationMs;
+    expect(shot.newTurn).toEqual({ delayMs: rolled + 1_300 });
+    expect(rules.timeout(grouped(), 0, ctx).newTurn).toEqual({ delayMs: 1_300 });
+    expect(rules.timeout(position(spread), 0, ctx).newTurn).toEqual({ delayMs: 0 });
+  });
+
+  it("g: keeps both down when an own ball and the opponent's drop together, and passes the turn", () => {
+    const balls = [ball(0, 1500, 750), ball(1, 1800, 900), ball(9, 1885, 942), ball(11, 300, 300), ball(8, 1000, 200)];
+    const after = play(grouped(balls), strike(Math.atan2(1, 2), 0.4, { spin: { x: 0, y: 0.5 } }));
+    expect(fouls(after.events)).toEqual(["wrong_ball_potted"]);
+    expect(find(after.state, 1)).toBeUndefined();
+    expect(find(after.state, 9)).toBeUndefined();
+    expect(removals(after.events).map((event) => event.n)).toEqual([11]);
+    expect(after.state.turn).toBe(1);
   });
 });
 
@@ -365,14 +463,6 @@ describe("groups and turns", () => {
     expect(rules.publicView(after.state).scores[0]!.score).toBeGreaterThan(0);
   });
 
-  it("passes the turn, with no foul, when only the opponent's ball drops", () => {
-    // The solid is touched first and pushes the stripe in.
-    const balls = [ball(0, 1300, 650), ball(1, 1600, 800), ball(9, 1800, 900), ball(8, 1000, 200)];
-    const after = play(position(balls, { groups: GROUPS }), strike(Math.atan2(1, 2), 0.5));
-    expect(find(after.state, 9)).toBeUndefined();
-    expect(fouls(after.events)).toEqual([]);
-    expect(after.state).toMatchObject({ turn: 1, ballInHand: null });
-  });
 });
 
 describe("the 8 ball", () => {

@@ -12,6 +12,7 @@ const RADIUS := 10.0
 
 var _balls: Array[Node2D] = []
 var _rows: Array = [] # {rect, border, label, note, sockets: [Vector2]}
+var _label_width := 0.0
 var _font := 0.0 # the panel's text on a small canvas; 0 for the sizes below
 var _text: Callable # game_table._text
 var _marks := Node2D.new() # over the balls, which are children too
@@ -25,8 +26,27 @@ func setup(text: Callable) -> void:
 
 ## rows: from the table, each {rect, border, label, note, balls: [{n, down, on, risk (the last two optional)}],
 ## keyed (optional): the note explains the risk mark}. font: as _font.
+## Where ball `n` lies in its strip, or INF when no strip holds it.
+func spot(n: int) -> Vector2:
+	for row: Dictionary in _rows:
+		for i in row["balls"].size():
+			if row["balls"][i]["n"] == n:
+				return _socket(row, i)
+	return Vector2.INF
+
+
+func _step(row: Dictionary) -> float:
+	return minf(RADIUS * 2.0 + 3.0, (row["rect"].size.x - _label_width - 8.0) / maxi(row["balls"].size(), 1))
+
+
+func _socket(row: Dictionary, i: int) -> Vector2:
+	var rect: Rect2 = row["rect"]
+	return Vector2(rect.position.x + _label_width + _step(row) * (i + 0.5), rect.get_center().y)
+
+
 func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float, font := 0.0) -> void:
 	_font = font
+	_label_width = label_width
 	for ball in _balls:
 		ball.queue_free()
 	_balls.clear()
@@ -36,10 +56,10 @@ func show_rows(rows: Array, mode: String, numbers: Texture2D, label_width: float
 		var sockets: Array = []
 		var marked: Array = [] # the next ball to play
 		var risky: Array = [] # a foul if touched first and not potted
-		var step := minf(RADIUS * 2.0 + 3.0, (rect.size.x - label_width - 8.0) / maxi(row["balls"].size(), 1))
+		var step := _step(row)
 		for i in row["balls"].size():
 			var entry: Dictionary = row["balls"][i]
-			var at := Vector2(rect.position.x + label_width + step * (i + 0.5), rect.get_center().y)
+			var at := _socket(row, i)
 			var ball := Ball.new()
 			ball.position = at
 			add_child(ball)

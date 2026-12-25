@@ -44,7 +44,8 @@ var _motion: Tween
 var _busy := false # the last update is still being shown
 var _note := ""
 var _words := "" # what the update being shown will say
-var _last := {} # the move of the last update: {seat, pawn, from, to, colour}, marked until the next one
+var _last := {} # the move of the last update: {seat, pawn, from, to, colour}
+var _marked := {} # the move marked on the board: the last one; without motion it stays until another is made
 var _again := false # whoever rolled rolls once more, so the die keeps their number
 var _sent_pawn := -1 # the pawn whose move waits for the server
 var _board := Board.new()
@@ -150,6 +151,8 @@ func apply_update(message: Dictionary) -> void:
 		return
 	var events := Model.events(message["events"])
 	_stop_motion()
+	# A step of the same match, not another board: its first snapshot, a rematch or a reconnection.
+	var goes_on: bool = message["animate"] or message["seq"] == _seq
 	for event: Dictionary in events:
 		if event["type"] == "roll":
 			_face = event["value"]
@@ -167,6 +170,9 @@ func apply_update(message: Dictionary) -> void:
 	_sent_pawn = -1
 	_note = ""
 	_read_move(events)
+	# With motion the pawn was seen to go; without it the mark is all there is, and a roll must not wipe it.
+	if not _last.is_empty() or not (_reduced and goes_on):
+		_marked = _last
 	_settle_round += 1
 	_turns = _turns_of_view()
 	_place_board()
@@ -630,13 +636,13 @@ func _wrap(said: String, size: float, room: float) -> PackedStringArray:
 
 ## Where the last move left from, and the pawn that made it, in orange, on the board under the pawns.
 func _draw_last(layout: Dictionary) -> void:
-	if _last.is_empty():
+	if _marked.is_empty():
 		return
 	var cell: float = _metrics["cell"]
-	var from := _yard_spot(_last["colour"], _last["pawn"]) if _last["from"] < 0 \
-			else _cell_center(_last["colour"], _last["from"])
+	var from := _yard_spot(_marked["colour"], _marked["pawn"]) if _marked["from"] < 0 \
+			else _cell_center(_marked["colour"], _marked["from"])
 	_underlay.draw_circle(from, cell * 0.2, LAST, true, -1.0, true)
-	var key := "%d:%d" % [_last["seat"], _last["pawn"]]
+	var key := "%d:%d" % [_marked["seat"], _marked["pawn"]]
 	if layout["pawns"].has(key):
 		var place: Dictionary = layout["pawns"][key]
 		_underlay.draw_circle(place["at"], place["radius"] + cell * 0.08, LAST, false, cell * 0.11, true)

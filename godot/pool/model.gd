@@ -8,6 +8,7 @@ const MODES: Array[String] = ["bola-8", "bola-9", "regra-brasileira"]
 const HANDS: Array[String] = ["anywhere", "kitchen", "d"]
 const HIGHEST_BALL := 15
 const SPARE_MS := 100.0 # a shot's stated length may pass its last key by this much
+const LONGEST_MS := 20_000.0 # no shot of the server runs longer (maxMs in physics.ts)
 
 
 ## {mode, balls: {n: Vector2 in sim units}, ball_in_hand: "" | "anywhere" | "kitchen" | "d",
@@ -89,6 +90,15 @@ static func foul(events: Array) -> Dictionary:
 	return {}
 
 
+## The ball a foul took off the table (Bola 8): {seat (whose it was), n, at}, or {}.
+static func removed(events: Array) -> Dictionary:
+	for event: Dictionary in events:
+		if event["type"] == "removed" and Messages.is_natural(event.get("seat")) and _is_ball(event.get("n")) \
+				and Messages.is_number(event.get("x")) and Messages.is_number(event.get("y")):
+			return {"seat": int(event["seat"]), "n": int(event["n"]), "at": Vector2(event["x"], event["y"])}
+	return {}
+
+
 ## Who was drawn to play the decider of a tie, or -1.
 static func tiebreak(events: Array) -> int:
 	for event: Dictionary in events:
@@ -133,7 +143,8 @@ static func _track(value: Variant) -> Dictionary:
 	var keys := PackedVector3Array()
 	var last := 0.0
 	for key: Variant in value["keys"]:
-		if not key is Array or key.size() != 3 or not key.all(Messages.is_number) or key[0] < last:
+		if not key is Array or key.size() != 3 or not key.all(Messages.is_number) or key[0] < last \
+				or key[0] > LONGEST_MS:
 			continue
 		last = key[0]
 		keys.append(Vector3(key[0], key[1], key[2]))

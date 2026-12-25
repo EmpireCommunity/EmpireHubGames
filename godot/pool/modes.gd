@@ -32,6 +32,7 @@ static func look(mode: String, n: int) -> Dictionary:
 	return {"colour": POOL_COLOURS[(n - 9 if striped else n - 1) % POOL_COLOURS.size()], "striped": striped, "number": n}
 
 
+const BOLA_8 := "bola-8"
 const FOULS := {
 	"scratch": "a branca caiu", "no_contact": "a branca não tocou em nada", "wrong_ball_first": "tocou na bola errada",
 	"no_rail": "nenhuma bola foi à tabela", "illegal_break": "saída inválida", "timeout": "o tempo acabou",
@@ -102,11 +103,18 @@ static func potted(numbers: Array) -> String:
 
 
 ## Why the turn passed. `who` is empty for this person's own foul.
-static func foul_line(code: String, who: String) -> String:
+static func foul_line(code: String, who: String, mode := "") -> String:
 	if code == "rebreak":
 		return "Saída repetida"
 	var whose := "Sua falta" if who.is_empty() else "Falta de " + who
+	if mode == BOLA_8 and code == "wrong_ball_potted":
+		return whose + ": caiu bola do adversário"
 	return "%s: %s" % [whose, FOULS[code]] if FOULS.has(code) else whose
+
+
+## Which ball a foul took off the table. `who` is empty for this person's own ball.
+static func removed_line(n: int, who: String) -> String:
+	return "A sua %d saiu" % n if who.is_empty() else "A %d de %s saiu" % [n, who]
 
 
 static func _mine_first(entries: Array, your_seat: Variant) -> Array:

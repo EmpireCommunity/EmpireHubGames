@@ -24,6 +24,9 @@ static func run(root: Node, check: Callable) -> void:
 	_mode_lines_fit(root, check)
 	_lit_under_the_finger(root, check)
 	_chosen_pieces(root, check)
+	_still_ludo(root, check)
+	_still_checkers(root, check)
+	_still_chess(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -345,3 +348,53 @@ static func _chosen_pieces(root: Node, check: Callable) -> void:
 	check.call(board._notice == "Você precisa capturar", "another sentence is left as it was: %s" % board._notice)
 	check.call(Piece.dark_word() == "pretas", "no choice is today's")
 	board.queue_free()
+
+
+## With reduced motion nothing flies, so the board itself says what moved: these keep that on screen.
+static func _still_ludo(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": []})
+	var view := {"mode": "ludo", "turn": 1, "phase": "move", "die": 3, "players": [
+			{"seat": 0, "colour": 0, "pawns": [2, -1, -1, -1], "out": false},
+			{"seat": 1, "colour": 2, "pawns": [8, -1, -1, -1], "out": false}]}
+	table.apply_update({"seq": 1, "animate": true, "view": view, "secret": null, "events": [
+			{"type": "move", "seat": 1, "pawn": 0, "from": 5, "to": 8, "auto": false}]})
+	# The next roll comes at once: the move is still the one to read.
+	table.apply_update({"seq": 2, "animate": true, "view": view, "secret": null, "events": [
+			{"type": "roll", "seat": 0, "value": 4}]})
+	var marked: Variant = table.get("_marked")
+	check.call(marked is Dictionary and marked.get("from") == 5 and marked.get("to") == 8,
+			"a roll leaves the last move marked: %s" % str(marked))
+	table.apply_update({"seq": 9, "animate": false, "view": view, "secret": null, "events": []})
+	marked = table.get("_marked")
+	check.call(marked is Dictionary and marked.is_empty(), "another board starts unmarked: %s" % str(marked))
+	table.queue_free()
+
+
+static func _still_checkers(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": []})
+	table.apply_update({"seq": 2, "animate": true, "secret": null, "events": [
+			{"type": "move", "seat": 1, "path": [63, 45, 27], "captured": [54, 36]}],
+			"view": {"mode": "brasileira", "white": 0, "black": 1, "board": _board({0: "w", 27: "b"}),
+					"lastMove": {"path": [63, 45, 27]}}})
+	check.call(table.get("_landings") == [45], "the landing between is marked: %s" % str(table.get("_landings")))
+	table.queue_free()
+
+
+static func _still_chess(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": []})
+	table.apply_update({"seq": 2, "animate": true, "secret": null, "events": [{"type": "move", "seat": 1,
+			"from": "e8", "to": "g8", "piece": "k", "castle": {"from": "h8", "to": "f8"}, "san": "O-O"}],
+			"view": {"mode": "xadrez", "white": 0, "black": 1, "check": null, "end": null,
+					"last": {"from": "e8", "to": "g8"}, "captured": {"white": "", "black": ""},
+					"board": ".....rk." + ".".repeat(48) + "....K..."}})
+	check.call(table.get("_rook") == [63, 61], "the rook that castled is marked too: %s" % str(table.get("_rook")))
+	table.queue_free()

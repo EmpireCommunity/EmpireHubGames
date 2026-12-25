@@ -138,6 +138,72 @@ static func _four_waiting(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
+## T-246: the ball a Bola 8 foul takes off stays on the table until all is still, then leaves, and the line says which.
+static func _ball_taken_off(root: Node, check: Callable) -> void:
+	for reduced: bool in [false, true]:
+		var table: Node2D = load("res://pool/pool.tscn").instantiate()
+		root.add_child(table)
+		table.apply_settings({"reducedMotion": reduced, "sfxVolume": 0.0})
+		table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": [{"seat": 1, "name": "Leo", "connected": true}]})
+		var view := {"mode": "bola-8", "ballInHand": null, "scores": [], "fouls": [],
+				"groups": [{"seat": 0, "group": "solids"}, {"seat": 1, "group": "stripes"}],
+				"balls": [{"n": 0, "x": 450, "y": 500}, {"n": 8, "x": 900, "y": 500}, {"n": 11, "x": 1200, "y": 300},
+						{"n": 12, "x": 1500, "y": 700}]}
+		var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+		table.apply_update(Messages.parse(JSON.stringify(update)))
+		# Seat 0 (you) fouls: ball 11, Leo's lowest, leaves.
+		var after := view.merged({"balls": [view["balls"][0], view["balls"][1], view["balls"][3]]}, true)
+		update.merge({"seq": 2, "animate": true, "view": after, "events": [
+				{"type": "shot", "seat": 0, "durationMs": 100, "tracks": [{"n": 0, "keys": [[0, 450, 500], [100, 500, 500]]}]},
+				{"type": "foul", "seat": 0, "code": "wrong_ball_potted"},
+				{"type": "removed", "seat": 1, "n": 11, "x": 1200, "y": 300}]}, true)
+		table.apply_update(Messages.parse(JSON.stringify(update)))
+		var label := "reduced motion" if reduced else "with motion"
+		check.call(table._balls.has(11) and table._news() == "", label + ": still there while the shot rolls")
+		table._finish_play()
+		check.call(not table._balls.has(11) and is_instance_valid(table._leaving) and table._still_shows() > 0.5,
+				label + ": then it leaves, and the step waits for it")
+		check.call(table._news() == "Sua falta: caiu bola do adversário. A 11 de Leo saiu", "the line: " + table._news())
+		table.queue_free()
+
+	# Whoever plays next gets the controls only once the ball has left.
+	var next: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(next)
+	next.apply_table({"yourSeat": 1, "turnSeats": [1], "seats": [{"seat": 0, "name": "Ana", "connected": true}]})
+	var still := {"mode": "bola-8", "ballInHand": null, "scores": [], "fouls": [], "groups": [],
+			"balls": [{"n": 0, "x": 450, "y": 500}, {"n": 8, "x": 900, "y": 500}, {"n": 3, "x": 1200, "y": 300}]}
+	var step := {"v": 1, "type": "update", "seq": 1, "view": still, "events": [], "animate": false, "secret": null}
+	next.apply_update(Messages.parse(JSON.stringify(step)))
+	step.merge({"seq": 2, "animate": true, "view": still.merged({"balls": still["balls"].slice(0, 2)}, true),
+			"events": [{"type": "foul", "seat": 0, "code": "no_contact"},
+					{"type": "removed", "seat": 1, "n": 3, "x": 1200, "y": 300}],
+			"secret": {"seq": 2, "view": null,
+					"legal": {"shot": true, "place": false, "targets": [8], "mustCallPocket": false}}}, true)
+	next.apply_update(Messages.parse(JSON.stringify(step)))
+	check.call(not next._my_turn() and next._asks() == "", "the controls wait for the ball to leave")
+	next._taken()
+	check.call(next._my_turn() and next._asks() != "", "and then they come: " + next._asks())
+	next.queue_free()
+
+	# A time out, with no shot, takes one too; who arrives late only reads it.
+	for animate: bool in [true, false]:
+		var table: Node2D = load("res://pool/pool.tscn").instantiate()
+		root.add_child(table)
+		table.apply_table({"yourSeat": 1, "turnSeats": [1], "seats": [{"seat": 0, "name": "Ana", "connected": true}]})
+		var view := {"mode": "bola-8", "ballInHand": null, "scores": [], "fouls": [], "groups": [],
+				"balls": [{"n": 0, "x": 450, "y": 500}, {"n": 8, "x": 900, "y": 500}, {"n": 3, "x": 1200, "y": 300}]}
+		var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+		table.apply_update(Messages.parse(JSON.stringify(update)))
+		update.merge({"seq": 2, "animate": animate, "view": view.merged({"balls": view["balls"].slice(0, 2)}, true),
+				"events": [{"type": "foul", "seat": 0, "code": "timeout"},
+						{"type": "removed", "seat": 1, "n": 3, "x": 1200, "y": 300}]}, true)
+		table.apply_update(Messages.parse(JSON.stringify(update)))
+		check.call(is_instance_valid(table._leaving) == animate and not table._balls.has(3),
+				"a time out takes the ball off, a snapshot shows it gone: %s" % animate)
+		check.call(table._news() == "Falta de Ana: o tempo acabou. A sua 3 saiu", "the line: " + table._news())
+		table.queue_free()
+
+
 ## T-245: a tap during the roll never ends the film, not even for who plays next; only one on the controls is answered.
 static func _tap_keeps_film(root: Node, check: Callable) -> void:
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
@@ -168,11 +234,43 @@ static func _tap_keeps_film(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
+## A key past the longest shot the server makes is left out, and a stall that jumps over a drop still sounds it, once.
+static func _late_key_and_stall(root: Node, check: Callable) -> void:
+	var shot := {"type": "shot", "durationMs": 1000, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [20000, 500, 500], [20001, 600, 500]], "pocket": null}]}
+	var keys: PackedVector3Array = Model.shot([shot])["tracks"][0]["keys"]
+	check.call(keys.size() == 2 and keys[1].x == 20000.0, "a key later than any shot is left out: %s" % str(keys))
+
+	for seen: bool in [false, true]:
+		var table: Node2D = load("res://pool/pool.tscn").instantiate()
+		root.add_child(table)
+		var heard: Array = []
+		table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+		var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+				"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+		var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false,
+				"secret": null}
+		table.apply_update(Messages.parse(JSON.stringify(update)))
+		update.merge({"seq": 2, "animate": true, "view": view.merged({"balls": [view["balls"][0]]}, true),
+				"events": [{"type": "shot", "durationMs": 100, "tracks": [
+						{"n": 2, "keys": [[0, 900, 500], [100, 2000, 0]], "pocket": 2}]}]}, true)
+		table.apply_update(Messages.parse(JSON.stringify(update)))
+		if seen: # the ball was seen to drop before the frame that ends the film
+			table._move_balls(150.0)
+		table._play["start"] = Time.get_ticks_msec() - 60000 # one long frame, past the end
+		table._process(0.0)
+		check.call(table._play.is_empty() and heard.count("pocket") == 1,
+				"the drop is heard once, seen %s: %s" % [seen, heard])
+		table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
 	_finger_aim(root, check)
 	_reduced_rolls(root, check)
 	_four_waiting(root, check)
+	_ball_taken_off(root, check)
 	_tap_keeps_film(root, check)
+	_late_key_and_stall(root, check)
 	_unsound_shot(root, check)
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
