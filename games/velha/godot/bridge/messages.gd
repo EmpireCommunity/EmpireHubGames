@@ -131,7 +131,15 @@ static func _settings(data: Dictionary) -> Dictionary:
 	if not is_number(data.get("sfxVolume")) or not is_number(data.get("musicVolume")) \
 			or not data.get("reducedMotion") is bool:
 		return {}
+	# How the pieces look on this screen, by game. What is not a name is left out, and the table keeps today's.
+	var pieces := {}
+	var chosen: Variant = data.get("pieces")
+	if chosen is Dictionary:
+		for game: String in chosen:
+			if chosen[game] is String:
+				pieces[game] = chosen[game]
 	return {
 		"type": "settings", "sfxVolume": float(data["sfxVolume"]), "musicVolume": float(data["musicVolume"]),
 		"reducedMotion": data["reducedMotion"], "light": data.get("quality") == "light", # absent means high
+		"pieces": pieces,
 	}
