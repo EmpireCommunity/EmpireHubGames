@@ -491,6 +491,53 @@ func _draw_overlay() -> void:
 		_text(_overlay, at, said, cell * 0.34, Wood.INK)
 
 
+# --- keyboard -----------------------------------------------------------------
+
+## The pieces that can move; with one chosen, the next square of its way, one step at a time, or the squares that
+## tell its paths apart.
+func _key_targets() -> Array:
+	if not _can_act() or _busy:
+		return []
+	var squares := PathChoice.starts(_legal)
+	if not _prefix.is_empty():
+		var offered := PathChoice.options(_legal, _prefix)
+		var way: Array = offered["way"]
+		squares = [way[_prefix.size()]] if way.size() > _prefix.size() else offered["forks"]
+	var cell: float = _metrics["cell"]
+	return squares.map(func(square: int) -> Dictionary:
+		return {"id": square, "rect": Rect2(_center(square) - Vector2.ONE * cell / 2.0, Vector2.ONE * cell)})
+
+
+func _key_choose(square: Variant) -> void:
+	var next: Array = _prefix + [square]
+	if not _prefix.is_empty():
+		var left := PathChoice.matching(_legal, next)
+		if left.size() == 1 and left[0].size() == next.size():
+			_send(left[0], false)
+			return
+	_prefix = next
+	_redraw()
+
+
+func _key_give_up() -> void:
+	_auto_select()
+	_redraw()
+
+
+func _key_words() -> String:
+	return "" if _prefix.is_empty() else "Enter confirma, Esc desiste"
+
+
+## The keys only reach what is offered, so a capture to make is why they pass the other pieces by: said to them as a
+## refused tap says it.
+func _key_reason() -> String:
+	return _must_capture() if _can_act() and PathChoice.captures(_legal, _view["board"]) else ""
+
+
+func _notice_canvas() -> CanvasItem:
+	return _overlay
+
+
 # --- input --------------------------------------------------------------------
 
 func _press_at(at: Vector2) -> void:

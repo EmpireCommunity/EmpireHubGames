@@ -143,6 +143,11 @@ func _key_words() -> String:
 	return ""
 
 
+## Why the keys are offered less than the board shows, said once a step; "" when there is nothing to say.
+func _key_reason() -> String:
+	return ""
+
+
 ## What draws the sentences of this table (_draw_notice).
 func _notice_canvas() -> CanvasItem:
 	return null

@@ -6,6 +6,7 @@ const Pawn := preload("res://ludo/pawn.gd")
 
 static func run(root: Node, check: Callable) -> void:
 	_ludo(root, check)
+	_checkers(root, check)
 	_nothing_to_focus(root, check)
 
 
@@ -97,12 +98,55 @@ static func _nothing_to_focus(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 	sent = []
-	table = _seated(root, "checkers", sent)
+	table = _seated(root, "chess", sent)
+	table.apply_update({"seq": 1, "animate": false, "events": [], "secret": {"legal": ["e2e3"]}, "view": {
+			"mode": "xadrez", "white": 0, "black": 1, "check": null, "last": null, "end": null,
+			"captured": {"white": "", "black": ""}, "board": "........".repeat(6) + "....P..." + "........"}})
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+	check.call(not table._keyboard.visible and sent.is_empty(), "chess takes no key yet")
+	table.queue_free()
+
+
+static func _checkers(root: Node, check: Callable) -> void:
 	var board := ".".repeat(64)
-	board[18] = "w"
-	table.apply_update({"seq": 1, "animate": false, "events": [], "secret": {"legal": [[18, 25], [18, 27]]},
-			"view": {"mode": "brasileira", "white": 0, "black": 1, "board": board, "lastMove": null}})
+	for square: int in [0, 18, 22]:
+		board[square] = "w"
+	var update := {"seq": 1, "animate": false, "events": [], "secret": {"legal": [[18, 25], [18, 27], [22, 29]]},
+			"view": {"mode": "brasileira", "white": 0, "black": 1, "board": board, "lastMove": null}}
+	var sent: Array = []
+	var table := _seated(root, "checkers", sent)
+	table.apply_update(update)
+	table._notice = "" # the greeting of a new board
 	_key(table, KEY_ENTER)
+	check.call(table._keyboard.visible and table._prefix.is_empty() and table._notice.begins_with("Setas"),
+			"the first key shows where and says the keys: %s" % table._notice)
 	_key(table, KEY_ENTER)
-	check.call(not table._keyboard.visible and sent.is_empty(), "checkers takes no key yet")
+	check.call(table._prefix == [18], "Enter takes the piece: %s" % str(table._prefix))
+	_key(table, KEY_ESCAPE)
+	check.call(table._prefix.is_empty(), "Esc lets it go")
+	_key(table, KEY_ENTER)
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_ENTER)
+	check.call(sent == [{"type": "move", "path": [18, 27]}], "the second square is sent: %s" % str(sent))
+
+	# A capture of two, one step at a time, by the only piece that may: chosen for the person already.
+	board = ".".repeat(64)
+	for square: int in [0, 18]:
+		board[square] = "w"
+	for square: int in [27, 45]:
+		board[square] = "b"
+	sent.clear()
+	table.apply_update(update.merged({"seq": 2, "secret": {"legal": [[18, 36, 54]]},
+			"view": {"mode": "brasileira", "white": 0, "black": 1, "board": board, "lastMove": null}}, true))
+	table._notice = ""
+	_key(table, KEY_RIGHT)
+	check.call(table._notice == "Capturar 2 peças é obrigatório", "a key is told why too: %s" % table._notice)
+	table._notice = ""
+	_key(table, KEY_RIGHT)
+	check.call(table._notice == "", "once a step: %s" % table._notice)
+	_key(table, KEY_ENTER)
+	check.call(table._prefix == [18, 36] and sent.is_empty(), "the first landing: %s" % str(table._prefix))
+	_key(table, KEY_ENTER)
+	check.call(sent == [{"type": "move", "path": [18, 36, 54]}], "the second sends both: %s" % str(sent))
 	table.queue_free()

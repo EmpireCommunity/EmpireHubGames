@@ -14,6 +14,7 @@ const AWAY := 4.0 # table units from the target to the brackets
 var _table: Node2D # a game_table.gd
 var _shown := false # a key was the last thing used
 var _told := false # the keys were said in this match
+var _why_at := -1 # the step whose reason was said
 var _focus: Variant = null # the id of the target in focus
 var _from: Variant = null # where the focus was before the last choice, for Esc
 var _side := Vector2.ZERO # the size of the focused target
@@ -41,7 +42,9 @@ func press(event: InputEventKey) -> bool:
 		# The first key only shows where the focus is: nothing unseen is ever confirmed.
 		_shown = true
 		sync()
-		_say()
+		if not _told:
+			_say()
+			return true
 	elif confirms:
 		if not event.echo:
 			_from = _focus
@@ -54,6 +57,7 @@ func press(event: InputEventKey) -> bool:
 	else:
 		_move(targets, event.keycode)
 		sync(true)
+	_say_why()
 	return true
 
 
@@ -132,6 +136,14 @@ func _say() -> void:
 	_told = true
 	var words: String = _table._key_words()
 	_table._notify(_table._notice_canvas(), words if not words.is_empty() else WORDS, WORDS_FOR)
+
+
+func _say_why() -> void:
+	var why: String = _table._key_reason()
+	if why.is_empty() or _why_at == _table._seq:
+		return
+	_why_at = _table._seq
+	_table._notify(_table._notice_canvas(), why)
 
 
 ## Four corner brackets: a light stroke over a dark one, so that the pair shows on any square, card or wood.
