@@ -323,10 +323,11 @@ func _count_errors(errors: Dictionary) -> String:
 			continue
 		var more := maxi(0, errors[seat] - player["errors"])
 		_gains[seat] = more
+		_fresh.erase("%d bet" % seat) # at the end of a hand it is the lives that change
 		if more > 0:
 			_mark(seat, "lives")
 		if _is_you(seat):
-			sub = "Você acertou!" if more == 0 else "Você errou por %d" % more
+			sub = "Você acertou!" if more == 0 else "Você perdeu %d" % more
 		player["errors"] = errors[seat]
 	return sub
 
@@ -678,7 +679,7 @@ func _note(player: Dictionary) -> String:
 	if player["out"]:
 		return "capotou" if _capoted(player) else "saiu"
 	if _gains.has(seat):
-		return "acertou" if _gains[seat] == 0 else "errou +%d" % _gains[seat]
+		return "acertou" if _gains[seat] == 0 else "perdeu %d" % _gains[seat]
 	if _shown["phase"] != "bid":
 		return "" # the badge says how the bid stands
 	var said := "pensando…" if _to_act(player) else "vai dizer"
@@ -732,10 +733,10 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 			size, Color(INK_WOOD, alpha))
 	var tall := box.size.y >= 90.0
 	var bet := Vector2(middle, box.position.y + (38.0 if tall else 33.0))
-	var line := box.position.y + (60.0 if tall else 51.0)
+	var line := box.position.y + (64.0 if tall else 53.0)
 	if k > 1.0: # the computer's plates: four rows by their height
 		bet.y = box.position.y + box.size.y * 0.40
-		line = box.position.y + box.size.y * 0.66
+		line = box.position.y + box.size.y * 0.68
 	var left: int = _view["limit"] - player["errors"]
 	var hearts := Vector2(middle, box.end.y - (box.size.y * 0.14 if k > 1.0 else 14.0 if tall else 11.0))
 	if not _connected(seat):
@@ -763,17 +764,25 @@ func _draw_bet(canvas: Node2D, player: Dictionary, at: Vector2, radius: float, l
 	var k: float = _metrics.get("k", 1.0)
 	if _shown["phase"] == "bid" and _is_you(seat):
 		bid = maxi(_shown["bid"], _pending_bid if _pending else -1)
-	_draw_fresh(canvas, seat, "bet", Rect2(at - Vector2(radius + 14.0, radius + 4.0),
-			Vector2(radius + 14.0, radius + 4.0) * 2.0))
-	if bid >= 0:
-		Readout.bet_badge(canvas, self, at, bid, player["taken"], radius)
-	else:
-		_text(canvas, at, "?" if player["bidIn"] else "…", 22.0, CHOICE)
 	var said := _note(player)
 	var ink := SOFT_INK
 	if _gains.has(seat):
 		ink = CHOICE if _gains[seat] == 0 else BRICK
-	_text(canvas, Vector2(at.x, line), said, _fit_size(said, 15.0 * k, 98.0 * k, 13.0), ink)
+	var size := _fit_size(said, 15.0 * k, 98.0 * k, 13.0)
+	# The hand's result stands beside its badge, clear of the mark around the lives; the words of a bid go under it.
+	var beside := _gains.has(seat) and said != ""
+	if beside:
+		at.x -= (10.0 + _text_width(said, size)) / 2.0
+	_draw_fresh(canvas, seat, "bet", Rect2(at - Vector2(radius + 14.0, radius + 2.0),
+			Vector2(radius + 14.0, radius + 2.0) * 2.0))
+	if bid >= 0:
+		Readout.bet_badge(canvas, self, at, bid, player["taken"], radius)
+	else:
+		_text(canvas, at, "?" if player["bidIn"] else "…", 22.0, CHOICE)
+	if beside:
+		_text(canvas, at + Vector2(radius + 10.0, 0), said, size, ink, -1)
+	else:
+		_text(canvas, Vector2(at.x, line), said, size, ink)
 
 
 func _stamp_out(canvas: Node2D, at: Vector2) -> void:
