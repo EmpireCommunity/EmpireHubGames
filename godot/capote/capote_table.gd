@@ -10,22 +10,22 @@ const PLATE := "A" # the two drawings on the owner's page; one stays
 # plates by place around the table. `trick` says, for up to so many seats, how wide a card of the trick is and how
 # far from the heart it lies: above and below, to a side, and apart from the other one of its side (`trick`).
 const WIDE := {
-	"size": Vector2(800, 500), "heart": Vector2(400, 197), "trick": {6: [76, 58, 92, 54]}, "hand": Vector2(400, 424),
-	"hand_card": 86.0, "spread": 96.0, "strip": Rect2(10, 424, 244, 52),
-	"chips": {"top": Rect2(320, 6, 160, 76), "right": Rect2(630, 170, 160, 76), "left": Rect2(10, 170, 160, 76),
-			"right_high": Rect2(630, 112, 160, 76), "right_low": Rect2(630, 222, 160, 76),
-			"left_high": Rect2(10, 112, 160, 76), "left_low": Rect2(10, 222, 160, 76)},
-	"mine": Rect2(10, 330, 200, 76), "vira": Rect2(10, 8, 150, 84), "info": Rect2(640, 8, 150, 84),
-	"status": Vector2(400, 326), "sheet": Rect2(540, 344, 254, 150),
-	"bids": [Rect2(550, 386, 113, 48), Rect2(671, 386, 113, 48), Rect2(550, 440, 113, 48), Rect2(671, 440, 113, 48)],
+	"size": Vector2(800, 500), "heart": Vector2(400, 214), "trick": {6: [76, 58, 92, 54]}, "hand": Vector2(450, 428),
+	"hand_card": 94.0, "spread": 100.0, "k": 1.2, "strip": Rect2(8, 420, 290, 74),
+	"chips": {"top": Rect2(296, 4, 208, 96), "right": Rect2(584, 160, 208, 104), "left": Rect2(8, 160, 208, 104),
+			"right_high": Rect2(584, 102, 208, 104), "right_low": Rect2(584, 214, 208, 104),
+			"left_high": Rect2(8, 102, 208, 104), "left_low": Rect2(8, 214, 208, 104)},
+	"mine": Rect2(8, 320, 208, 96), "vira": Rect2(10, 8, 150, 84), "info": Rect2(640, 8, 150, 84),
+	"status": Vector2(400, 342), "sheet": Rect2(602, 340, 192, 154),
+	"bids": [Rect2(610, 386, 84, 48), Rect2(702, 386, 84, 48), Rect2(610, 440, 84, 48), Rect2(702, 440, 84, 48)],
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 226), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [54, 89, 56, 40]},
+	"size": Vector2(390, 640), "heart": Vector2(195, 226), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [48, 89, 54, 40]},
 	"hand": Vector2(195, 455),
 	"hand_card": 82.0, "spread": 104.0, "strip": Rect2(6, 514, 378, 34),
-	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(282, 200, 104, 90), "left": Rect2(4, 200, 104, 90),
-			"right_high": Rect2(282, 150, 104, 90), "right_low": Rect2(282, 250, 104, 90),
-			"left_high": Rect2(4, 150, 104, 90), "left_low": Rect2(4, 250, 104, 90)},
+	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(292, 200, 96, 90), "left": Rect2(2, 200, 96, 90),
+			"right_high": Rect2(292, 150, 96, 90), "right_low": Rect2(292, 250, 96, 90),
+			"left_high": Rect2(2, 150, 96, 90), "left_low": Rect2(2, 250, 96, 90)},
 	"mine": Rect2(6, 354, 378, 32), "vira": Rect2(6, 6, 104, 84), "info": Rect2(280, 6, 104, 84),
 	"status": Vector2(195, 344), "sheet": Rect2(6, 552, 378, 86),
 	"bids": [Rect2(14, 586, 86, 46), Rect2(106, 586, 86, 46), Rect2(198, 586, 86, 46), Rect2(290, 586, 86, 46)],
@@ -713,22 +713,26 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var rim := _rim(player)
 	var middle := box.get_center().x
 	var room := box.size.x - 10.0
-	var name := _name_of(seat, 15.0, room)
+	var k: float = _metrics.get("k", 1.0)
+	var name := _name_of(seat, 15.0 * k, room)
 	var turned := -0.015 if middle < _design_size().x / 2.0 else 0.015
 	Wood.slip(canvas, box, turned)
 	if rim.a > 0.0:
 		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
-	_text(canvas, Vector2(middle, box.position.y + 11.0), name, 15.0, Color(INK_WOOD, alpha))
+	_text(canvas, Vector2(middle, box.position.y + (box.size.y * 0.13 if k > 1.0 else 11.0)), name, 15.0 * k, Color(INK_WOOD, alpha))
 	var tall := box.size.y >= 90.0
 	var bet := Vector2(middle, box.position.y + (35.0 if tall else 32.0))
-	var line := box.position.y + (58.0 if tall else 50.0)
+	var line := box.position.y + (56.0 if tall else 50.0)
+	if k > 1.0: # the computer's plates: four rows by their height
+		bet.y = box.position.y + box.size.y * 0.37
+		line = box.position.y + box.size.y * 0.61
 	_draw_bet(canvas, player, bet, line)
 	var left: int = _view["limit"] - player["errors"]
-	var hearts := Vector2(middle, box.end.y - (13.0 if tall else 11.0))
+	var hearts := Vector2(middle, box.end.y - (box.size.y * 0.14 if k > 1.0 else 13.0 if tall else 11.0))
 	if not _connected(seat):
 		_text(canvas, hearts, "sem conexão", 13.0, BRICK)
 	else:
-		Readout.lives(canvas, hearts, left, _view["limit"], 17.0 if tall else 15.0, alpha)
+		Readout.lives(canvas, hearts, left, _view["limit"], (17.0 if tall else 15.0) * (1.05 if k > 1.0 else 1.0), alpha)
 	if player["out"]:
 		_stamp_out(canvas, box.get_center())
 
@@ -739,13 +743,14 @@ func _draw_bet(canvas: Node2D, player: Dictionary, at: Vector2, line: float) -> 
 		return
 	var seat: int = player["seat"]
 	var bid: int = player["bid"]
+	var k: float = _metrics.get("k", 1.0)
 	if _shown["phase"] == "bid" and _is_you(seat):
 		bid = maxi(_shown["bid"], _pending_bid if _pending else -1)
 	var said := _note(player)
 	var ink := SOFT_INK
 	if bid >= 0:
 		if PLATE == "A":
-			Readout.bet_cards(canvas, self, at, bid, player["taken"])
+			Readout.bet_cards(canvas, self, at, bid, player["taken"], k)
 		else:
 			Readout.bet_badge(canvas, self, at + Vector2(0, 5), bid, player["taken"])
 		if _shown["phase"] != "bid" and not _gains.has(seat):
@@ -755,7 +760,33 @@ func _draw_bet(canvas: Node2D, player: Dictionary, at: Vector2, line: float) -> 
 		_text(canvas, at, "?" if player["bidIn"] else "…", 22.0, CHOICE)
 	if _gains.has(seat):
 		ink = CHOICE if _gains[seat] == 0 else BRICK
-	_text(canvas, Vector2(at.x, line), said, _fit_size(said, 15.0, 98.0, 13.0), ink)
+	_text(canvas, Vector2(at.x, line), said, _fit_size(said, 15.0 * k, 98.0 * k, 13.0), ink)
+
+
+## Who opened the trick and whose card is ahead: the order of the strip applied to what lies on the table. A tie
+## of the strongest is ahead of nobody, as the rules have it.
+func _draw_ahead(canvas: Node2D) -> void:
+	if _shown["phase"] != "play" or _shown["trick"].is_empty() or _won >= 0 or _tied:
+		return
+	var best := -1
+	var ahead: Array = []
+	for entry: Dictionary in _shown["trick"]:
+		var strength := Readout.strength(entry["card"], _shown["manilha"])
+		if strength > best:
+			best = strength
+			ahead = [entry]
+		elif strength == best:
+			ahead.append(entry)
+	var half := CardView.size_of(_trick_card()).y / 2.0
+	# Both at the foot of the card, where the index that is read stays clear.
+	var winner: int = ahead[0]["seat"] if ahead.size() == 1 else -1
+	for entry: Dictionary in _shown["trick"]:
+		var seat: int = entry["seat"]
+		var opened: bool = seat == _shown["leader"]
+		if not opened and seat != winner:
+			continue
+		var word := "abriu, ganha" if opened and seat == winner else "ganhando" if seat == winner else "abriu"
+		_tag(canvas, _slot(seat) + Vector2(0, half - 2.0), word, PAPER, BRICK if seat == winner else INK_WOOD, 12.0)
 
 
 func _stamp_out(canvas: Node2D, at: Vector2) -> void:
@@ -803,6 +834,7 @@ func _draw_over(canvas: Node2D) -> void:
 			_tag(canvas, _slot(_won), "Leva!", PAPER, INK_WOOD, 16.0) # across the middle: both indexes stay
 	if _tied:
 		_tag(canvas, _metrics["heart"], "Ninguém leva", PAPER, INK_WOOD, 19.0)
+	_draw_ahead(canvas)
 	var said := _status()
 	_status_pill(canvas, _metrics["status"], said[0], said[1], _ended() and _outcome() == "win")
 	_draw_buttons(canvas)

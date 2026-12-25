@@ -57,19 +57,19 @@ static func cross(canvas: CanvasItem, at: Vector2, size: float, ink: Color) -> v
 
 
 ## Direction A, "fichas": a little card a trick bid, filled as it is won; a trick too many is a brick card with a cross.
-static func bet_cards(canvas: CanvasItem, table: Node2D, at: Vector2, bid: int, taken: int) -> void:
-	var size := Vector2(15, 20)
+static func bet_cards(canvas: CanvasItem, table: Node2D, at: Vector2, bid: int, taken: int, k := 1.0) -> void:
+	var size := Vector2(15, 20) * k
 	var count := maxi(maxi(bid, taken), 1)
-	var mark := 18.0 if state(bid, taken) == 0 else 0.0
+	var mark := 18.0 * k if state(bid, taken) == 0 else 0.0
 	var left := at.x - (count * (size.x + 3.0) - 3.0 + mark) / 2.0
 	for i in count:
 		var box := Rect2(Vector2(left + i * (size.x + 3.0), at.y - size.y / 2.0), size)
 		if i >= bid and i >= taken: # nothing bid: the place says so
 			canvas.draw_rect(box, Wood.SOFT_INK, false, 1.5)
-			table._text(canvas, box.get_center(), "0", 14.0, Wood.SOFT_INK)
+			table._text(canvas, box.get_center(), "0", 14.0 * k, Wood.SOFT_INK)
 		elif i >= bid: # over
 			canvas.draw_rect(box, Wood.BRICK)
-			cross(canvas, box.get_center(), 11.0, Wood.PAPER)
+			cross(canvas, box.get_center(), 11.0 * k, Wood.PAPER)
 		elif i < taken:
 			canvas.draw_rect(box, Wood.CHOICE)
 			canvas.draw_rect(box.grow(-3.0), Wood.PAPER, false, 1.0)
@@ -78,7 +78,7 @@ static func bet_cards(canvas: CanvasItem, table: Node2D, at: Vector2, bid: int, 
 			for side in 4:
 				canvas.draw_dashed_line(corners[side], corners[(side + 1) % 4], Wood.CHOICE, 1.5, 4.0)
 	if mark > 0.0:
-		check(canvas, Vector2(left + count * (size.x + 3.0) + 6.0, at.y), 13.0, Wood.CHOICE)
+		check(canvas, Vector2(left + count * (size.x + 3.0) + 6.0 * k, at.y), 13.0 * k, Wood.CHOICE)
 
 
 ## Direction B, "placar": won over bid in one mark whose shape is the state: dashed ring missing, full disc made,
@@ -109,19 +109,19 @@ static func bet_badge(canvas: CanvasItem, table: Node2D, at: Vector2, bid: int, 
 static func strip(canvas: CanvasItem, table: Node2D, box: Rect2, manilha: String, mine: Array, played: Array) -> void:
 	Wood.slip(canvas, box, 0.004)
 	var labelled := box.size.x > 300.0
-	var edge := 40.0 if labelled else 6.0
+	var edge := 50.0 if labelled else 6.0
 	var ranks := RANKS.replace(manilha, "")
 	var cell := (box.size.x - edge * 2.0 - 6.0) / (ranks.length() + 4)
 	var middle := box.get_center().y
 	if not labelled: # a narrow strip says it above the cells
-		middle += 6.0
-		table._text(canvas, Vector2(box.position.x + 24.0, box.position.y + 9.0), "fraco", 12.0, Wood.SOFT_INK)
-		table._text(canvas, Vector2(box.end.x - 24.0, box.position.y + 9.0), "forte", 12.0, Wood.SOFT_INK)
+		middle += 11.0
+		table._text(canvas, Vector2(box.position.x + 30.0, box.position.y + 12.0), "fraco", 17.0, Wood.INK)
+		table._text(canvas, Vector2(box.end.x - 30.0, box.position.y + 12.0), "forte", 17.0, Wood.BRICK)
 	if labelled:
-		table._text(canvas, Vector2(box.position.x + 22.0, middle), "fraco", 13.0, Wood.SOFT_INK)
-		table._text(canvas, Vector2(box.end.x - 22.0, middle), "forte", 13.0, Wood.SOFT_INK)
+		table._text(canvas, Vector2(box.position.x + 27.0, middle), "fraco", 17.0, Wood.INK)
+		table._text(canvas, Vector2(box.end.x - 27.0, middle), "forte", 17.0, Wood.BRICK)
 	var x := box.position.x + edge
-	var high := minf(box.size.y - (6.0 if labelled else 18.0), 28.0)
+	var high := minf(box.size.y - (6.0 if labelled else 28.0), 40.0)
 	var backing := Rect2(x + ranks.length() * cell + 4.0, middle - high / 2.0 - 2.0, cell * 4 + 2.0, high + 4.0)
 	canvas.draw_rect(backing, Color(Wood.BRICK, 0.16))
 	for i in ranks.length() + 4:
@@ -136,7 +136,7 @@ static func strip(canvas: CanvasItem, table: Node2D, box: Rect2, manilha: String
 			canvas.draw_rect(at.grow(-0.5), Wood.BRICK, false, 2.0)
 		var ink: Color = Wood.PAPER if held else Wood.INK
 		if suit == "":
-			table._text(canvas, at.get_center(), rank, 16.0, ink)
+			table._text(canvas, at.get_center(), rank, 16.0 if high <= 28.0 else 20.0, ink)
 		else:
 			var side := minf(cell - 4.0, 17.0)
 			var part := Vector2(SUITS.get_width() / 4.0, SUITS.get_height())
