@@ -38,6 +38,7 @@ const KEY_STEP := 10.0 # sim units a press of an arrow moves the cue ball in han
 const KEY_SPIN := 0.1
 const PULSE_MS := 2000
 const TAP_SLOP := 10.0 # CSS pixels a finger may wander and still be a tap
+const TAP_MS := 300
 const AIM_ROLL := PI / 90.0 # 2 degrees: the most a lifting finger is taken to have moved the line
 const POWER_ROLL := 0.08
 const REPEAT_AFTER := 350 # ms an arrow is held before it turns by itself, then one step each REPEAT_EACH
@@ -367,6 +368,8 @@ func _still_shows() -> float:
 
 ## A tap while a step waits behind the shot: heard, and the cue ball shivers, never silence.
 func _too_early() -> void:
+	if _match_seat == null: # who only watches is not answered
+		return
 	_sounds.play("refused")
 	if _reduced:
 		return
@@ -902,7 +905,8 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 	_lens.close()
 	match drag:
 		"aim":
-			if not canceled and not _dragged:
+			# A tap is short: a finger resting, or a correction within the slop, must not throw the aim away.
+			if not canceled and not _dragged and Time.get_ticks_msec() - _trail[0][0] < TAP_MS:
 				_point_at(at) # a tap points at the spot
 			elif not canceled:
 				_angle = Aim.settled(_trail, Time.get_ticks_msec(), AIM_ROLL)

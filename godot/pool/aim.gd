@@ -79,7 +79,8 @@ static func settled(history: Array, now: int, roll: float) -> float:
 		return latest
 	for i in range(history.size() - 1, -1, -1):
 		if now - history[i][0] >= LIFT_MS:
-			return history[i][1] if absf(angle_difference(history[i][1], latest)) <= roll else latest
+			var rested: float = history[i][1] # 0.0 is where a pull starts, not a place it rested
+			return rested if rested != 0.0 and absf(angle_difference(rested, latest)) <= roll else latest
 	return latest
 
 
