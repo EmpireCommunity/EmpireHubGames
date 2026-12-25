@@ -630,6 +630,11 @@ func _taken() -> void:
 
 
 func _finish_play() -> void:
+	# A long frame may jump past a drop: the ball is still heard falling, once.
+	for n: int in _play["tracks"]:
+		var pocket: int = _play["tracks"][n]["pocket"]
+		if pocket >= 0 and n != 0 and not _play["dropped"].has(n):
+			_ring(n, pocket)
 	var gone := _detach_removed()
 	var ends := {}
 	for n: int in _balls:

@@ -234,12 +234,43 @@ static func _tap_keeps_film(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
+## A key past the longest shot the server makes is left out, and a stall that jumps over a drop still sounds it, once.
+static func _late_key_and_stall(root: Node, check: Callable) -> void:
+	var shot := {"type": "shot", "durationMs": 1000, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [20000, 500, 500], [20001, 600, 500]], "pocket": null}]}
+	var keys: PackedVector3Array = Model.shot([shot])["tracks"][0]["keys"]
+	check.call(keys.size() == 2 and keys[1].x == 20000.0, "a key later than any shot is left out: %s" % str(keys))
+
+	for seen: bool in [false, true]:
+		var table: Node2D = load("res://pool/pool.tscn").instantiate()
+		root.add_child(table)
+		var heard: Array = []
+		table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+		var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+				"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+		var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false,
+				"secret": null}
+		table.apply_update(Messages.parse(JSON.stringify(update)))
+		update.merge({"seq": 2, "animate": true, "view": view.merged({"balls": [view["balls"][0]]}, true),
+				"events": [{"type": "shot", "durationMs": 100, "tracks": [
+						{"n": 2, "keys": [[0, 900, 500], [100, 2000, 0]], "pocket": 2}]}]}, true)
+		table.apply_update(Messages.parse(JSON.stringify(update)))
+		if seen: # the ball was seen to drop before the frame that ends the film
+			table._move_balls(150.0)
+		table._play["start"] = Time.get_ticks_msec() - 60000 # one long frame, past the end
+		table._process(0.0)
+		check.call(table._play.is_empty() and heard.count("pocket") == 1,
+				"the drop is heard once, seen %s: %s" % [seen, heard])
+		table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
 	_finger_aim(root, check)
 	_reduced_rolls(root, check)
 	_four_waiting(root, check)
 	_ball_taken_off(root, check)
 	_tap_keeps_film(root, check)
+	_late_key_and_stall(root, check)
 	_unsound_shot(root, check)
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
