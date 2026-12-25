@@ -77,5 +77,3 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 
 [`docs/como-criar-um-jogo.md`](docs/como-criar-um-jogo.md): as regras, a mesa em Godot, os testes e o que muda no Hub.
 
-## O que sobrou do desenho anterior
-
