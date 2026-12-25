@@ -6,6 +6,7 @@
 
 - Jogo web: `entry` só pode ser `index.js`, o único que a página do Hub carrega.
 - O CI também confere os tipos das regras, com o rigor do Hub (`pnpm run typecheck`).
+- `games/velha/rules` passa no typecheck e no lint estritos do Hub.
 
 ### Changed
 
