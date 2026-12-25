@@ -10,6 +10,7 @@ signal failed(message: String)
 const Palette := preload("res://shared/palette.gd")
 const Sounds := preload("res://shared/sounds.gd")
 const Effects := preload("res://shared/effects.gd")
+const Keyboard := preload("res://shared/keyboard.gd")
 
 const CLOCK := Vector2(92, 34)
 const LOW_MS := 20_000 # a clock below this warns
@@ -39,6 +40,7 @@ var _bold := FontVariation.new()
 var _feedback: Array[Tween] = [] # shakes, returns and the like, outside the main motion of a move
 var _sounds := Sounds.new()
 var _effects := Effects.new(self)
+var _keyboard := Keyboard.new(self)
 var _rest_at := 0 # ticks at which the last update is at rest on screen
 var _replayed := false # the match on screen ended before this table saw it
 var _match_ended := false # the last update ended the match
@@ -59,6 +61,7 @@ func _ready() -> void:
 	_bold.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 	add_child(_sounds)
 	add_child(_effects)
+	add_child(_keyboard)
 	get_viewport().size_changed.connect(_resize)
 	_resize()
 
@@ -120,6 +123,31 @@ func _still_shows() -> float:
 	return maxf(0.0, (_rest_at - Time.get_ticks_msec()) / 1000.0)
 
 
+## What may be chosen by keyboard now, as [{id, rect}] in table units: only what the server offers.
+func _key_targets() -> Array:
+	return []
+
+
+## Enter on the target `id`.
+func _key_choose(_id: Variant) -> void:
+	pass
+
+
+## Esc: what was chosen is let go.
+func _key_give_up() -> void:
+	pass
+
+
+## What the keys do now, when not the usual; "" for the usual.
+func _key_words() -> String:
+	return ""
+
+
+## What draws the sentences of this table (_draw_notice).
+func _notice_canvas() -> CanvasItem:
+	return null
+
+
 # --- messages -----------------------------------------------------------------
 
 ## How the loader hands over "table", "update" and "result": no message cuts the move still on screen. What comes
@@ -134,6 +162,7 @@ func take(message: Dictionary) -> void:
 		_deliver(message, 0)
 		return
 	_queued.append({"message": message, "at": Time.get_ticks_msec()})
+	_keyboard.sync()
 	# A table left far behind (two quick players) catches up at once.
 	if jump or _queued.filter(_is_step).size() > MOST_STEPS:
 		while not _queued.is_empty():
@@ -250,6 +279,7 @@ func apply_table(message: Dictionary) -> void:
 		_refresh(false)
 	elif is_node_ready():
 		_on_table_changed()
+	_keyboard.sync()
 
 
 func apply_rejected(message: Dictionary) -> void:
@@ -257,6 +287,7 @@ func apply_rejected(message: Dictionary) -> void:
 		return
 	_pending = false
 	_on_rejected()
+	_keyboard.sync()
 
 
 ## Each game shows its step here; the loader calls take().
@@ -279,6 +310,8 @@ func apply_result(message: Dictionary) -> void:
 	if not _legal.is_empty():
 		_legal.clear()
 		_refresh(false)
+	_keyboard.forget()
+	_keyboard.sync()
 	_play_end()
 
 
@@ -430,6 +463,7 @@ func _can_act() -> bool:
 func _emit_intent(move: Dictionary) -> void:
 	_pending = true
 	intent.emit(_seq, move.duplicate(true))
+	_keyboard.sync()
 
 
 ## Reports "animated" once the update has been on screen for this long.
@@ -437,6 +471,7 @@ func _settle_after(hold: float, seq: int) -> void:
 	_rest_at = Time.get_ticks_msec() + int(maxf(hold, 0.0) * 1000.0)
 	# The update that ends a match is reported only once its effect has had its time too; the table itself is at rest
 	# before that, and says how it ended while the effect runs.
+	_keyboard.sync() # the offer may have changed with this update
 	_match_ended = _turn_seats.is_empty() and not _replayed
 	var effect: float = Effects.LIFE["win"] + _end_pause() if _match_ended else 0.0
 	if hold > 0.0:
@@ -451,6 +486,7 @@ func _settle(round_id: int, seq: int, effect := 0.0) -> void:
 		return
 	_rest_at = mini(_rest_at, Time.get_ticks_msec()) # the timer may run a few ms ahead of the ticks
 	_on_settled()
+	_keyboard.sync()
 	_announce_turn()
 	if effect > 0.0:
 		get_tree().create_timer(effect).timeout.connect(_report.bind(round_id, seq))
@@ -517,6 +553,9 @@ func _stop_feedback() -> void:
 
 
 func _resize() -> void:
+	# A table on its way out, when a load and a resize share a frame.
+	if not is_inside_tree():
+		return
 	var canvas := get_viewport_rect().size
 	if canvas.x <= 0.0 or canvas.y <= 0.0:
 		return
@@ -531,13 +570,20 @@ func _resize() -> void:
 	_cancel_input()
 	_stop_feedback()
 	_refresh(false)
+	_keyboard.sync()
 
 
 ## Touch arrives as emulated mouse events.
 func _unhandled_input(event: InputEvent) -> void:
 	if not _accepts_input():
 		return
+	if event is InputEventKey:
+		if _keyboard.press(event):
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_keyboard.dismiss()
 		var at: Vector2 = (event.position - position) / scale.x
 		if event.pressed:
 			_press_at(at)
@@ -579,11 +625,13 @@ func _name_plate(canvas: CanvasItem, at: Vector2, text: String, on_turn: bool, s
 
 
 ## A sentence on the table for a moment; it moves nothing, so reduced motion keeps it. `canvas` is what draws it.
-func _notify(canvas: CanvasItem, text: String) -> void:
+func _notify(canvas: CanvasItem, text: String, seconds := NOTICE) -> void:
+	if canvas == null:
+		return
 	_notice = text
 	_notice_round += 1
 	canvas.queue_redraw()
-	get_tree().create_timer(NOTICE).timeout.connect(_unnotify.bind(canvas, _notice_round))
+	get_tree().create_timer(seconds).timeout.connect(_unnotify.bind(canvas, _notice_round))
 
 
 func _unnotify(canvas: CanvasItem, round_id: int) -> void:
@@ -595,9 +643,12 @@ func _unnotify(canvas: CanvasItem, round_id: int) -> void:
 func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
 	if _notice.is_empty():
 		return
-	var half := Vector2(_text_width(_notice, 19.0) / 2.0 + 14.0, 19.0)
+	var size := 19.0
+	while size > 13.0 and _text_width(_notice, size) > _design_size().x - 48.0:
+		size -= 1.0 # a long sentence keeps clear of the table's edges
+	var half := Vector2(_text_width(_notice, size) / 2.0 + 14.0, 19.0)
 	_panel(canvas, Rect2(at - half, half * 2.0), Color(Palette.INK, 0.92))
-	_text(canvas, at, _notice, 19.0, Palette.TEXT)
+	_text(canvas, at, _notice, size, Palette.TEXT)
 
 
 func _panel(canvas: CanvasItem, rect: Rect2, fill: Color, border := Color.TRANSPARENT, border_width := 0) -> void:
