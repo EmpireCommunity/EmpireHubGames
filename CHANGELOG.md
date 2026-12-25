@@ -17,6 +17,7 @@
 
 ### Changed
 
+- Pool, Bola 8: the Brazilian bar rule for fouls. A foul takes the lowest ball of the opponent off the table (new `removed` event) instead of giving the cue ball in hand; no rail and a soft break are no longer fouls.
 - Jogo web: a entrada é um script (`entry = index.js`) e a pasta `web/` não leva página `.html`; o Hub gera a do jogo.
 
 ### Added
