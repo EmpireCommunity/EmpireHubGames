@@ -114,6 +114,8 @@ func _far_first(side: String, count: int) -> Array:
 
 ## A tap while a step still waits behind the move on screen: heard, and the piece under it shakes, never silence.
 func _too_early(at: Vector2) -> void:
+	if _match_seat == null: # who only watches taps at nothing
+		return
 	_sounds.play("refused")
 	var square := Squares.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
 	if _reduced or not _nodes.has(square):
@@ -275,6 +277,17 @@ func _draw_sheet(canvas: CanvasItem, lines: Array, note: Array, framed: bool, be
 	if not small.is_empty():
 		_text(canvas, Vector2(left, sheet.position.y + sheet.size.y * 0.74), small, _fit(small, 15.0, room), Wood.INK, -1)
 	_text(canvas, Vector2(sheet.end.x - 14.0, sheet.get_center().y), time, 22.0 * beat, ink, 1)
+
+
+## A small round-cornered paper for a number: a slip this small would draw its shadow as a black square.
+func _chip(canvas: CanvasItem, rect: Rect2) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Wood.PAPER
+	box.set_corner_radius_all(roundi(rect.size.y * 0.4))
+	box.shadow_color = Color(0, 0, 0, 0.35)
+	box.shadow_size = 2
+	box.shadow_offset = Vector2(1.5, 1.5)
+	canvas.draw_style_box(box, rect)
 
 
 ## A sentence on a slip, for a moment.

@@ -1,6 +1,8 @@
 extends RefCounted
 ## Tests of the capote table; `runner` is run_tests.gd, for its checks and recorded shapes.
 
+const CardView := preload("res://shared/card_view.gd")
+
 
 static func run(runner: SceneTree) -> void:
 	var table: Node2D = load("res://capote/capote.tscn").instantiate()
@@ -66,4 +68,35 @@ static func hand_then_bids(runner: SceneTree) -> void:
 				return table._nodes[card].face_up < 1.0)
 			runner._check(table._buttons.size() == 4 and down.is_empty(), "no bid before the hand is up: %s" % str(down))
 		table.queue_free()
+	await runner.process_frame
+
+
+## While everyone bids at once no plate is framed; in turn, the one to act is.
+static func rims(runner: SceneTree) -> void:
+	var table: Node2D = load("res://capote/capote.tscn").instantiate()
+	runner.root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0, 1, 2], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	table.apply_update(runner._capote_update(1, "bid", [], null, {"bids": [0, 1], "play": []}))
+	var framed: Array = table._shown["players"].filter(func(player: Dictionary) -> bool: return table._rim(player).a > 0.0)
+	runner._check(framed.is_empty(), "no frame on those who all bid at once: %d" % framed.size())
+	table.apply_update(runner._capote_update(2, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h"]}))
+	runner._check(table._rim(table._player(0)).a > 0.0 and table._rim(table._player(1)).a == 0.0, "in play, the one on turn")
+	table.queue_free()
+	await runner.process_frame
+
+
+## In the square composition the raised hand stays under the words of your own line.
+static func raised_hand(runner: SceneTree) -> void:
+	var size_before: Vector2i = runner.root.size
+	runner.root.size = Vector2i(500, 500)
+	var table: Node2D = load("res://capote/capote.tscn").instantiate()
+	runner.root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	table.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h", "5h", "6c"]}))
+	var card: Node2D = table._nodes["2h"]
+	var top: float = card.position.y - CardView.size_of(card.width).y / 2.0
+	var words: float = table._metrics["mine"].get_center().y + 8.0
+	runner._check(top >= words, "the raised card starts under the words: %f, %f" % [top, words])
+	table.queue_free()
+	runner.root.size = size_before
 	await runner.process_frame

@@ -491,7 +491,12 @@ func _tick_clock(second: int, canvas: CanvasItem) -> void:
 
 ## A refused piece or tile goes back to where it was and shakes once.
 func _shake(node: Node2D, rest: Vector2, wait: float) -> void:
+	# One already shaking is left to it: a second shake would start from the displaced spot and leave it there.
+	var shaking: Tween = node.get_meta("shake") if node.has_meta("shake") else null
+	if shaking and shaking.is_running():
+		return
 	var tween := _feedback_tween(node)
+	node.set_meta("shake", tween)
 	tween.tween_interval(wait)
 	for offset: float in [-6.0, 6.0, -3.0, 0.0]:
 		tween.tween_property(node, "position", rest + Vector2(offset, 0), 0.04)
