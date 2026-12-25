@@ -1,6 +1,6 @@
 // A copy of the Hub's packages/shared-types/src/rules.ts, only to typecheck rules in this repository. The Hub's is the
 // real one: copy it again when it changes.
-// Rules module interface: docs/specs/002-playable-activity/contracts.md, section 3. The views of truco, chess, ludo, discard and capote: games.md.
+// What a game's rules offer the server. The guide explains each part: EmpireHubGamesDevelopment, docs/03-o-contrato.
 
 /** In the Hub, the list of installed ids. Here any game may be checked. */
 export type GameId = string;
