@@ -73,6 +73,8 @@ Para abrir a página de desenvolvimento, exporte, sirva a raiz do repositório c
 - Fonte das mesas: [Inter](https://github.com/rsms/inter), dos autores do projeto Inter (OFL 1.1); [licença](godot/fonts/License-inter.txt).
 - Lances de xadrez: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
 
+As capas (`games/<id>/cover.webp`) são renders próprios. Sinuca, damas, dominó e ludo: madeiras e linho do Poly Haven e dado de `2d/dice/thirdparty/dice-jameswhite` (CC0 1.0). Xadrez: peças `3d/games/thirdparty/polyhaven-chess-set` (CC0 1.0). Truco e capote: figuras de `2d/cards/thirdparty/english-pattern-diamond-courts`, de Dmitry Fomin (CC0 1.0). Duno: desenhada com as nossas cartas. As telas em `shots/` são capturas das mesas.
+
 ## Criar um jogo
 
 [`docs/como-criar-um-jogo.md`](docs/como-criar-um-jogo.md): as regras, a mesa em Godot, os testes e o que muda no Hub.
