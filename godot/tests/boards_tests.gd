@@ -324,8 +324,7 @@ static func _chosen_pieces(root: Node, check: Callable) -> void:
 	check.call(Pawn.head() > 0.0, "an unknown set is today's")
 	for id: String in Pawn.SETS:
 		Pawn.use(id)
-		var cell: Vector2 = Pawn.SETS[id]["size"]
-		check.call(load(Pawn.SETS[id]["art"]).get_width() == int(cell.x) * 4, "ludo %s has four colours" % id)
+		check.call(load(Pawn.SETS[id]["art"]).get_width() == int(Pawn.SIZE.x) * 4, "ludo %s has four colours" % id)
 	Pawn.use(Pawn.DEFAULT)
 	table.queue_free()
 	for id: String in Piece.SETS:
