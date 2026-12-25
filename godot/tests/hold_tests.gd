@@ -82,6 +82,10 @@ static func _board(root: Node, check: Callable) -> void:
 	table.take(_update(11, _chess(2), _moves(1, "e7", "e5", "p"), true))
 	table._capped(table._cap_round)
 	check.call(table._seq == 11, "past its time, the next step goes through: %d" % table._seq)
+	for seq: int in [12, 13, 14, 15]:
+		table._rest_at = Time.get_ticks_msec() + 60000
+		table.take(_update(seq, _chess(seq % 3), [], true))
+	check.call(table._seq == 15 and table._queued.is_empty(), "four steps behind, it catches up: %d" % table._seq)
 	table.queue_free()
 
 

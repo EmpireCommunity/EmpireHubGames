@@ -17,6 +17,7 @@ const LOW_MS := 20_000 # a clock below this warns
 const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 const LEAST_PIXELS := 13 # of any text, as the page counts them
 const NOTICE := 2.0 # seconds a sentence stays on the table
+const MOST_STEPS := 3 # steps that may wait behind the one on screen
 const END_SIZE := 34.0 # the words of the end effect (effects.gd)
 const END_LEAST := 24.0 # the banner shrinks this far to keep a name whole
 
@@ -133,7 +134,8 @@ func take(message: Dictionary) -> void:
 		_deliver(message, 0)
 		return
 	_queued.append({"message": message, "at": Time.get_ticks_msec()})
-	if jump:
+	# A table left far behind (two quick players) catches up at once.
+	if jump or _queued.filter(_is_step).size() > MOST_STEPS:
 		while not _queued.is_empty():
 			_deliver_next()
 	elif _queued.size() == 1:
@@ -194,7 +196,11 @@ func _capped(round_id: int) -> void:
 
 ## A step is waiting behind the one on screen: nothing is offered, and a tap is answered as too early.
 func _holding() -> bool:
-	return _queued.any(func(held: Dictionary) -> bool: return held["message"]["type"] == "update")
+	return _queued.any(_is_step)
+
+
+static func _is_step(held: Dictionary) -> bool:
+	return held["message"]["type"] == "update"
 
 
 ## The loader calls this ahead of each update: the effects of the last one stop, and a snapshot of a match already
