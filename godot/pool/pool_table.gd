@@ -1318,7 +1318,9 @@ func _asks(short := false) -> String:
 		var ask := "Cante a caçapa" if short else ("Bola na mão: cante a caçapa" if _can_place() else "Cante a caçapa: toque nela")
 		return ask + " (1 a 6)" if _keys and not short else ask
 	if _power > 0.0:
-		return "Força %d%%" % roundi(_power * 100.0) if short else "Força %d%%: solte ou tecle Enter" % roundi(_power * 100.0)
+		if short:
+			return "Força %d%%" % roundi(_power * 100.0)
+		return "Força %d%%: " % roundi(_power * 100.0) + ("solte ou tecle Enter" if _keys else "solte para tacar")
 	if _can_place():
 		return "Bola na mão" if short else "Bola na mão: arraste a branca (tecla B)" if _wide else "Bola na mão: arraste a branca"
 	if _again:
