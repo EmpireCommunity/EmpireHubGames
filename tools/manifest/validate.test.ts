@@ -34,7 +34,7 @@ name = Jogo da Velha
 version = 1.0.0
 active = true
 runtime = web
-entry = index.html
+entry = index.js
 categories = estrategia, tabuleiro
 description = Alinhe três marcas antes do adversário.
 cover = cover.webp
@@ -72,7 +72,7 @@ function game(files: Record<string, string | Buffer | null> = {}) {
   const all = {
     "game.ini": INI,
     "cover.webp": webp(),
-    "web/index.html": "<!doctype html>",
+    "web/index.js": "export {};",
     "rules/package.json": JSON.stringify(PACKAGE),
     "rules/src/index.ts": RULES,
     "rules/tsconfig.json": readFileSync(new URL("../../games/truco/rules/tsconfig.json", import.meta.url), "utf8"),
@@ -127,7 +127,9 @@ test("what the schema refuses", () => {
     ["licence = MIT", "licence = GPL-3.0", /game\.licence/],
     ["estrategia, tabuleiro", "estrategia, estrategia", /categories/],
     ["author = ", 'author = "a\\nb" #', /game\.author/],
-    ["entry = index.html", "entry = ../main.tscn", /game\.entry/],
+    ["entry = index.js", "entry = ../main.tscn", /game\.entry/],
+    ["entry = index.js", "entry = index.html", /game\.entry/],
+    ["entry = index.js", "entry = outro.js", /web\/outro\.js/],
     ["step_1 =", "step_2 =", /step_1/],
     ["min_players = 2", "min_players = 3", /não pode passar/],
     ["teams = false", "teams = true\nmin_x = 1", /min_x/],
@@ -162,6 +164,10 @@ test("the rules package is the template and nothing more", () => {
   assert.match(changed({ exports: "./evil.js" }), /\[exports\]/);
   assert.match(changed({ bin: { node: "x" } }), /\[bin\]/);
   assert.match(problems({ "rules/package.json": '{"__proto__":{"a":1}}' }), /\[__proto__\]/);
+});
+
+test("a web game sends no page of its own", () => {
+  for (const file of ["web/index.html", "web/sub/a.HTM", "web/b.xhtml"]) assert.match(problems({ [file]: "<script>" }), /Página não é permitida/, file);
 });
 
 test("a tsconfig of its own, or any file outside the list, is refused", () => {
