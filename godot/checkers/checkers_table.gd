@@ -55,6 +55,7 @@ var _dragged := false # the sent piece already stands at its destination
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _draw_reason := ""
 var _taken_squares: Array = [] # what a move shown without motion took, marked until the next update
+var _over_square := -1 # the square under a dragged piece, when a drop there plays or narrows
 
 
 func _ready() -> void:
@@ -126,6 +127,7 @@ func _set_visible_area(area: Rect2) -> void:
 
 func _cancel_input() -> void:
 	_press = {}
+	_over_square = -1
 	_auto_select()
 
 
@@ -428,6 +430,10 @@ func _draw_underlay() -> void:
 	var way: Array = offered["way"]
 	for i in range(1, _prefix.size()):
 		_ring(_underlay, _center(_prefix[i]), Wood.CHOICE)
+	if _over_square >= 0:
+		var cell: float = _metrics["cell"]
+		_underlay.draw_rect(Rect2(_center(_over_square) - Vector2.ONE * cell / 2.0, Vector2.ONE * cell),
+				Color(Wood.CHOICE, 0.45))
 	for square: int in way.slice(_prefix.size()) + offered["forks"]:
 		_underlay.draw_circle(_center(square), float(_metrics["cell"]) * DOT, Wood.CHOICE, true, -1.0, true)
 
@@ -480,6 +486,7 @@ func _draw_overlay() -> void:
 func _press_at(at: Vector2) -> void:
 	if not _press.is_empty():
 		_press = {}
+		_over_square = -1
 		_refresh(false)
 	if _holding():
 		_too_early(at)
@@ -525,6 +532,14 @@ func _drag_to(at: Vector2) -> void:
 	node.position = at
 	node.z_index = 10
 	node.lift = 1.0
+	# The finger hides the piece: the square it would go to lights up, as in chess.
+	var under := Geometry.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
+	var choice := PathChoice.drop(_legal, _prefix, under)
+	var plays: bool = choice.has("move") or (choice.has("prefix") and choice["prefix"] != _prefix)
+	var over := under if plays else -1
+	if over != _over_square:
+		_over_square = over
+		_underlay.queue_redraw()
 
 
 func _release_at(at: Vector2, canceled: bool) -> void:
@@ -532,6 +547,8 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 		return
 	var press := _press
 	_press = {}
+	_over_square = -1
+	_underlay.queue_redraw()
 	var square: int = press["square"]
 	var node: Node2D = _nodes[square]
 	if press["dragging"]:

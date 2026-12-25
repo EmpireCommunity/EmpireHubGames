@@ -19,6 +19,7 @@ static func run(root: Node, check: Callable) -> void:
 	_refused_with_a_capture(root, check)
 	_taken_clear_the_board(root, check)
 	_mode_lines_fit(root, check)
+	_lit_under_the_finger(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -279,3 +280,21 @@ static func _mode_lines_fit(root: Node, check: Callable) -> void:
 			check.call(fits and " ".join(lines.map(func(line: Array) -> String: return line[0])) == title,
 					"the mode's line fits the sheet: %s" % str(lines))
 		table.queue_free()
+
+
+## A dragged disc is under the finger: the square it would go to lights, and only one where a drop plays.
+static func _lit_under_the_finger(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	table.apply_update({"seq": 1, "animate": false, "events": [], "secret": {"view": null, "legal": [[18, 25], [18, 27]]},
+			"view": {"mode": "brasileira", "white": 0, "black": 1, "lastMove": null, "board": _board({18: "w", 63: "b"})}})
+	table._press_at(table._center(18))
+	table._drag_to(table._center(27))
+	check.call(table._over_square == 27, "the square under the finger lights: %d" % table._over_square)
+	table._drag_to(table._center(36))
+	check.call(table._over_square == -1, "one where the drop would not play does not: %d" % table._over_square)
+	table._drag_to(table._center(25))
+	table._release_at(table._center(25), true)
+	check.call(table._over_square == -1, "and nothing stays lit: %d" % table._over_square)
+	table.queue_free()
