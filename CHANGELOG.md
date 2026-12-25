@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Domino pairs on a phone: the three names spread over the width and are lettered smaller before they are cut, and
+  each team's names stand on two lines.
 - Card tables: a refused tap on a card still moving only flashes it, so that it comes to rest in its place.
 - No table cuts the move still on screen: what comes meanwhile waits for it, the turn and the clock included, and an
   early tap on a board shakes the piece.
