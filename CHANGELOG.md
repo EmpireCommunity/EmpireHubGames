@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `games/velha/rules` passa no typecheck e no lint estritos do Hub.
+
 ### Changed
 
 - Jogo web: a entrada é um script (`entry = index.js`) e a pasta `web/` não leva página `.html`; o Hub gera a do jogo.
