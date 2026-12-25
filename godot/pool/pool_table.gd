@@ -34,6 +34,9 @@ const LENS_ZOOM := 2.5
 const KEY_POWER := 0.02
 const FACE_UP_SECONDS := 0.35
 const RESPOT_SECONDS := 0.35 # a ball put back fades in where it goes
+# The rules give the next player this much more time (REMOVAL_MS in rules.ts): change both together.
+const MARK_SECONDS := 0.6 # the ring says which ball a foul takes off
+const CARRY_SECONDS := 0.7 # then it is lifted to its strip, or fades with reduced motion
 const KEY_STEP := 10.0 # sim units a press of an arrow moves the cue ball in hand
 const KEY_SPIN := 0.1
 const PULSE_MS := 2000
@@ -78,6 +81,9 @@ var _before := {} # the view before the shot being shown: the strip fills as the
 var _hud_down := -1 # how many balls of that shot the strip already counts
 var _tie := -1 # the seat drawn to play the decider, until the next shot
 var _potted: Array = [] # what the last shot dropped
+var _removed := {} # the ball the last step's foul took off: {seat, n, at}
+var _leaving: Node2D # that ball, while it is taken off
+var _taking := false # it has not left yet: nothing is offered and no turn is told
 var _again := false # this person dropped a ball and keeps the table
 var _keys := false # this person plays by keyboard: the pockets are numbered
 var _placing := false # the arrows move the cue ball in hand
@@ -263,7 +269,9 @@ func apply_update(message: Dictionary) -> void:
 		_foul = {}
 		_tie = -1
 		_potted = []
+		_removed = {}
 	if not message["events"].is_empty():
+		_removed = Model.removed(message["events"])
 		_foul = Model.foul(message["events"])
 		_tie = Model.tiebreak(message["events"])
 		_potted = []
@@ -287,6 +295,9 @@ func apply_update(message: Dictionary) -> void:
 	_play = {}
 	_settle_round += 1
 	_sounds.hush() # a shot cut short stops being heard
+	if is_instance_valid(_leaving):
+		_leaving.queue_free()
+	_taking = false
 	_lens.close()
 	var legal: Dictionary = secret.get("legal", {})
 	_legal = [legal] if not legal.is_empty() and (legal["shot"] or legal["place"]) else []
@@ -305,19 +316,12 @@ func apply_update(message: Dictionary) -> void:
 	_painter.mode = _view["mode"]
 	_painter.queue_redraw()
 
-	if not shot.is_empty() and message["animate"] and not _reduced:
+	# With reduced motion too: in a game the motion is the information, so only what decorates goes (T-245).
+	if not shot.is_empty() and message["animate"]:
 		_start_play(shot, mine)
 		return
-	if not shot.is_empty() and message["animate"]:
-		_sounds.play("strike") # reduced motion: the shot is heard once, and what dropped
-		for track: Dictionary in shot["tracks"]:
-			if track["pocket"] < 0:
-				continue
-			if track["n"] == 0:
-				_sounds.play("pocket", STRIKE_MS / 1000.0)
-			else:
-				_ring(track["n"], track["pocket"])
-		_show_gain()
+	# A time out takes a ball off too, with no shot.
+	var gone := _detach_removed() if message["animate"] and not message["events"].is_empty() else null
 	_rest_balls()
 	for n: int in _balls:
 		_balls[n].face_up(0.0) # an update may cut a shot short
@@ -325,12 +329,14 @@ func apply_update(message: Dictionary) -> void:
 	_redraw()
 	var hold := 0.0
 	# Somebody else's ball in hand: the cue ball travels to where it was put.
-	if message["animate"] and not _reduced and not mine and cue_on_screen.is_finite() \
+	if message["animate"] and not mine and cue_on_screen.is_finite() \
 			and cue_on_screen.distance_to(_balls[0].position) > 1.0 and _legal.is_empty():
 		var to: Vector2 = _balls[0].position
 		_balls[0].position = cue_on_screen
 		_feedback_tween(_balls[0]).tween_property(_balls[0], "position", to, PLACE_SECONDS)
 		hold = PLACE_SECONDS
+	if gone:
+		hold = _carry_off(gone)
 	_settle_after(hold, _seq)
 
 
@@ -513,9 +519,13 @@ func _start_play(shot: Dictionary, mine: bool) -> void:
 	for n: int in tracks:
 		if not n in numbers:
 			numbers.append(n) # potted in this shot
+	# The ball the foul takes off leaves only after all is still: until then it is on the table.
+	if not _removed.is_empty() and not _removed["n"] in numbers:
+		numbers.append(_removed["n"])
 	_keep_balls(numbers)
 	for n: int in _balls:
-		var at: Vector2 = Tracks.sample(tracks[n]["keys"], 0.0) if tracks.has(n) else _view["balls"][n]
+		var at: Vector2 = Tracks.sample(tracks[n]["keys"], 0.0) if tracks.has(n) else \
+				_view["balls"].get(n, _removed.get("at", Vector2.ZERO))
 		_balls[n].position = _to_design * at
 	var leaving := Tracks.departure(tracks[0]["keys"]) if tracks.has(0) else Vector2.ZERO
 	_play = {
@@ -576,7 +586,56 @@ func _ring(_n: int, _pocket: int) -> void:
 	_sounds.play("pocket")
 
 
+## The node of the ball a foul took off, taken out of the table's own; null when there is none to show.
+func _detach_removed() -> Node2D:
+	if _removed.is_empty() or not _balls.has(_removed["n"]):
+		return null
+	var node: Node2D = _balls[_removed["n"]]
+	_balls.erase(_removed["n"])
+	node.position = _to_design * _removed["at"]
+	_taking = true
+	return node
+
+
+## Takes the ball off: a brick ring says which, then it is lifted into its strip; with reduced motion it fades where it
+## lies. Returns how long it takes.
+func _carry_off(node: Node2D) -> float:
+	_leaving = node
+	var radius := Table.ball_radius(_wide)
+	var ring := Node2D.new()
+	ring.draw.connect(func() -> void: ring.draw_arc(Vector2.ZERO, radius * 1.5, 0.0, TAU, 40, Wood.BRICK, 3.0, true))
+	node.add_child(ring)
+	node.z_index = 1 # over the strip it flies into
+	var tween := node.create_tween()
+	tween.tween_interval(MARK_SECONDS)
+	var to := _hud.spot(_removed["n"])
+	if _reduced or not to.is_finite():
+		tween.tween_property(node, "modulate:a", 0.0, CARRY_SECONDS)
+	else:
+		tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(node, "scale", Vector2.ONE * 1.6, CARRY_SECONDS * 0.3)
+		tween.tween_property(node, "position", to - _ball_layer.position, CARRY_SECONDS * 0.7)
+		tween.parallel().tween_property(node, "scale", Vector2.ONE * 0.6 * Hud.RADIUS / radius, CARRY_SECONDS * 0.7)
+	tween.tween_callback(_taken)
+	tween.tween_callback(node.queue_free)
+	_sounds.play("capture", MARK_SECONDS)
+	return MARK_SECONDS + CARRY_SECONDS
+
+
+## The ball has left: the controls and the turn come.
+func _taken() -> void:
+	_taking = false
+	_fill_hud()
+	_redraw()
+
+
 func _finish_play() -> void:
+	# A long frame may jump past a drop: the ball is still heard falling, once.
+	for n: int in _play["tracks"]:
+		var pocket: int = _play["tracks"][n]["pocket"]
+		if pocket >= 0 and n != 0 and not _play["dropped"].has(n):
+			_ring(n, pocket)
+	var gone := _detach_removed()
 	var ends := {}
 	for n: int in _balls:
 		if _balls[n].visible:
@@ -588,8 +647,9 @@ func _finish_play() -> void:
 	_fade_respotted(ends)
 	_show_gain()
 	_fill_hud()
+	var hold := _carry_off(gone) if gone else 0.0 # after _fill_hud: it flies to the strip as it is now
 	_redraw()
-	_settle_after(0.0, _seq) # the shared table holds "animated" for the end effect of a match
+	_settle_after(hold, _seq) # the shared table holds "animated" for the end effect of a match
 	if not _result.is_empty():
 		_play_end()
 
@@ -603,9 +663,8 @@ func _fade_respotted(ends: Dictionary) -> void:
 		if ends.has(n) and ends[n].distance_to(ball.position) <= 2.0:
 			continue
 		placed = true
-		if not _reduced:
-			ball.modulate.a = 0.0
-			_feedback_tween(ball).tween_property(ball, "modulate:a", 1.0, RESPOT_SECONDS)
+		ball.modulate.a = 0.0
+		_feedback_tween(ball).tween_property(ball, "modulate:a", 1.0, RESPOT_SECONDS)
 	if placed:
 		_sounds.play("piece")
 
@@ -700,7 +759,7 @@ func _risky() -> Array:
 
 ## Whose turn it is is told when the balls rest, not while they roll.
 func _turn_border(seat: int) -> Color:
-	return Wood.CHOICE if not _finished and _play.is_empty() and _turn_seats.has(seat) else Color.TRANSPARENT
+	return Wood.CHOICE if not _finished and _play.is_empty() and not _taking and _turn_seats.has(seat) else Color.TRANSPARENT
 
 
 ## Names are user input: plain text, on one line, shortened to the width.
@@ -721,7 +780,7 @@ func _player_name(seat: int, width: float, size := _panel_size(14.0)) -> String:
 
 ## This person has a shot to play and the table is still.
 func _my_turn() -> bool:
-	return not _legal.is_empty() and _legal[0]["shot"] and _play.is_empty()
+	return not _legal.is_empty() and _legal[0]["shot"] and _play.is_empty() and not _taking
 
 
 func _can_place() -> bool:
@@ -823,14 +882,10 @@ func _finger(control: Rect2) -> Rect2:
 
 
 func _press_at(at: Vector2) -> void:
-	if _holding() and _legal.is_empty():
-		_too_early()
-		return
-	if not _play.is_empty():
-		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
-		if not _legal.is_empty():
-			_sounds.hush()
-			_finish_play()
+	# A tap never ends the roll, for anyone (T-245): it is swallowed, and only one on the controls is answered.
+	if not _play.is_empty() or _taking or (_holding() and _legal.is_empty()):
+		if _on_controls(at):
+			_too_early()
 		return
 	if not _my_turn() or not _can_act():
 		return
@@ -872,6 +927,12 @@ func _press_at(at: Vector2) -> void:
 		_trail = [[Time.get_ticks_msec(), _angle]]
 		_look(at)
 	_redraw()
+
+
+## The bar, the two arrows and the spin button, where a finger means to do something.
+func _on_controls(at: Vector2) -> bool:
+	return _metrics["bar"].grow(6.0).has_point(at) or _finger(_metrics["left"]).has_point(at) \
+			or _finger(_metrics["right"]).has_point(at) or at.distance_to(_metrics["spin"]) <= _metrics["spin_radius"] + 8.0
 
 
 func _hold_arrow(way: String, step: int) -> void:
@@ -1008,7 +1069,7 @@ func _magnify(finger: Vector2, point: Vector2) -> void:
 
 ## With nothing for this person to do, the narrow table takes the middle; it moves only while the balls rest.
 func _centre() -> void:
-	if not _play.is_empty():
+	if not _play.is_empty() or _taking: # the ball flies to where the strip is now
 		return
 	var to := CENTRE if not _wide and not _view.is_empty() and (_finished or _legal.is_empty()) else 0.0
 	if to == _shift_to:
@@ -1048,7 +1109,7 @@ func _draw_under() -> void:
 	_draw_ball_on()
 	if not _my_turn():
 		# What the other seat called is shown to everyone, aiming and while the shot rolls.
-		var called: int = _play.get("called", -1) if not _play.is_empty() else _live.shown.get("pocket", -1)
+		var called: int = _play.get("called", -1) if not _play.is_empty() else _theirs().get("pocket", -1)
 		if called >= 0:
 			_draw_called(called)
 		return
@@ -1145,7 +1206,7 @@ func _draw_over() -> void:
 			_over.draw_arc(cue, radius + 9.0, 0.0, TAU, 32, INVALID, 3.0, true)
 		if _drag != "place" and not _placing:
 			_draw_cue(cue, _angle, 8.0 + _power * 90.0)
-	elif not _live.shown.is_empty():
+	elif not _theirs().is_empty():
 		_draw_other_aim(_live.shown["angle"], _live.shown["power"])
 	for n: int in _risky():
 		if _view["balls"].has(n):
@@ -1155,9 +1216,14 @@ func _draw_over() -> void:
 		_draw_controls()
 		if _keys and _must_call():
 			_draw_pocket_keys()
-	elif not _live.shown.is_empty() and _play.is_empty():
+	elif not _theirs().is_empty() and _play.is_empty():
 		_draw_other_spin(_live.shown["spin"])
 	_draw_status()
+
+
+## The other seat's aim as this screen shows it: theirs may arrive before the ball taken off has left here.
+func _theirs() -> Dictionary:
+	return {} if _taking else _live.shown
 
 
 ## Where the other seat is aiming: their cue, pulled as far as their power, and the line to the first contact.
@@ -1213,6 +1279,9 @@ func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
 	var half := func(along: float) -> float: return (2.5 + 4.0 * along / 500.0) * unit
 	var spot := func(along: float, across: float) -> Vector2:
 		return tip + back * along * unit + side * across * half.call(along)
+	var smooth := Wood.pixel(_over)
+	var soft := Wood.Ramps.new() # the shadow's, drawn under the rod
+	var sides := Wood.Ramps.new() # the rod's, over all its bands
 	for layer: Array in [[1.9, 0.10], [1.0, 0.24]]:
 		var near: float = half.call(0.0) * layer[0]
 		var far: float = half.call(500.0) * layer[0]
@@ -1220,16 +1289,25 @@ func _draw_cue(ball: Vector2, angle: float, gap: float) -> void:
 		var to := tip + back * 500.0 * unit + Vector2(20, 32) * unit
 		_over.draw_colored_polygon(PackedVector2Array([from + side * near, to + side * far, to - side * far,
 				from - side * near]), Color(0, 0, 0, layer[1]))
+		for edge: float in [1.0, -1.0]:
+			soft.add(PackedVector2Array([from + side * near * edge, to + side * far * edge]),
+					from.lerp(to, 0.5), Color(0, 0, 0, layer[1]), smooth)
+	soft.draw(_over)
 	var part := func(from: float, to: float, colour: Color) -> void:
 		# A round rod: dark under, the colour in the middle, a shine towards the light.
 		for band: Array in [[-1.0, 1.0, colour.darkened(0.42)], [-0.45, 1.0, colour], [0.25, 0.62, colour.lightened(0.38)]]:
 			_over.draw_colored_polygon(PackedVector2Array([spot.call(from, band[1]), spot.call(to, band[1]),
 					spot.call(to, band[0]), spot.call(from, band[0])]), band[2])
+			# Each band's two long sides, or the thin ones break into dashes.
+			for edge: float in [band[0], band[1]]:
+				sides.add(PackedVector2Array([spot.call(from, edge), spot.call(to, edge)]),
+						spot.call((from + to) / 2.0, (band[0] + band[1]) / 2.0), band[2], smooth)
 	part.call(0.0, 7.0, Color("5ec8e5"))
 	part.call(7.0, 20.0, Color("f4effa"))
 	part.call(20.0, 320.0, MAPLE)
 	part.call(320.0, 332.0, Color("c9a35a"))
 	part.call(332.0, 500.0, BUTT)
+	sides.draw(_over)
 
 
 func _draw_controls() -> void:
@@ -1302,13 +1380,18 @@ func _news() -> String:
 		var who := "você sai" if _is_you(_tie) else "%s sai" % _player_name(_tie, 110.0, 14.0)
 		return "Empate: a bola 7 decide. Sorteio: %s" % who
 	if not _foul.is_empty():
-		return Modes.foul_line(_foul["code"], "" if _is_you(_foul["seat"]) else _player_name(_foul["seat"], 110.0, 14.0))
-	return Modes.potted(_potted) if _reduced else ""
+		var line := Modes.foul_line(_foul["code"],
+				"" if _is_you(_foul["seat"]) else _player_name(_foul["seat"], 110.0, 14.0), _view.get("mode", ""))
+		if _removed.is_empty():
+			return line
+		return "%s. %s" % [line, Modes.removed_line(_removed["n"],
+				"" if _is_you(_removed["seat"]) else _player_name(_removed["seat"], 90.0, 14.0))]
+	return Modes.potted(_potted) if _reduced and _play.is_empty() else ""
 
 
 ## What is asked now, or whose turn it is. short: the words for a line shared with the news.
 func _asks(short := false) -> String:
-	if _finished or not _play.is_empty():
+	if _finished or not _play.is_empty() or _taking:
 		return ""
 	if not _my_turn():
 		if _turn_seats.is_empty() or _turn_seats[0] == _your_seat:

@@ -55,6 +55,7 @@ var _dragged := false # the sent piece already stands at its destination
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _draw_reason := ""
 var _taken_squares: Array = [] # what a move shown without motion took, marked until the next update
+var _landings: Array = [] # and the squares it came down on between its two ends
 var _over_square := -1 # the square under a dragged piece, when a drop there plays or narrows
 
 
@@ -192,6 +193,7 @@ func apply_update(message: Dictionary) -> void:
 	var duration := _sync_pieces(move if moving else {}, arrived)
 	_busy = duration > 0.0
 	_taken_squares = [] if moving or move.is_empty() else move["captured"]
+	_landings = [] if moving or move.is_empty() else move["path"].slice(1, -1)
 	_auto_select()
 	_redraw()
 	if message["animate"] and not move.is_empty():
@@ -426,6 +428,8 @@ func _draw_underlay() -> void:
 	if not _view["last"].is_empty():
 		for square: int in [_view["last"][0], _view["last"][-1]]:
 			_ring(_underlay, _center(square), LAST)
+	for square: int in _landings:
+		_underlay.draw_circle(_center(square), float(_metrics["cell"]) * DOT, LAST, true, -1.0, true)
 	for square: int in _taken_squares:
 		_cross_out(_underlay, _center(square))
 	# A move sent and not yet answered keeps its square and where it goes.
