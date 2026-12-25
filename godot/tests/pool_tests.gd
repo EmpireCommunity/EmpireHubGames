@@ -166,6 +166,25 @@ static func _ball_taken_off(root: Node, check: Callable) -> void:
 		check.call(table._news() == "Sua falta: caiu bola do adversário. A 11 de Leo saiu", "the line: " + table._news())
 		table.queue_free()
 
+	# Whoever plays next gets the controls only once the ball has left.
+	var next: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(next)
+	next.apply_table({"yourSeat": 1, "turnSeats": [1], "seats": [{"seat": 0, "name": "Ana", "connected": true}]})
+	var still := {"mode": "bola-8", "ballInHand": null, "scores": [], "fouls": [], "groups": [],
+			"balls": [{"n": 0, "x": 450, "y": 500}, {"n": 8, "x": 900, "y": 500}, {"n": 3, "x": 1200, "y": 300}]}
+	var step := {"v": 1, "type": "update", "seq": 1, "view": still, "events": [], "animate": false, "secret": null}
+	next.apply_update(Messages.parse(JSON.stringify(step)))
+	step.merge({"seq": 2, "animate": true, "view": still.merged({"balls": still["balls"].slice(0, 2)}, true),
+			"events": [{"type": "foul", "seat": 0, "code": "no_contact"},
+					{"type": "removed", "seat": 1, "n": 3, "x": 1200, "y": 300}],
+			"secret": {"seq": 2, "view": null,
+					"legal": {"shot": true, "place": false, "targets": [8], "mustCallPocket": false}}}, true)
+	next.apply_update(Messages.parse(JSON.stringify(step)))
+	check.call(not next._my_turn() and next._asks() == "", "the controls wait for the ball to leave")
+	next._taken()
+	check.call(next._my_turn() and next._asks() != "", "and then they come: " + next._asks())
+	next.queue_free()
+
 	# A time out, with no shot, takes one too; who arrives late only reads it.
 	for animate: bool in [true, false]:
 		var table: Node2D = load("res://pool/pool.tscn").instantiate()

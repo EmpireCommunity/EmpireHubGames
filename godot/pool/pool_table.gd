@@ -82,6 +82,7 @@ var _tie := -1 # the seat drawn to play the decider, until the next shot
 var _potted: Array = [] # what the last shot dropped
 var _removed := {} # the ball the last step's foul took off: {seat, n, at}
 var _leaving: Node2D # that ball, while it is taken off
+var _taking := false # it has not left yet: nothing is offered and no turn is told
 var _again := false # this person dropped a ball and keeps the table
 var _keys := false # this person plays by keyboard: the pockets are numbered
 var _placing := false # the arrows move the cue ball in hand
@@ -295,6 +296,7 @@ func apply_update(message: Dictionary) -> void:
 	_sounds.hush() # a shot cut short stops being heard
 	if is_instance_valid(_leaving):
 		_leaving.queue_free()
+	_taking = false
 	_lens.close()
 	var legal: Dictionary = secret.get("legal", {})
 	_legal = [legal] if not legal.is_empty() and (legal["shot"] or legal["place"]) else []
@@ -590,6 +592,7 @@ func _detach_removed() -> Node2D:
 	var node: Node2D = _balls[_removed["n"]]
 	_balls.erase(_removed["n"])
 	node.position = _to_design * _removed["at"]
+	_taking = true
 	return node
 
 
@@ -612,9 +615,17 @@ func _carry_off(node: Node2D) -> float:
 		tween.tween_property(node, "scale", Vector2.ONE * 1.6, CARRY_SECONDS * 0.3)
 		tween.tween_property(node, "position", to - _ball_layer.position, CARRY_SECONDS * 0.7)
 		tween.parallel().tween_property(node, "scale", Vector2.ONE * 0.6 * Hud.RADIUS / radius, CARRY_SECONDS * 0.7)
+	tween.tween_callback(_taken)
 	tween.tween_callback(node.queue_free)
 	_sounds.play("capture", MARK_SECONDS)
 	return MARK_SECONDS + CARRY_SECONDS
+
+
+## The ball has left: the controls and the turn come.
+func _taken() -> void:
+	_taking = false
+	_fill_hud()
+	_redraw()
 
 
 func _finish_play() -> void:
@@ -742,7 +753,7 @@ func _risky() -> Array:
 
 ## Whose turn it is is told when the balls rest, not while they roll.
 func _turn_border(seat: int) -> Color:
-	return Wood.CHOICE if not _finished and _play.is_empty() and _turn_seats.has(seat) else Color.TRANSPARENT
+	return Wood.CHOICE if not _finished and _play.is_empty() and not _taking and _turn_seats.has(seat) else Color.TRANSPARENT
 
 
 ## Names are user input: plain text, on one line, shortened to the width.
@@ -763,7 +774,7 @@ func _player_name(seat: int, width: float, size := _panel_size(14.0)) -> String:
 
 ## This person has a shot to play and the table is still.
 func _my_turn() -> bool:
-	return not _legal.is_empty() and _legal[0]["shot"] and _play.is_empty()
+	return not _legal.is_empty() and _legal[0]["shot"] and _play.is_empty() and not _taking
 
 
 func _can_place() -> bool:
@@ -865,7 +876,7 @@ func _finger(control: Rect2) -> Rect2:
 
 
 func _press_at(at: Vector2) -> void:
-	if _holding() and _legal.is_empty():
+	if (_holding() and _legal.is_empty()) or (_taking and not _legal.is_empty()):
 		_too_early()
 		return
 	if not _play.is_empty():
@@ -1050,7 +1061,7 @@ func _magnify(finger: Vector2, point: Vector2) -> void:
 
 ## With nothing for this person to do, the narrow table takes the middle; it moves only while the balls rest.
 func _centre() -> void:
-	if not _play.is_empty():
+	if not _play.is_empty() or _taking: # the ball flies to where the strip is now
 		return
 	var to := CENTRE if not _wide and not _view.is_empty() and (_finished or _legal.is_empty()) else 0.0
 	if to == _shift_to:
@@ -1355,7 +1366,7 @@ func _news() -> String:
 
 ## What is asked now, or whose turn it is. short: the words for a line shared with the news.
 func _asks(short := false) -> String:
-	if _finished or not _play.is_empty():
+	if _finished or not _play.is_empty() or _taking:
 		return ""
 	if not _my_turn():
 		if _turn_seats.is_empty() or _turn_seats[0] == _your_seat:
