@@ -41,6 +41,16 @@ static func run(root: Node, check: Callable) -> void:
 				{"v": 1, "type": "update", "seq": seq, "view": view, "events": [shot], "secret": null, "animate": true})))
 	table.take({"type": "result", "result": {"reason": "score", "seats": [{"seat": 0, "outcome": "win"}]}})
 	table._press_at(Vector2.ZERO)
+	var heard: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+	var seat: Variant = table._match_seat
+	table._sounds.volume = 0.5
+	table._match_seat = null
+	table._too_early()
+	check.call(heard.is_empty(), "who only watches gets no refusal")
+	table._match_seat = seat
+	table._too_early()
+	check.call(heard.has("refused"), "a player is answered: %s" % str(heard))
 	check.call(table._seq == 4 and not table._play.is_empty(), "the running shot is not cut")
 	table._finish_play()
 	table._release()

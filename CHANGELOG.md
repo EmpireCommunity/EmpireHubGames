@@ -65,6 +65,8 @@
 
 - Capote with six on a phone: the trick's cards are a quarter wider, no plate is framed while all bid at once, and
   your hand rises higher on your turn.
+- Pool under a finger: dragging anywhere turns the line round the cue ball (a tap still points), lifting the finger
+  moves nothing, a held arrow keeps turning, and the turn outline waits for the balls to rest.
 - Ludo on the wooden table: a printed board in a walnut frame, the classic pawns with a sign on the head, a die that
   rolls onto the server's face, every word on paper and the shared end.
 - Chess and checkers on the wooden table: maple and walnut boards, baked pieces, the taken ones beside the board, paper
