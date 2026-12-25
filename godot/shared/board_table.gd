@@ -259,7 +259,11 @@ func _draw_sheet(canvas: CanvasItem, lines: Array, note: Array, framed: bool, be
 	var ink: Color = Wood.BRICK if not note.is_empty() and note[1] else Wood.INK
 	var rows := [[lines[0], 20.0, Wood.INK], [time, 22.0 * beat, ink], [small, 14.0, Wood.INK]].filter(
 			func(row: Array) -> bool: return row[0] != "")
-	if _wide: # as high as its words, its foot where it is
+	if _wide: # a narrow column, as high as its words, its foot where it is
+		var broken: Array = []
+		for row: Array in rows:
+			broken.append_array(_wrapped(row, sheet.size.x - 10.0))
+		rows = broken
 		var high := 24.0 * rows.size() + 20.0
 		sheet = Rect2(sheet.position.x, sheet.end.y - high, sheet.size.x, high)
 	Wood.slip(canvas, sheet)
@@ -268,7 +272,7 @@ func _draw_sheet(canvas: CanvasItem, lines: Array, note: Array, framed: bool, be
 	if _wide: # a column: one thing under another, centred as a whole
 		for i in rows.size():
 			var at := sheet.get_center() + Vector2(0, (i - (rows.size() - 1) / 2.0) * 24.0)
-			_text(canvas, at, rows[i][0], _fit(rows[i][0], rows[i][1], sheet.size.x - 10.0), rows[i][2])
+			_text(canvas, at, rows[i][0], rows[i][1], rows[i][2])
 		return
 	var left := sheet.position.x + 12.0
 	var room := sheet.size.x - 36.0 - (0.0 if time.is_empty() else _text_width(time, 22.0))
@@ -277,6 +281,22 @@ func _draw_sheet(canvas: CanvasItem, lines: Array, note: Array, framed: bool, be
 	if not small.is_empty():
 		_text(canvas, Vector2(left, sheet.position.y + sheet.size.y * 0.74), small, _fit(small, 15.0, room), Wood.INK, -1)
 	_text(canvas, Vector2(sheet.end.x - 14.0, sheet.get_center().y), time, 22.0 * beat, ink, 1)
+
+
+## `row` ([text, size, ink]) as lines that fit `width`: shrunk if that is enough, else broken between words.
+func _wrapped(row: Array, width: float) -> Array:
+	var size := _fit(row[0], row[1], width)
+	var lines: Array = []
+	var line := ""
+	for word: String in row[0].split(" "):
+		var longer := word if line.is_empty() else line + " " + word
+		if not line.is_empty() and _text_width(longer, size) > width:
+			lines.append([line, size, row[2]])
+			line = word
+		else:
+			line = longer
+	lines.append([line, size, row[2]])
+	return lines
 
 
 ## A small round-cornered paper for a number: a slip this small would draw its shadow as a black square.

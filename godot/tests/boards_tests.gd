@@ -15,6 +15,11 @@ static func run(root: Node, check: Callable) -> void:
 	_ludo_tap(root, check)
 	_at_rest_before_reported(root, check)
 	_ludo_end(root, check)
+	_refused_in_check(root, check)
+	_refused_with_a_capture(root, check)
+	_taken_clear_the_board(root, check)
+	_mode_lines_fit(root, check)
+	_lit_under_the_finger(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -195,4 +200,108 @@ static func _ludo_centre(root: Node, check: Callable) -> void:
 				at = Vector2(15.0 - at.y, at.x) # back to the left triangle: corners (6, 6), (6, 9), (7.5, 7.5)
 			var clear := minf(at.x - 6.0, (7.5 - at.x - absf(at.y - 7.5)) / sqrt(2.0))
 			check.call(clear >= table.ARRIVED - 0.001, "colour %d, pawn %d keeps to its triangle: %f" % [colour, pawn, clear])
+	table.queue_free()
+
+
+static func _tap_square(table: Node2D, square: int) -> void:
+	table._press_at(table._center(square))
+	table._release_at(table._center(square), false)
+
+
+static func _drop_on(table: Node2D, from: int, to: int) -> void:
+	table._press_at(table._center(from))
+	table._drag_to(table._center(to))
+	table._release_at(table._center(to), false)
+
+
+## In check, a square the chosen piece may not go to is answered with the reason, tapped or dropped on.
+static func _refused_in_check(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "xadrez", "white": 0, "black": 1, "board": "....r..k" + ".".repeat(48) + "....K...",
+			"check": "e1", "last": null, "captured": {"white": "", "black": ""}}
+	table.apply_update({"seq": 1, "animate": false, "events": [], "view": view,
+			"secret": {"view": null, "legal": ["e1d1", "e1f1"]}})
+	table._notice = "" # the greeting of a new board
+	_drop_on(table, 4, 4)
+	check.call(table._notice == "", "a piece put back where it was says nothing: %s" % table._notice)
+	_tap_square(table, 12)
+	check.call(table._notice == "Seu rei está em xeque", "a tap on a refused square says why: %s" % table._notice)
+	table._notice = ""
+	_drop_on(table, 4, 12)
+	check.call(table._notice == "Seu rei está em xeque", "so does a drop: %s" % table._notice)
+	table.queue_free()
+
+
+## With a capture to make, the refusal says so; when it takes two, it says two, as a piece taking one is refused too.
+static func _refused_with_a_capture(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "brasileira", "white": 0, "black": 1, "lastMove": null,
+			"board": _board({0: "w", 18: "w", 27: "b", 45: "b", 63: "b"})}
+	var update := {"seq": 1, "animate": false, "events": [], "view": view,
+			"secret": {"view": null, "legal": [[18, 36, 54]]}}
+	table.apply_update(update)
+	# 36 is the first of the two landings: the most natural drag there.
+	for attempt: Callable in [_tap_square.bind(table, 25), _drop_on.bind(table, 18, 25), _drop_on.bind(table, 18, 36),
+			_tap_square.bind(table, 0)]:
+		table._notice = ""
+		attempt.call()
+		check.call(table._notice == "Capturar 2 peças é obrigatório", "a refusal says how many: %s" % table._notice)
+	table.apply_update(update.merged({"seq": 2, "secret": {"view": null, "legal": [[18, 36]]}}, true))
+	_tap_square(table, 25)
+	check.call(table._notice == "Você precisa capturar", "one capture: %s" % table._notice)
+	table.queue_free()
+
+
+## Upright, the queen taken (the tallest picture, 121 px over its foot at 136 px a square) stays off the board's lip.
+static func _taken_clear_the_board(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://chess/chess.tscn").instantiate()
+	root.add_child(table)
+	table._wide = false
+	table._design_size()
+	var metrics: Dictionary = table._metrics
+	var lip: float = metrics["origin"].y + metrics["cell"] * (8.0 + metrics["rim"])
+	var head: float = table._pile_spot("b", 0).y - 121.0 * metrics["icon"] / 136.0
+	check.call(head >= lip, "a taken queen at the foot clears the board: %.1f over %.1f" % [head, lip])
+	table.queue_free()
+
+
+## On a phone lying down the sheet is narrow: a mode's line goes over two or three, whole, never past the paper.
+static func _mode_lines_fit(root: Node, check: Callable) -> void:
+	for scene: String in ["res://chess/chess.tscn", "res://checkers/checkers.tscn"]:
+		var table: Node2D = load(scene).instantiate()
+		root.add_child(table)
+		table.scale = Vector2.ONE * 0.765 # 844 x 390
+		var width: float = table.WIDE["sheet"].size.x - 10.0
+		for title: String in table.TITLES.values():
+			var lines: Array = table._wrapped([title, 14.0, Color.BLACK], width)
+			var fits := lines.all(func(line: Array) -> bool: return table._text_width(line[0], line[1]) <= width)
+			check.call(fits and " ".join(lines.map(func(line: Array) -> String: return line[0])) == title,
+					"the mode's line fits the sheet: %s" % str(lines))
+		table.queue_free()
+
+
+## A dragged disc is under the finger: the square it would go to lights, and only one where a drop plays.
+static func _lit_under_the_finger(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var update := {"seq": 1, "animate": false, "events": [], "secret": {"view": null, "legal": [[18, 25], [18, 27]]},
+			"view": {"mode": "brasileira", "white": 0, "black": 1, "lastMove": null, "board": _board({18: "w", 63: "b"})}}
+	table.apply_update(update)
+	table._press_at(table._center(18))
+	table._drag_to(table._center(27))
+	check.call(table._over_square == 27, "the square under the finger lights: %d" % table._over_square)
+	table._drag_to(table._center(36))
+	check.call(table._over_square == -1, "one where the drop would not play does not: %d" % table._over_square)
+	table._drag_to(table._center(25))
+	table._release_at(table._center(25), true)
+	check.call(table._over_square == -1, "and nothing stays lit: %d" % table._over_square)
+	table._press_at(table._center(18))
+	table._drag_to(table._center(27))
+	table.apply_update(update.merged({"seq": 2}, true))
+	check.call(table._over_square == -1, "nor when an update ends the drag: %d" % table._over_square)
 	table.queue_free()

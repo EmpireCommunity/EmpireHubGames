@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Xadrez e damas com o celular deitado ou no computador: a linha do modo quebra em vez de sair da ficha.
+- Damas: ao arrastar, a casa sob o dedo acende quando soltar ali joga, como no xadrez.
+- Xadrez no celular em pé: as peças capturadas ao pé do tabuleiro não cobrem mais a moldura.
+- Xadrez e damas: a casa recusada diz o motivo (xeque, captura obrigatória), e a captura de duas ou mais peças diz quantas.
 - Jogo web: `entry` só pode ser `index.js`, o único que a página do Hub carrega.
 - O CI também confere os tipos das regras, com o rigor do Hub (`pnpm run typecheck`).
 - `games/velha/rules` passa no typecheck e no lint estritos do Hub.

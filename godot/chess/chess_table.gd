@@ -16,7 +16,8 @@ const WIDE := {
 }
 const TALL := {
 	"size": Vector2(380, 540), "cell": 46.5, "rim": 0.085, # 46.5 is 44 px at 360 wide
-	"top_step": Vector2(15, 0), "bottom_step": Vector2(15, 0), "row": 15, "icon": 24.0, "name": Rect2(10, 8, 170, 30),
+	"top_step": Vector2(15, 0), "bottom_step": Vector2(15, 0), "row": 15, "icon": 24.0, "off": Vector2(-16, 28),
+	"name": Rect2(10, 8, 170, 30),
 	"clock": Rect2(286, 8, 84, 30),
 }
 const LOST_MAX := 15
@@ -494,6 +495,8 @@ func _press_at(at: Vector2) -> void:
 			_notify(_overlay, "Seu rei está em xeque")
 		if not _reduced:
 			_shake(_nodes[square], _center(square), 0.0)
+	elif _selected >= 0 and square >= 0:
+		_refused_square()
 	_selected = -1
 	_redraw()
 
@@ -533,10 +536,20 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 		if not canceled and target >= 0 and _offered().has(target):
 			_move(square, target, true)
 		else:
+			if not canceled and target >= 0 and target != square:
+				_refused_square()
 			_back(node, square)
 	elif not canceled and press["chosen"]:
 		_selected = -1 # a second tap on the piece drops the choice
 		_redraw()
+
+
+## The chosen piece may not go there: in check, the reason is said.
+func _refused_square() -> void:
+	if _view["check"] < 0:
+		return
+	_sounds.play("refused")
+	_notify(_overlay, "Seu rei está em xeque")
 
 
 ## Stops returns and shakes, which would fight the finger, and leaves every piece on its square.

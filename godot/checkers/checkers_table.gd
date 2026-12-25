@@ -55,6 +55,7 @@ var _dragged := false # the sent piece already stands at its destination
 var _busy := false # the last move is still being shown: offers and the ending wait for it
 var _draw_reason := ""
 var _taken_squares: Array = [] # what a move shown without motion took, marked until the next update
+var _over_square := -1 # the square under a dragged piece, when a drop there plays or narrows
 
 
 func _ready() -> void:
@@ -126,6 +127,7 @@ func _set_visible_area(area: Rect2) -> void:
 
 func _cancel_input() -> void:
 	_press = {}
+	_over_square = -1
 	_auto_select()
 
 
@@ -163,6 +165,7 @@ func apply_update(message: Dictionary) -> void:
 	_sent = []
 	_dragged = false
 	_press = {}
+	_over_square = -1
 	_settle_round += 1
 
 	var moving: bool = message["animate"] and not _reduced
@@ -428,6 +431,10 @@ func _draw_underlay() -> void:
 	var way: Array = offered["way"]
 	for i in range(1, _prefix.size()):
 		_ring(_underlay, _center(_prefix[i]), Wood.CHOICE)
+	if _over_square >= 0:
+		var cell: float = _metrics["cell"]
+		_underlay.draw_rect(Rect2(_center(_over_square) - Vector2.ONE * cell / 2.0, Vector2.ONE * cell),
+				Color(Wood.CHOICE, 0.45))
 	for square: int in way.slice(_prefix.size()) + offered["forks"]:
 		_underlay.draw_circle(_center(square), float(_metrics["cell"]) * DOT, Wood.CHOICE, true, -1.0, true)
 
@@ -480,6 +487,7 @@ func _draw_overlay() -> void:
 func _press_at(at: Vector2) -> void:
 	if not _press.is_empty():
 		_press = {}
+		_over_square = -1
 		_refresh(false)
 	if _holding():
 		_too_early(at)
@@ -505,9 +513,11 @@ func _press_at(at: Vector2) -> void:
 	if _nodes.has(square) and _nodes[square].side == mine:
 		_sounds.play("refused")
 		if PathChoice.captures(_legal, _view["board"]):
-			_notify(_overlay, "Você precisa capturar")
+			_notify(_overlay, _must_capture())
 		if not _reduced:
 			_shake(_nodes[square], _center(square), 0.0)
+	elif not _prefix.is_empty() and square >= 0:
+		_refused_square()
 	_auto_select()
 	_redraw()
 
@@ -523,6 +533,14 @@ func _drag_to(at: Vector2) -> void:
 	node.position = at
 	node.z_index = 10
 	node.lift = 1.0
+	# The finger hides the piece: the square it would go to lights up, as in chess.
+	var under := Geometry.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
+	var choice := PathChoice.drop(_legal, _prefix, under)
+	var plays: bool = choice.has("move") or (choice.has("prefix") and choice["prefix"] != _prefix)
+	var over := under if plays else -1
+	if over != _over_square:
+		_over_square = over
+		_underlay.queue_redraw()
 
 
 func _release_at(at: Vector2, canceled: bool) -> void:
@@ -530,13 +548,22 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 		return
 	var press := _press
 	_press = {}
+	_over_square = -1
+	_underlay.queue_redraw()
 	var square: int = press["square"]
 	var node: Node2D = _nodes[square]
 	if press["dragging"]:
 		node.z_index = _depth(square)
 		var target := Geometry.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
-		if not canceled and target >= 0 and _choose(PathChoice.drop(_legal, _prefix, target), true):
-			return
+		if not canceled and target >= 0:
+			var choice := PathChoice.drop(_legal, _prefix, target)
+			# Read before _choose, which moves _prefix on at a fork. A square on the way only, as the first of two
+			# landings, leaves the choice where it was.
+			var stays: bool = choice.is_empty() or choice.get("prefix") == _prefix
+			if _choose(choice, true):
+				return
+			if stays and target != square:
+				_refused_square()
 		if _reduced:
 			node.position = _center(square)
 			node.lift = 0.0
@@ -549,6 +576,20 @@ func _release_at(at: Vector2, canceled: bool) -> void:
 		_prefix = []
 		_auto_select()
 		_redraw()
+
+
+## The chosen piece may not go there: with a capture to make, the reason is said.
+func _refused_square() -> void:
+	if not PathChoice.captures(_legal, _view["board"]):
+		return
+	_sounds.play("refused")
+	_notify(_overlay, _must_capture())
+
+
+## Only the largest captures are offered, one piece a step: a piece that takes fewer is refused too, so say how many.
+func _must_capture() -> String:
+	var most: int = _legal.map(func(path: Array) -> int: return path.size() - 1).max()
+	return "Você precisa capturar" if most < 2 else "Capturar %d peças é obrigatório" % most
 
 
 ## Follows a tap or a drop. False when the square meant nothing, or when a dragged piece must go back.
