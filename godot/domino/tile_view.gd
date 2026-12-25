@@ -24,6 +24,9 @@ const PIPS := {
 	6: [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)],
 }
 
+# The pictures of set 4, loaded when first drawn and kept: a drawing holds only their ids, not the textures.
+static var _black := {}
+
 var art: Node # tile_art.gd of the table
 var art_key := "" # the texture this tile last drew
 var values: Array = [] # empty: face down
@@ -63,6 +66,12 @@ func set_values(next: Array) -> void:
 ## One step of a flight from one height to another, rising on the way.
 func hop(t: float, from: float, to: float) -> void:
 	lift = maxf(lerpf(from, to, t), sin(PI * t))
+
+
+static func _black_picture(part: String) -> Texture2D:
+	if not _black.has(part):
+		_black[part] = load("res://domino/black-%s.png" % part)
+	return _black[part]
 
 
 static func scale_for(width: float) -> Vector2:
@@ -116,7 +125,7 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float, black := fa
 	var back := shown.is_empty()
 	var dark := black and not back # set 4 is loaded only when chosen; a back looks the same in every set
 	if dark:
-		picture = load("res://domino/black-%s.png" % ("lying" if lies else "standing"))
+		picture = _black_picture("lying" if lies else "standing")
 	canvas.draw_set_transform(Vector2.ZERO, -turn)
 	# The picture is the face with its front edge hanging under it (README.md): placed by the face.
 	canvas.draw_texture_rect(picture, Rect2(-screen / 2.0, screen + Vector2(0, THICK)), false,
@@ -132,7 +141,7 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float, black := fa
 		var groove: Texture2D = LINE_LYING if lies else LINE_STANDING
 		var long := groove.get_size() * UNIT / 3.0
 		canvas.draw_texture_rect(groove, Rect2(-long / 2.0, long), false)
-	var pip_picture: Texture2D = load("res://domino/black-pip.png") if dark else PIP
+	var pip_picture: Texture2D = _black_picture("pip") if dark else PIP
 	var hole := pip_picture.get_size() * UNIT / 3.0
 	for half in 2:
 		var center := Vector2(0, -size.y / 4.0 if half == 0 else size.y / 4.0)
