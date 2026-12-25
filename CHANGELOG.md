@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Capa do ludo: o tabuleiro inteiro, no centro.
 - As regras passam de `rules/<id>/` para `games/<id>/rules/`.
 
 ### Removed
