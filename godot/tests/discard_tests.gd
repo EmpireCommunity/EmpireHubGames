@@ -75,3 +75,24 @@ static func run(runner: SceneTree) -> void:
 	runner._check(ended._blocked_end(), "a blocked one holds on the hands")
 	ended.queue_free()
 	await runner.process_frame
+
+
+## On your turn the cards that cannot be played are dimmed; on another's, their plate is framed and nothing is.
+static func readable_turn(runner: SceneTree) -> void:
+	var table: Node2D = runner._discard_scene()[0]
+	table.apply_update(runner._truco_update(1, runner._discard_view(),
+			runner._discard_secret(["0-5", "1-7"], ["1-7"])))
+	var dimmed: Array = [table._nodes[table._hand_id(0)].dim, table._nodes[table._hand_id(1)].dim]
+	runner._check(dimmed == [true, false], "only what cannot be played is dimmed: %s" % str(dimmed))
+	runner._check(table._to_play(0) and not table._to_play(1), "the plate of who plays is framed")
+	table.queue_free()
+	await runner.process_frame
+
+
+## Upright, the right plate and its turn frame stay clear of the turned card on top of the pile.
+static func plate_clear_of_pile(runner: SceneTree) -> void:
+	var tall: Dictionary = load("res://discard/discard_table.gd").get_script_constant_map()["TALL"]
+	var half: Vector2 = Vector2(tall["top_card"], tall["top_card"] * 1.4) / 2.0
+	var reach: float = half.x * cos(0.06) + half.y * sin(0.06) # the card as turned
+	runner._check(tall["chips"]["right"].position.x - 1.0 >= tall["top"].x + reach,
+			"the plate meets the top card: %f %f" % [tall["chips"]["right"].position.x, tall["top"].x + reach])

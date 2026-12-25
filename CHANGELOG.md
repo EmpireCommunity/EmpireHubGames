@@ -18,6 +18,8 @@
 
 ### Fixed
 
+- Truco in pairs: the four cards of a trick lie apart, so that none hides another.
+- Card tables: a call that is up when the phone turns goes to its new place, and upright the raise no longer hides the right player's card.
 - Ludo with four: a tap anywhere on a pawn picks it, the count over a shared square is readable, and the sheet says
   when a pawn is to be chosen.
 - Domino pairs on a phone: the three names spread over the width and are lettered smaller before they are cut, and
@@ -77,6 +79,7 @@
 
 ### Changed
 
+- Duno: what cannot be played is dimmed on your turn, the plate of who plays is framed and names have more room.
 - Capote with six on a phone: the trick's cards are a quarter wider, no plate is framed while all bid at once, and
   your hand rises higher on your turn.
 - Pool under a finger: dragging anywhere turns the line round the cue ball (a tap still points), lifting the finger
