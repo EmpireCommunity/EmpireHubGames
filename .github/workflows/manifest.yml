@@ -58,3 +58,5 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: node tools/manifest/validate.ts --with-rules
       - run: pnpm test
+      - name: Tipos das regras (em casa, pnpm run typecheck)
+        run: pnpm run typecheck
