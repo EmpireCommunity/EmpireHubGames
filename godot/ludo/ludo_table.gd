@@ -566,21 +566,18 @@ func _turn_words() -> String:
 	return "Vez de " + _who(seat)
 
 
-## Before a roll the die shows no number: your block to roll it, or the disc of whoever is to.
+## Before a roll the die shows no number: whoever is to roll gets a block in its place, the others nothing (a pawn
+## there read as one off the board; the sheet and the framed name say whose turn it is).
+func _offers_roll() -> bool:
+	return _die.value == 0 and _your_seat == _view["turn"] and (_legal.has("roll") or _pending)
+
+
 func _draw_die_place(over: bool) -> void:
-	if over or _busy or _die.value != 0:
+	if over or _busy or not _offers_roll():
 		return
-	var at: Vector2 = _metrics["die"]
-	if _your_seat == _view["turn"] and (_legal.has("roll") or _pending):
-		var size: Vector2 = _metrics["block"]
-		var face := Wood.block(_underlay, Rect2(at - size / 2.0, size), "violet", _pending)
-		_text(_underlay, face.get_center(), "Jogar o dado", 20.0, Wood.ON_BLOCK)
-		return
-	var turn := Model.player(_view["players"], _view["turn"])
-	if not turn.is_empty():
-		var square: float = _metrics["side"] * 0.62
-		Pawn.draw_shade(_underlay, at, square)
-		Pawn.draw_body(_underlay, at, square, turn["colour"])
+	var size: Vector2 = _metrics["block"]
+	var face := Wood.block(_underlay, Rect2(_metrics["die"] - size / 2.0, size), "violet", _pending)
+	_text(_underlay, face.get_center(), "Jogar o dado", 20.0, Wood.ON_BLOCK)
 
 
 ## The sentence on a slip by the die, broken between words into as many lines as its column asks, three at most.
