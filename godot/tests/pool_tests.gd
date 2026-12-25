@@ -204,11 +204,42 @@ static func _ball_taken_off(root: Node, check: Callable) -> void:
 		table.queue_free()
 
 
+## T-245: a tap during the roll never ends the film, not even for who plays next; only one on the controls is answered.
+static func _tap_keeps_film(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	var heard: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	# The shooter potted and keeps the table: it is their turn while their own shot rolls.
+	update.merge({"seq": 2, "animate": true, "events": [{"type": "shot", "durationMs": 3000, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [3000, 700, 500]], "pocket": null}]}],
+			"secret": {"seq": 2, "view": null,
+					"legal": {"shot": true, "place": false, "targets": [2], "mustCallPocket": false}}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	var cloth: Vector2 = table._cloth.transform * Vector2(400, 200)
+	table._press_at(cloth)
+	table._drag_to(cloth + Vector2(80, 40))
+	table._release_at(cloth + Vector2(80, 40), false)
+	check.call(not table._play.is_empty() and table._drag == "", "a tap on the cloth leaves the film rolling")
+	check.call(not heard.has("refused"), "and says nothing: %s" % str(heard))
+	var bar: Vector2 = table._metrics["bar"].get_center()
+	table._press_at(bar)
+	table._release_at(bar, false)
+	check.call(not table._play.is_empty() and heard.has("refused"), "on the controls it is answered, and no more")
+	table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
 	_finger_aim(root, check)
 	_reduced_rolls(root, check)
 	_four_waiting(root, check)
 	_ball_taken_off(root, check)
+	_tap_keeps_film(root, check)
 	_unsound_shot(root, check)
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)

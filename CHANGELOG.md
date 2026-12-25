@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Pool: a tap while the shot rolls no longer ends the film, for anyone.
 - Tables: four steps arriving at once no longer make the table catch up and drop the film on screen.
 - Pool: with reduced motion the shot still rolls from the strike to rest, instead of the table jumping to the end.
 - Pool: one bad key, ball or length in a shot no longer throws the whole film away; what is sound plays.
