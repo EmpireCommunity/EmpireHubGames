@@ -137,9 +137,14 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float, black := fa
 		canvas.draw_line(-line, line, Palette.BACK_LINE, 4.0, true)
 		canvas.draw_circle(Vector2.ZERO, 5.0, Palette.BACK_LINE, true, -1.0, true)
 		return
-	if not dark: # the black blank has its groove
-		var groove: Texture2D = LINE_LYING if lies else LINE_STANDING
-		var long := groove.get_size() * UNIT / 3.0
+	var groove: Texture2D = LINE_LYING if lies else LINE_STANDING
+	var long := groove.get_size() * UNIT / 3.0
+	if dark: # a dark groove on black is lost, and it is what says where a number ends
+		var line := StyleBoxFlat.new()
+		line.bg_color = Palette.BLACK_LINE
+		line.set_corner_radius_all(int(minf(long.x, long.y) / 2.0))
+		canvas.draw_style_box(line, Rect2(-long / 2.0, long))
+	else:
 		canvas.draw_texture_rect(groove, Rect2(-long / 2.0, long), false)
 	var pip_picture: Texture2D = _black_picture("pip") if dark else PIP
 	var hole := pip_picture.get_size() * UNIT / 3.0
