@@ -160,6 +160,8 @@ func _deliver(message: Dictionary, waited: int) -> void:
 				message = message.merged({"turnMsLeft": maxi(0, message.get("turnMsLeft", 0) - waited)}, true)
 			apply_table(message)
 		"update":
+			if message["seq"] == _seq: # the step on screen again, with a late secret: not played twice
+				message = message.merged({"animate": false}, true)
 			before_update(message)
 			apply_update(message)
 		"result":
