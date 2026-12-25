@@ -135,6 +135,15 @@ func _accepts_input() -> bool:
 	return not _view.is_empty()
 
 
+## The pieces this person chose; they change at once, in the middle of a match too.
+func apply_settings(message: Dictionary) -> void:
+	super(message)
+	if Piece.use(message.get("pieces", {}).get("checkers", "")):
+		for node: Node2D in _pieces.get_children():
+			node.redraw()
+		_redraw()
+
+
 func apply_result(message: Dictionary) -> void:
 	super(message)
 	_underlay.queue_redraw()
@@ -180,7 +189,7 @@ func apply_update(message: Dictionary) -> void:
 		_sound_move(move, duration, arrived, crowned)
 	# A board nobody has moved on yet: each player is told which pieces are theirs.
 	if fresh and _match_seat != null and [_view["white"], _view["black"]].has(_match_seat):
-		_notify(_overlay, "Você joga de %s" % ("pretas" if _view["black"] == _match_seat else "brancas"))
+		_notify(_overlay, "Você joga de %s" % (Piece.dark_word() if _view["black"] == _match_seat else "brancas"))
 	_settle_after(duration, _seq)
 
 

@@ -1,17 +1,28 @@
 extends Node2D
-## One piece on the ludo board: the classic pawn with its colour's sign on the head (pawns.png) and, under every other
-## pawn, its shadow. Drawn with a radius of RADIUS and scaled to the room it has; `lift` raises it while it moves.
+## One piece on the ludo board: the classic pawn with its colour's sign on the head, or the piece of another chosen set, and,
+## under every other one, its shadow. Drawn with a radius of RADIUS and scaled to the room it has; `lift` raises it while it moves.
 
 const SQUARE := 80.0 # picture pixels to one board square
 const SIZE := Vector2(96, 128)
 const FOOT := Vector2(48, 92)
-const SHADE_SIZE := Vector2(96, 72) # pawn-shadow.png is at half the resolution
+const SHADE_SIZE := Vector2(96, 72) # the shadow is at half the resolution
 const SHADE_FOOT := Vector2(28, 24)
-const COLUMN := [2, 0, 1, 3] # pawns.png: green, orange, red, blue; here by the game's colour
+# The sets a person may choose, by the numbers of the pictures in Ajustes, all on the same cell: the sheet (green,
+# orange, red, blue), its shadow, and how far the head stands over the foot, in radii (none on a flat piece).
+const SETS := {
+	"1": {"art": "res://ludo/pawns-1.png", "shade": "res://ludo/pawn-shadow-1.png", "head": 0.0},
+	"2": {"art": "res://ludo/pawns.png", "shade": "res://ludo/pawn-shadow.png", "head": 1.6},
+	"3": {"art": "res://ludo/pawns-3.png", "shade": "res://ludo/pawn-shadow.png", "head": 1.6},
+	"4": {"art": "res://ludo/pawns-4.png", "shade": "res://ludo/pawn-shadow-4.png", "head": 1.6},
+	"5": {"art": "res://ludo/pawns-5.png", "shade": "res://ludo/pawn-shadow-5.png", "head": 0.0},
+}
+const DEFAULT := "2"
+const COLUMN := [2, 0, 1, 3] # the sheet's green, orange, red, blue; here by the game's colour
 const RADIUS := 41.6 # of a disc alone on a square, which is what the table's radius of 0.52 square means
 const RISE := 16.0 # table units a disc on its way stands off the board
 
-# Loaded when the ludo table opens (main.gd preloads every table's script).
+# Only the chosen set is held. Loaded when the ludo table opens (main.gd preloads every table's script).
+static var _chosen := ""
 static var _sheet: Texture2D
 static var _shade_art: Texture2D
 
@@ -24,7 +35,7 @@ var lift := 0.0:
 	set(value):
 		if value != lift:
 			lift = value
-			_redraw()
+			redraw()
 var _shade := Node2D.new()
 
 
@@ -36,9 +47,24 @@ func _init() -> void:
 
 
 static func load_art() -> void:
-	if _sheet == null:
-		_sheet = load("res://ludo/pawns.png")
-		_shade_art = load("res://ludo/pawn-shadow.png")
+	if _chosen.is_empty():
+		use(DEFAULT)
+
+
+## Takes a set; an unknown one means today's. True when what is drawn changed.
+static func use(id: String) -> bool:
+	var next := id if SETS.has(id) else DEFAULT
+	if next == _chosen:
+		return false
+	_chosen = next
+	_sheet = load(SETS[next]["art"])
+	_shade_art = load(SETS[next]["shade"])
+	return true
+
+
+## How far the head stands over the foot, in radii.
+static func head() -> float:
+	return SETS[_chosen]["head"]
 
 
 ## One step of a flight: up and down again.
@@ -63,7 +89,7 @@ func _high() -> float:
 	return lift * RISE / maxf(scale.x, 0.01)
 
 
-func _redraw() -> void:
+func redraw() -> void:
 	queue_redraw()
 	_shade.queue_redraw()
 

@@ -357,6 +357,13 @@ func _deal_in() -> void:
 
 ## Without this a long evening keeps a texture for every face, turn and size ever shown. A tile that is about to
 ## change size keeps its old texture until it has drawn the new one, and loses it at the next update.
+## The pieces this person chose; they change at once, in the middle of a match too.
+func apply_settings(message: Dictionary) -> void:
+	super(message)
+	if _art.use(message.get("pieces", {}).get("domino", "")):
+		propagate_call("queue_redraw") # each tile asks for its face again
+
+
 func _drop_unused_art() -> void:
 	var shown := {}
 	for node: Node2D in _nodes.values() + _reveal_nodes:

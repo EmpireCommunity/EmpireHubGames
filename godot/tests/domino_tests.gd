@@ -5,6 +5,7 @@ const DominoTable := preload("res://domino/domino_table.gd")
 
 
 static func run(root: Node, check: Callable) -> void:
+	_chosen_set(root, check)
 	check.call(DominoTable.tall(Vector2(390, 652))["size"].y > 630.0, "a tall canvas is used")
 	check.call(DominoTable.tall(Vector2(380, 420))["size"] == Vector2(380, 500), "never below the drawing's height")
 
@@ -128,3 +129,24 @@ static func run(root: Node, check: Callable) -> void:
 	check.call(still._nodes.values().all(func(node: Node2D) -> bool: return node.visible), "nothing flies in")
 	check.call(heard.is_empty(), "muted, the deal is silent")
 	still.queue_free()
+
+
+## The set chosen in the hub changes the faces at once; backs and unknown names stay as today's.
+static func _chosen_set(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	var choose := func(chosen: Variant) -> void:
+		var pieces := {} if chosen == null else {"domino": chosen}
+		table.apply_settings({"reducedMotion": false, "sfxVolume": 0.0, "pieces": pieces})
+	var key := func(values: Array) -> String: return table._art.slab(values, 0.0, 40.0)["key"]
+	var today: String = key.call([6, 3])
+	choose.call("4")
+	check.call(key.call([6, 3]) != today, "set 4 draws its own faces")
+	check.call(key.call([]).begins_with("[] ") and not key.call([]).ends_with(" black"), "a back is the same in every set")
+	for picture: String in ["standing", "lying", "pip"]:
+		check.call(ResourceLoader.exists("res://domino/black-%s.png" % picture), "set 4 has its " + picture)
+	for other: Variant in ["9", null]:
+		choose.call("4")
+		choose.call(other)
+		check.call(key.call([6, 3]) == today, "an unknown or absent set is today's: %s" % str(other))
+	table.queue_free()

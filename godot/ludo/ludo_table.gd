@@ -29,7 +29,6 @@ const AT_HOME := 0.70
 const PAIR := 0.42
 const CROWD := 0.34
 const ARRIVED := 0.27
-const HEAD := 1.6 # how far the head stands over the foot, in radii (pawns.png)
 # Where the pawns that arrived wait, in grid units, inside colour 0's triangle of the centre (the left one): three
 # along its base and one towards the middle. The other colours are these turned.
 const HOMED := [Vector2(6.3, 6.94), Vector2(6.3, 7.5), Vector2(6.3, 8.06), Vector2(6.84, 7.5)]
@@ -66,6 +65,14 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	super()
 	_ending.z_index = 50 # the paper over the pawns and the die
+
+
+## The pieces this person chose; they change at once, in the middle of a match too.
+func apply_settings(message: Dictionary) -> void:
+	super(message)
+	if Pawn.use(message.get("pieces", {}).get("ludo", "")):
+		for node: Node2D in _pawns.get_children():
+			node.redraw()
 
 
 func apply_result(message: Dictionary) -> void:
@@ -776,7 +783,7 @@ func _pawn_at(at: Vector2) -> int:
 	for offer: Dictionary in offers:
 		var place: Dictionary = places[offer["key"]]
 		var foot: Vector2 = place["at"]
-		var head := foot - Vector2(0, place["radius"] * HEAD)
+		var head := foot - Vector2(0, place["radius"] * Pawn.head())
 		away[offer["pawn"]] = at.distance_to(Geometry2D.get_closest_point_to_segment(at, foot, head))
 	# A tap on the body of a pawn is that pawn; a tap on the dot it would reach counts almost as much, so that a pawn
 	# standing just below a dot does not take the tap meant for it.

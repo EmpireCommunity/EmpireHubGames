@@ -3,6 +3,9 @@ extends RefCounted
 
 const PathChoice := preload("res://checkers/path_choice.gd")
 const DieFilm := preload("res://ludo/die_film.gd")
+const Pawn := preload("res://ludo/pawn.gd")
+const Piece := preload("res://checkers/piece.gd")
+const Messages := preload("res://bridge/messages.gd")
 
 
 static func run(root: Node, check: Callable) -> void:
@@ -20,6 +23,7 @@ static func run(root: Node, check: Callable) -> void:
 	_taken_clear_the_board(root, check)
 	_mode_lines_fit(root, check)
 	_lit_under_the_finger(root, check)
+	_chosen_pieces(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -177,7 +181,7 @@ static func _ludo_tap(root: Node, check: Callable) -> void:
 	var places: Dictionary = table._layout()["pawns"]
 	for pawn in 2:
 		var place: Dictionary = places["0:%d" % pawn]
-		var head: Vector2 = place["at"] - Vector2(0, place["radius"] * table.HEAD)
+		var head: Vector2 = place["at"] - Vector2(0, place["radius"] * Pawn.head())
 		check.call(table._pawn_at(head) == pawn and table._pawn_at(place["at"]) == pawn,
 				"a tap on pawn %d, head or foot, is that pawn: %d %d" % [pawn, table._pawn_at(head), table._pawn_at(place["at"])])
 	# The dot a pawn would reach is just above the head of the pawn two squares ahead of it: it is still its own.
@@ -305,3 +309,35 @@ static func _lit_under_the_finger(root: Node, check: Callable) -> void:
 	table.apply_update(update.merged({"seq": 2}, true))
 	check.call(table._over_square == -1, "nor when an update ends the drag: %d" % table._over_square)
 	table.queue_free()
+
+
+## The hub's choice of pieces: only names get through, a table takes its own, and anything unknown is today's.
+static func _chosen_pieces(root: Node, check: Callable) -> void:
+	var said := Messages.parse(JSON.stringify({"v": 1, "type": "settings", "sfxVolume": 1, "musicVolume": 1,
+			"reducedMotion": false, "pieces": {"ludo": "1", "checkers": 3, "domino": "4"}}))
+	check.call(said.get("pieces") == {"ludo": "1", "domino": "4"}, "only names get through: %s" % said.get("pieces"))
+	var table: Node2D = load("res://ludo/ludo.tscn").instantiate()
+	root.add_child(table)
+	table.apply_settings(said)
+	check.call(Pawn.head() == 0.0, "the discs have no head to tap")
+	table.apply_settings(said.merged({"pieces": {"ludo": "9"}}, true))
+	check.call(Pawn.head() > 0.0, "an unknown set is today's")
+	for id: String in Pawn.SETS:
+		Pawn.use(id)
+		check.call(load(Pawn.SETS[id]["art"]).get_width() == int(Pawn.SIZE.x) * 4, "ludo %s has four colours" % id)
+	Pawn.use(Pawn.DEFAULT)
+	table.queue_free()
+	for id: String in Piece.SETS:
+		Piece.use(id)
+		check.call(load(Piece.SETS[id]["art"]).get_width() == int(Piece.SIZE.x) * 4, "checkers %s has four men" % id)
+	Piece.use(Piece.DEFAULT)
+	var board: Node2D = load("res://checkers/checkers.tscn").instantiate()
+	root.add_child(board)
+	board.apply_settings(said.merged({"pieces": {"checkers": "2"}}, true))
+	board.apply_table({"yourSeat": 1, "turnSeats": [0], "seats": []})
+	board.apply_update({"seq": 1, "animate": false, "events": [], "secret": null, "view": {"mode": "brasileira",
+			"white": 0, "black": 1, "lastMove": null, "board": _board({0: "w", 63: "b"})}})
+	check.call(board._notice == "Você joga de vermelhas", "the dark side takes its set's colour: %s" % board._notice)
+	board.apply_settings(said.merged({"pieces": {}}, true))
+	check.call(Piece.dark_word() == "pretas", "no choice is today's")
+	board.queue_free()

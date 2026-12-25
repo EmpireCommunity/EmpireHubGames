@@ -14,3 +14,7 @@ The face starts at the top left of the picture: place by it, and let the edge ha
 Pips are a quarter of the tile's width from the middle of their half, both ways, whichever way it lies. They and the groove are lit
 too: move them, never turn them. The back is the blank picture with modulate `#6b57ab`. Shadow: `Wood.shadow`, 9 high at rest.
 Import: lossless, mipmaps. Made for EmpireHub, no third party.
+
+`black-standing.png`, `black-lying.png` and `black-pip.png` are the black set the hub's settings can choose ("4"): same sizes,
+the groove baked in, the face from Kenney's Domino Pack (CC0, `art/CREDITS.md`). They are loaded only when chosen; backs
+stay as today's.
