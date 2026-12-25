@@ -11,7 +11,17 @@ const SHADE_FOOT := Vector2(44, 40)
 const SINK := 0.02 # of a square: the foot below the middle
 const RISE := 18.0 # table units a piece in hand stands off the wood
 
-# Loaded when the checkers table opens (main.gd preloads every table's script).
+# The sets a person may choose, by the numbers of the pictures in Ajustes: a sheet (light man, light king, dark man,
+# dark king), its shadows, and the word for the dark side, which follows its colour.
+const SETS := {
+	"1": {"art": "res://checkers/men.png", "shades": "res://checkers/men-shadows.png", "dark": "pretas"},
+	"2": {"art": "res://checkers/men-2.png", "shades": "res://checkers/men-shadows-2.png", "dark": "vermelhas"},
+	"3": {"art": "res://checkers/men-3.png", "shades": "res://checkers/men-shadows-3.png", "dark": "cinza"},
+}
+const DEFAULT := "1"
+
+# Only the chosen set is held. Loaded when the checkers table opens (main.gd preloads every table's script).
+static var _chosen := ""
 static var _sheet: Texture2D
 static var _shades: Texture2D
 
@@ -21,7 +31,7 @@ var lift := 0.0: # 0 rests on the board, 1 is held above it
 	set(value):
 		if value != lift:
 			lift = value
-			_redraw()
+			redraw()
 var _shade := Node2D.new()
 
 
@@ -33,16 +43,31 @@ func _init() -> void:
 
 
 static func load_art() -> void:
-	if _sheet == null:
-		_sheet = load("res://checkers/men.png")
-		_shades = load("res://checkers/men-shadows.png")
+	if _chosen.is_empty():
+		use(DEFAULT)
+
+
+## Takes a set; an unknown one means today's. True when what is drawn changed.
+static func use(id: String) -> bool:
+	var next := id if SETS.has(id) else DEFAULT
+	if next == _chosen:
+		return false
+	_chosen = next
+	_sheet = load(SETS[next]["art"])
+	_shades = load(SETS[next]["shades"])
+	return true
+
+
+## What this set's dark side is called.
+static func dark_word() -> String:
+	return SETS[_chosen]["dark"]
 
 
 func set_look(next_side: String, next_king: bool) -> void:
 	if next_side != side or next_king != king:
 		side = next_side
 		king = next_king
-		_redraw()
+		redraw()
 
 
 ## One step of a flight: up and down again, one arc. `from` is how high it already was when it started.
@@ -75,7 +100,7 @@ func _high() -> float:
 	return lift * RISE / maxf(scale.x, 0.01)
 
 
-func _redraw() -> void:
+func redraw() -> void:
 	queue_redraw()
 	_shade.queue_redraw()
 

@@ -29,7 +29,6 @@ const AT_HOME := 0.70
 const PAIR := 0.42
 const CROWD := 0.34
 const ARRIVED := 0.27
-const HEAD := 1.6 # how far the head stands over the foot, in radii (pawns.png)
 # Where the pawns that arrived wait, in grid units, inside colour 0's triangle of the centre (the left one): three
 # along its base and one towards the middle. The other colours are these turned.
 const HOMED := [Vector2(6.3, 6.94), Vector2(6.3, 7.5), Vector2(6.3, 8.06), Vector2(6.84, 7.5)]
@@ -66,6 +65,15 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	super()
 	_ending.z_index = 50 # the paper over the pawns and the die
+
+
+## The pieces this person chose; they change at once, in the middle of a match too.
+func apply_settings(message: Dictionary) -> void:
+	super(message)
+	if Pawn.use(message.get("pieces", {}).get("ludo", "")):
+		for node: Node2D in _pawns.get_children():
+			node.redraw()
+		_keyboard.sync() # the mark is as tall as the pawns
 
 
 func apply_result(message: Dictionary) -> void:
@@ -657,6 +665,8 @@ func _draw_rings() -> void:
 
 ## Over the pawns: where each would land, and how many stand on one square.
 func _draw_overlay() -> void:
+	if not _metrics.is_empty():
+		_draw_notice(_overlay, _metrics["origin"] + Vector2.ONE * _metrics["cell"] * 7.5)
 	if _view.is_empty() or _busy:
 		return
 	var cell: float = _metrics["cell"]
@@ -716,6 +726,63 @@ func _offers() -> Array:
 	return found
 
 
+# --- keyboard -----------------------------------------------------------------
+
+## The die (or the block in its place), or the pawns that can move with the number rolled.
+func _key_targets() -> Array:
+	if not _can_act() or _busy:
+		return []
+	if _legal.has("roll"):
+		var size: Vector2 = _metrics["block"] if _offers_roll() else Vector2.ONE * float(_metrics["side"])
+		return [{"id": "die", "rect": Rect2(_metrics["die"] - size / 2.0, size)}]
+	var places: Dictionary = _layout()["pawns"]
+	return _offers().map(func(offer: Dictionary) -> Dictionary:
+		var place: Dictionary = places[offer["key"]]
+		# Room for the ring of the offer, which the brackets must stand clear of, and for the head of a tall pawn.
+		var radius: float = place["radius"]
+		var ring: float = radius + _metrics["cell"] * 0.18
+		var top := maxf(ring, radius * (Pawn.head() + 0.5))
+		return {"id": offer["pawn"], "rect": Rect2(place["at"] - Vector2(ring, top), Vector2(ring * 2.0, top + ring))})
+
+
+func _key_choose(id: Variant) -> void:
+	if id is String:
+		_roll()
+	else:
+		_move_pawn(id)
+
+
+func _key_words() -> String:
+	return "Enter joga o dado" if _legal.has("roll") else ""
+
+
+func _notice_canvas() -> CanvasItem:
+	return _overlay
+
+
+## A sentence on paper for a moment: what the keys do, at the first one used.
+func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
+	if _notice.is_empty():
+		return
+	var size := 19.0
+	while size > 13.0 and _text_width(_notice, size) > _design_size().x - 48.0:
+		size -= 1.0
+	var half := Vector2(_text_width(_notice, size) / 2.0 + 16.0, 20.0)
+	Wood.slip(canvas, Rect2(at - half, half * 2.0), -0.02)
+	_text(canvas, at, _notice, size, Wood.INK)
+
+
+func _roll() -> void:
+	_emit_intent({"type": "roll"})
+	_redraw()
+
+
+func _move_pawn(pawn: int) -> void:
+	_sent_pawn = pawn
+	_emit_intent({"type": "move", "pawn": pawn})
+	_redraw()
+
+
 # --- input --------------------------------------------------------------------
 
 ## The die rolls; a pawn, or the place it would reach, moves it.
@@ -728,14 +795,11 @@ func _press_at(at: Vector2) -> void:
 	var side: float = _metrics["side"]
 	if _legal.has("roll"):
 		if Rect2(_metrics["die"], Vector2.ZERO).grow(maxf(side * 0.85, 36.0)).has_point(at):
-			_emit_intent({"type": "roll"})
-			_redraw()
+			_roll()
 		return
 	var best := _pawn_at(at)
 	if best >= 0:
-		_sent_pawn = best
-		_emit_intent({"type": "move", "pawn": best})
-		_redraw()
+		_move_pawn(best)
 		return
 	# One of this person's pawns that cannot move answers too.
 	var places: Dictionary = _layout()["pawns"]
@@ -776,7 +840,7 @@ func _pawn_at(at: Vector2) -> int:
 	for offer: Dictionary in offers:
 		var place: Dictionary = places[offer["key"]]
 		var foot: Vector2 = place["at"]
-		var head := foot - Vector2(0, place["radius"] * HEAD)
+		var head := foot - Vector2(0, place["radius"] * Pawn.head())
 		away[offer["pawn"]] = at.distance_to(Geometry2D.get_closest_point_to_segment(at, foot, head))
 	# A tap on the body of a pawn is that pawn; a tap on the dot it would reach counts almost as much, so that a pawn
 	# standing just below a dot does not take the tap meant for it.

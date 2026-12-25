@@ -135,6 +135,24 @@ func _accepts_input() -> bool:
 	return not _view.is_empty()
 
 
+## The pieces this person chose; they change at once, in the middle of a match too.
+func apply_settings(message: Dictionary) -> void:
+	super(message)
+	var greeted := not _notice.is_empty() and _notice == _greeting()
+	if Piece.use(message.get("pieces", {}).get("checkers", "")):
+		if greeted:
+			_notice = _greeting()
+		for node: Node2D in _pieces.get_children():
+			node.redraw()
+		_redraw()
+
+
+## What a player of the match is told on a board nobody has moved on yet.
+func _greeting() -> String:
+	var black: bool = not _view.is_empty() and _view["black"] == _match_seat
+	return "Você joga de %s" % (Piece.dark_word() if black else "brancas")
+
+
 func apply_result(message: Dictionary) -> void:
 	super(message)
 	_underlay.queue_redraw()
@@ -180,7 +198,7 @@ func apply_update(message: Dictionary) -> void:
 		_sound_move(move, duration, arrived, crowned)
 	# A board nobody has moved on yet: each player is told which pieces are theirs.
 	if fresh and _match_seat != null and [_view["white"], _view["black"]].has(_match_seat):
-		_notify(_overlay, "Você joga de %s" % ("pretas" if _view["black"] == _match_seat else "brancas"))
+		_notify(_overlay, _greeting())
 	_settle_after(duration, _seq)
 
 
@@ -480,6 +498,70 @@ func _draw_overlay() -> void:
 		var wide := maxf(cell * 0.46, _text_width(said, cell * 0.34) + 8.0)
 		_chip(_overlay, Rect2(at - Vector2(wide / 2.0, cell * 0.23), Vector2(wide, cell * 0.46)))
 		_text(_overlay, at, said, cell * 0.34, Wood.INK)
+
+
+# --- keyboard -----------------------------------------------------------------
+
+## The pieces that can move; with one chosen, the next square of its way, one step at a time, or the squares that
+## tell its paths apart.
+func _key_targets() -> Array:
+	if not _can_act() or _busy:
+		return []
+	var squares := PathChoice.starts(_legal)
+	if not _prefix.is_empty():
+		var offered := PathChoice.options(_legal, _prefix)
+		var way: Array = offered["way"]
+		squares = [way[_prefix.size()]] if way.size() > _prefix.size() else offered["forks"]
+	var cell: float = _metrics["cell"]
+	return squares.map(func(square: int) -> Dictionary:
+		return {"id": square, "rect": Rect2(_center(square) - Vector2.ONE * cell / 2.0, Vector2.ONE * cell)})
+
+
+func _key_choose(square: Variant) -> void:
+	_drop_press()
+	var next: Array = _prefix + [square]
+	if not _prefix.is_empty():
+		var left := PathChoice.matching(_legal, next)
+		if left.size() == 1 and left[0].size() == next.size():
+			_send(left[0], false)
+			return
+	_prefix = next
+	_redraw()
+
+
+func _key_give_up() -> void:
+	_drop_press()
+	_auto_select()
+	_redraw()
+
+
+## A finger's press does not outlive a change made by key: released, it would act on a choice no longer there, and
+## move another piece.
+func _drop_press() -> void:
+	if _press.is_empty():
+		return
+	var square: int = _press["square"]
+	_press = {}
+	_over_square = -1
+	var node: Node2D = _nodes[square]
+	node.position = _center(square)
+	node.z_index = _depth(square)
+	node.lift = 0.0
+	_underlay.queue_redraw()
+
+
+func _key_words() -> String:
+	return "" if _prefix.is_empty() else "Enter confirma, Esc desiste"
+
+
+## The keys only reach what is offered, so a capture to make is why they pass the other pieces by: said to them as a
+## refused tap says it.
+func _key_reason() -> String:
+	return _must_capture() if _can_act() and PathChoice.captures(_legal, _view["board"]) else ""
+
+
+func _notice_canvas() -> CanvasItem:
+	return _overlay
 
 
 # --- input --------------------------------------------------------------------
