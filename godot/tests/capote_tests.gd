@@ -2,9 +2,19 @@ extends RefCounted
 ## Tests of the capote table; `runner` is run_tests.gd, for its checks and recorded shapes.
 
 const CardView := preload("res://shared/card_view.gd")
+const Readout := preload("res://capote/readout.gd")
 
 
 static func run(runner: SceneTree) -> void:
+	# Weak to strong: a manilha beats every rank, and the manilhas go by suit.
+	var order := ["4c", "3c", "5d", "5s", "5h", "5c"]
+	var sorted := order.duplicate()
+	sorted.reverse()
+	sorted.sort_custom(func(a: String, b: String) -> bool: return Readout.strength(a, "5") < Readout.strength(b, "5"))
+	runner._check(sorted == order, "capote order: %s" % str(sorted))
+	runner._check([Readout.words(2, 0), Readout.words(1, 1), Readout.words(0, 1)] == ["faltam 2", "certo", "passou 1"],
+			"missing, made and over in words")
+
 	var table: Node2D = load("res://capote/capote.tscn").instantiate()
 	runner.root.add_child(table)
 	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
@@ -45,29 +55,48 @@ static func _dealt_update(runner: SceneTree, seq: int, phase: String, legal: Var
 	return message
 
 
-## A new hand: the bids open only once the hand is face up; with reduced motion, at once.
+## A new hand: the last trick is read first, with reduced motion too, and the bids open once the hand is face up.
 static func hand_then_bids(runner: SceneTree) -> void:
 	var events := [{"type": "play", "seat": 0, "card": "2h"}, {"type": "trick", "winner": 0},
 			{"type": "hand_end", "players": []}, {"type": "deal"}]
 	var bids := {"bids": [0, 1, 2, 3], "play": []}
-	for reduced: bool in [true, false]:
+	# [reduced when the update comes, reduced by the time the deal is due]
+	for motion: Array in [[true, true], [false, false], [true, false]]:
+		var reduced: bool = motion[0]
 		var table: Node2D = load("res://capote/capote.tscn").instantiate()
 		runner.root.add_child(table)
 		table.apply_settings({"reducedMotion": reduced, "sfxVolume": 0.0})
 		table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
 		table.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h"]}))
 		table.apply_update(_dealt_update(runner, 2, "bid", bids, events))
-		if reduced:
-			runner._check(table._buttons.size() == 4, "reduced motion: the bids are there at once")
-		else:
-			var waited := 0.0
-			while table._buttons.is_empty() and waited < 6.0:
-				await runner.create_timer(0.05).timeout
-				waited += 0.05
-			var down: Array = table._shown["cards"].filter(func(card: String) -> bool:
-				return table._nodes[card].face_up < 1.0)
-			runner._check(table._buttons.size() == 4 and down.is_empty(), "no bid before the hand is up: %s" % str(down))
+		var closing: bool = table._shown["trick"].any(func(entry: Dictionary) -> bool: return entry["card"] == "2h")
+		runner._check(closing and table._buttons.is_empty(), "the card that closed the trick is seen (reduced %s)" % reduced)
+		table.apply_settings({"reducedMotion": motion[1], "sfxVolume": 0.0})
+		var waited := 0.0
+		while table._buttons.is_empty() and waited < 6.0:
+			await runner.create_timer(0.05).timeout
+			waited += 0.05
+		var down: Array = table._shown["cards"].filter(func(card: String) -> bool:
+			return table._nodes[card].face_up < 1.0)
+		runner._check(table._buttons.size() == 4 and down.is_empty(), "no bid before the hand is up: %s" % str(down))
 		table.queue_free()
+	await runner.process_frame
+
+
+## The compact row: a secret bid is told without its number, and a hand's end says what it cost.
+static func compact_row(runner: SceneTree) -> void:
+	var table: Node2D = load("res://capote/capote.tscn").instantiate()
+	runner.root.add_child(table)
+	table.apply_table({"yourSeat": null, "turnSeats": [1], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	table.apply_update(runner._capote_update(1, "bid", [0], null, null))
+	var row: Dictionary = table._player(0)
+	row["bidIn"] = true
+	table._shown["opener"] = 1
+	runner._check(table._mine_words(row, -1)[0] == "já disse", "a watcher sees that the bid is in")
+	table._shown["phase"] = "play"
+	table._count_errors({0: 2})
+	runner._check(table._mine_words(row, 2)[0] == "perdeu 2", "the hand's result, not what was still missing")
+	table.queue_free()
 	await runner.process_frame
 
 
