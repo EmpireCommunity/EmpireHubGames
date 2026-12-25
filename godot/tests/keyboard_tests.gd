@@ -78,11 +78,19 @@ static func _nothing_to_focus(root: Node, check: Callable) -> void:
 	check.call(not table._keyboard.visible, "no mark before a key")
 	_key(table, KEY_ENTER)
 	check.call(table._keyboard.visible and sent.is_empty(), "the first key only shows where")
+	# A finger does as before: the tap takes the mark away and still rolls.
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	tap.position = table._metrics["die"] * table.scale.x + table.position
+	table._unhandled_input(tap)
+	check.call(not table._keyboard.visible and sent == [{"type": "roll"}], "a tap rolls without the mark: %s" % str(sent))
 	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": []})
 	table.apply_update(update.merged({"seq": 2, "secret": null}, true))
 	check.call(not table._keyboard.visible, "the mark goes when the turn passes")
 	table.queue_free()
 
+	sent = []
 	table = _seated(root, "checkers", sent)
 	var board := ".".repeat(64)
 	board[18] = "w"
