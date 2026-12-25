@@ -76,6 +76,10 @@ static func shadow(canvas: CanvasItem, rect: Rect2, high: float, turned := 0.0, 
 ## edge's colour to nothing, laid just outside `edge`, smooths it. `inside` is any point of the shape, to tell which
 ## side is out; `pixel` is a screen pixel in the canvas's units (pixel()).
 static func feather(canvas: CanvasItem, edge: PackedVector2Array, inside: Vector2, colour: Color, pixel: float) -> void:
+	# One triangle list for the whole outline: a draw call for each segment costs a third of a frame with many cards.
+	var points := PackedVector2Array()
+	var colours := PackedColorArray()
+	var triangles := PackedInt32Array()
 	var clear := Color(colour, 0.0)
 	for i in edge.size() - 1:
 		var a := edge[i]
@@ -87,8 +91,12 @@ static func feather(canvas: CanvasItem, edge: PackedVector2Array, inside: Vector
 			out = -out
 		# Opaque edges start half a pixel inside, or pinholes show where the ramp and the shape do not meet exactly.
 		var into := out * (0.5 if colour.a >= 1.0 else 0.0)
-		canvas.draw_primitive(PackedVector2Array([a - into, b - into, b + out, a + out]),
-				PackedColorArray([colour, colour, clear, clear]), PackedVector2Array())
+		var at := points.size()
+		points.append_array([a - into, b - into, b + out, a + out])
+		colours.append_array([colour, colour, clear, clear])
+		triangles.append_array([at, at + 1, at + 2, at, at + 2, at + 3])
+	if not triangles.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), triangles, points, colours)
 
 
 static func pixel(canvas: CanvasItem) -> float:
