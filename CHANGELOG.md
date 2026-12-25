@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `tools/manifest`: o formato `game.ini` e o validador de um jogo (`validate.ts`).
+
 ### Fixed
 
 - Ludo: who is not rolling no longer sees a pawn under the board where the die goes; it read as an extra piece.

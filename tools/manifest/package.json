@@ -1,0 +1,9 @@
+{
+  "name": "@empirehub/game-manifest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26.0.0" },
+  "scripts": { "test": "node --test", "validate": "node validate.ts" },
+  "dependencies": { "zod": "4.6.7" }
+}

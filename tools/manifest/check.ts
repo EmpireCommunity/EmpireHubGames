@@ -1,0 +1,215 @@
+// The static check of one game folder. It reads files and never runs any of them.
+import { execFileSync } from "node:child_process";
+import { lstatSync, readdirSync, readFileSync, type Stats } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
+
+import { MAX_BYTES, parseIni, type Ini } from "./ini.ts";
+import { checkSchema, GAME_ID, SHOT } from "./schema.ts";
+
+/** What a rules package may depend on. A new entry is the owner's call (supply chain). */
+const DEPENDENCIES = new Map([
+  ["chess.js", "1.4.0"],
+  ["@empirehub/rules-truco", "workspace:*"], // capote deals with truco's deck
+]);
+const DEV_DEPENDENCIES = new Map([["@empirehub/shared-types", "workspace:*"]]);
+
+export interface Report {
+  /** Ready to print: `<file>:<line>: [<section>.<key>] <problem>. <fix>.` */
+  problems: string[];
+  ini: Ini | null;
+}
+
+/** Nothing from the files reaches a terminal or a CI log as a control character. */
+export const printable = (line: string) =>
+  line.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+const statOf = (path: string): Stats | null => {
+  try {
+    return lstatSync(path);
+  } catch {
+    return null;
+  }
+};
+
+/** Width and height of a WebP, read from its first chunk; null when it is not one. */
+export function webpSize(bytes: Buffer): [number, number] | null {
+  if (bytes.length < 30 || bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WEBP") return null;
+  if (bytes.readUInt32LE(4) + 8 !== bytes.length) return null; // nothing hidden after the image
+  switch (bytes.toString("latin1", 12, 16)) {
+    case "VP8X":
+      return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1];
+    case "VP8L": {
+      const bits = bytes.readUInt32LE(21);
+      return bytes[20] === 0x2f ? [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1] : null;
+    }
+    case "VP8 ":
+      return bytes.readUIntBE(23, 3) === 0x9d012a ? [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff] : null;
+    default:
+      return null;
+  }
+}
+
+/** Every file under `folder`, without following links. `node_modules` is pnpm's, and git is asked about it apart. */
+function walk(folder: string, found: { path: string; stats: Stats }[] = []) {
+  for (const name of readdirSync(folder)) {
+    if (name === "node_modules") continue;
+    const path = join(folder, name);
+    const stats = lstatSync(path);
+    found.push({ path, stats });
+    if (stats.isDirectory() && found.length < 2_000) walk(path, found);
+  }
+  return found;
+}
+
+function trackedModules(folder: string): boolean {
+  try {
+    return execFileSync("git", ["ls-files", "-z", "--", "."], { cwd: folder, stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .split("\0")
+      .some((path) => path.split("/").includes("node_modules"));
+  } catch {
+    return false; // not a git checkout
+  }
+}
+
+/** `folder` is `<repository>/games/<id>`. */
+export function checkGame(folder: string): Report {
+  const root = resolve(folder);
+  const id = basename(root);
+  const problems: string[] = [];
+  const fail = (file: string, message: string, line = 1, where = "arquivo") =>
+    void problems.push(printable(`${join("games", id, file)}:${line}: [${where}] ${message}`));
+  const done = (ini: Ini | null = null): Report => ({ problems, ini });
+
+  if (!statOf(root)?.isDirectory()) {
+    fail(".", "Não é uma pasta de jogo (atalhos não valem).");
+    return done();
+  }
+  const entries = walk(root);
+  if (entries.length >= 2_000) fail(".", "Arquivos demais na pasta do jogo.");
+  for (const { path, stats } of entries) {
+    if (!stats.isFile() && !stats.isDirectory()) fail(relative(root, path), "Atalho (symlink) ou arquivo especial não é permitido. Coloque o arquivo de verdade.");
+  }
+  if (trackedModules(root)) fail(".", "node_modules está no git. Apague do repositório (git rm -r --cached).");
+
+  const refuse = (file: string, message: string) => {
+    fail(file, message);
+    return null;
+  };
+  /** The bytes of a regular file of the game, at most `max`; null after saying why. */
+  const read = (file: string, max: number): Buffer | null => {
+    const path = join(root, file);
+    // Every step of the way, so that no folder on the path is a link.
+    const parts = file.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      if (!statOf(join(root, ...parts.slice(0, i)))?.isDirectory()) return refuse(file, "Arquivo não encontrado. Crie o arquivo.");
+    }
+    const stats = statOf(path);
+    if (!stats?.isFile()) return refuse(file, "Arquivo não encontrado. Crie o arquivo.");
+    if (stats.size > max) return refuse(file, `O arquivo passa de ${max} bytes. Diminua.`);
+    return readFileSync(path);
+  };
+
+  const image = (file: string, bytes: number, width: number, height: number) => {
+    const data = read(file, bytes);
+    if (!data) return;
+    const size = webpSize(data);
+    if (!size) fail(file, "Não é uma imagem WebP válida. Exporte como .webp (renomear não basta).");
+    else if (size[0] > width || size[1] > height) fail(file, `A imagem tem ${size[0]}×${size[1]}; o máximo é ${width}×${height}.`);
+  };
+
+  let ini: Ini | null = null;
+  const bytes = read("game.ini", MAX_BYTES);
+  if (bytes) {
+    ini = parseIni(bytes);
+    for (const p of [...ini.problems, ...checkSchema(ini)].sort((a, b) => a.line - b.line)) fail("game.ini", p.text, p.line, p.where);
+  }
+  const game = ini?.sections.get("game")?.keys;
+  const declared = game?.get("id");
+  if (!GAME_ID.test(id)) fail(".", "O nome da pasta é o id do jogo: 2 a 32 letras minúsculas, números e -.");
+  else if (declared && declared.value !== id) fail("game.ini", `O id precisa ser igual ao nome da pasta (${id}).`, declared.line, "game.id");
+
+  image("cover.webp", 100 * 1024, 1280, 720);
+  for (const key of ["shot_turn", "shot_watch"]) {
+    const file = ini?.sections.get("media")?.keys.get(key)?.value;
+    if (file && SHOT.test(file)) image(file, 150 * 1024, 1920, 1080);
+  }
+
+  checkRules(id, read, entries.map((e) => relative(root, e.path)), fail);
+
+  const entry = game?.get("entry");
+  if (game?.get("runtime")?.value === "web") {
+    const files = entries.filter((e) => e.stats.isFile() && relative(root, e.path).startsWith("web/"));
+    if (!files.some((e) => relative(root, e.path) === "web/index.html")) fail("web/index.html", "Arquivo não encontrado. É a página do jogo.");
+    const raw = files.reduce((sum, e) => sum + e.stats.size, 0);
+    if (files.length > 50 || raw > 2 * 1024 * 1024) fail("web", "A pasta web/ passa de 50 arquivos ou de 2 MiB.");
+    else if (files.reduce((sum, e) => sum + gzipSync(readFileSync(e.path)).length, 0) > 1024 * 1024) fail("web", "A pasta web/ passa de 1 MiB compactada.");
+  } else if (entry && /^[a-z0-9_-]+\.tscn$/.test(entry.value)) {
+    // Ours live in the one project of the repository; a community game brings its own.
+    const scenes = [join(root, "godot", entry.value), join(dirname(dirname(root)), "godot", id, entry.value)];
+    if (!scenes.some((path) => statOf(path)?.isFile())) fail("game.ini", "A cena não existe, nem em godot/ do jogo nem em godot/<id>/.", entry.line, "game.entry");
+  }
+  return done(ini);
+}
+
+/** The package of the rules is a fixed shape: no script, no surprise dependency, no borrowed name. */
+function checkRules(id: string, read: (file: string, max: number) => Buffer | null, files: string[], fail: (file: string, message: string, line?: number, where?: string) => void) {
+  for (const file of files) {
+    if (file.startsWith("rules/") && ["binding.gyp", ".npmrc", ".pnpmfile.cjs"].includes(basename(file))) {
+      fail(file, "Este arquivo faz o pnpm executar ou configurar coisas. Apague.");
+    }
+  }
+  read("rules/src/index.ts", 1024 * 1024);
+  const bytes = read("rules/package.json", MAX_BYTES);
+  if (!bytes) return;
+  const bad = (where: string, message: string) => fail("rules/package.json", message, 1, where);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(bytes.toString("utf8"));
+  } catch {
+    return bad("json", "Não é JSON válido. Copie o modelo do README.");
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return bad("json", "Copie o modelo do README.");
+  const pkg = new Map(Object.entries(parsed));
+  const exactly = (key: string, value: unknown) => {
+    if (pkg.get(key) !== value) bad(key, `Precisa ser ${JSON.stringify(value)}.`);
+  };
+  exactly("name", `@empirehub/rules-${id}`);
+  exactly("private", true);
+  exactly("type", "module");
+  exactly("exports", "./src/index.ts");
+  if (!/^\d+\.\d+\.\d+$/.test(String(pkg.get("version")))) bad("version", "Use três números, como 0.1.0.");
+  const entriesOf = (key: string) => {
+    const value = pkg.get(key);
+    if (value === undefined) return [];
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      bad(key, "Precisa ser um objeto.");
+      return [];
+    }
+    return Object.entries(value);
+  };
+  for (const [name, command] of entriesOf("scripts")) {
+    if (name !== "typecheck" || command !== "tsc -p tsconfig.json") bad(`scripts.${name}`, 'Só vale "typecheck": "tsc -p tsconfig.json".');
+  }
+  for (const [key, allowed] of [["dependencies", DEPENDENCIES], ["devDependencies", DEV_DEPENDENCIES]] as const) {
+    for (const [name, version] of entriesOf(key)) {
+      if (name === `@empirehub/rules-${id}` || allowed.get(name) !== version) {
+        bad(`${key}.${name}`, `Dependência fora da lista. Valem: ${[...allowed].map(([n, v]) => `${n}@${v}`).join(", ")}.`);
+      }
+    }
+  }
+  const known = ["name", "version", "private", "type", "exports", "scripts", "dependencies", "devDependencies"];
+  for (const key of pkg.keys()) if (!known.includes(key)) bad(key, "Campo fora do modelo. Apague.");
+}
+
+/** A folder of `games/` by its path, or every one of the repository. */
+export function gameFolders(repository: string): string[] {
+  const games = join(repository, "games");
+  if (!statOf(games)?.isDirectory()) return [];
+  return readdirSync(games)
+    .sort()
+    .map((name) => join(games, name))
+    .filter((path) => !statOf(path)?.isFile());
+}
+
