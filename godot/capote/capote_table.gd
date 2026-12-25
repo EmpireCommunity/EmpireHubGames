@@ -3,13 +3,15 @@ extends "res://shared/wood/card_table.gd"
 ## legal intents.
 
 const Model := preload("res://capote/model.gd")
+const Readout := preload("res://capote/readout.gd")
+const PLATE := "A" # the two drawings on the owner's page; one stays
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
 # plates by place around the table. `trick` says, for up to so many seats, how wide a card of the trick is and how
 # far from the heart it lies: above and below, to a side, and apart from the other one of its side (`trick`).
 const WIDE := {
 	"size": Vector2(800, 500), "heart": Vector2(400, 197), "trick": {6: [76, 58, 92, 54]}, "hand": Vector2(400, 424),
-	"hand_card": 86.0, "spread": 96.0,
+	"hand_card": 86.0, "spread": 96.0, "strip": Rect2(10, 424, 244, 52),
 	"chips": {"top": Rect2(320, 6, 160, 76), "right": Rect2(630, 170, 160, 76), "left": Rect2(10, 170, 160, 76),
 			"right_high": Rect2(630, 112, 160, 76), "right_low": Rect2(630, 222, 160, 76),
 			"left_high": Rect2(10, 112, 160, 76), "left_low": Rect2(10, 222, 160, 76)},
@@ -19,14 +21,14 @@ const WIDE := {
 }
 const TALL := {
 	"size": Vector2(390, 640), "heart": Vector2(195, 226), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [54, 89, 56, 40]},
-	"hand": Vector2(195, 464),
-	"hand_card": 92.0, "spread": 104.0,
+	"hand": Vector2(195, 455),
+	"hand_card": 82.0, "spread": 104.0, "strip": Rect2(6, 514, 378, 34),
 	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(282, 200, 104, 90), "left": Rect2(4, 200, 104, 90),
 			"right_high": Rect2(282, 150, 104, 90), "right_low": Rect2(282, 250, 104, 90),
 			"left_high": Rect2(4, 150, 104, 90), "left_low": Rect2(4, 250, 104, 90)},
 	"mine": Rect2(6, 354, 378, 32), "vira": Rect2(6, 6, 104, 84), "info": Rect2(280, 6, 104, 84),
-	"status": Vector2(195, 344), "sheet": Rect2(6, 532, 378, 104),
-	"bids": [Rect2(14, 574, 86, 54), Rect2(106, 574, 86, 54), Rect2(198, 574, 86, 54), Rect2(290, 574, 86, 54)],
+	"status": Vector2(195, 344), "sheet": Rect2(6, 552, 378, 86),
+	"bids": [Rect2(14, 586, 86, 46), Rect2(106, 586, 86, 46), Rect2(198, 586, 86, 46), Rect2(290, 586, 86, 46)],
 }
 const SQUARE := {
 	"size": Vector2(500, 500), "heart": Vector2(250, 171), "trick": {6: [62, 45, 70, 45]}, "hand": Vector2(250, 346),
@@ -525,7 +527,9 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		if not from.has(card) and not _nodes.has(card):
 			from[card] = _seat_spot(seat)
 
-	var cards: Array = _shown["cards"]
+	var cards: Array = _shown["cards"].duplicate() # weak to strong, left to right
+	cards.sort_custom(func(a: String, b: String) -> bool:
+		return Readout.strength(a, _shown["manilha"]) < Readout.strength(b, _shown["manilha"]))
 	var big: float = _metrics["hand_card"]
 	var playable: Array = offer.get("play", [])
 	for i in cards.size():
@@ -604,6 +608,9 @@ func _draw_under(canvas: Node2D) -> void:
 		return
 	_draw_vira(canvas)
 	_draw_info(canvas)
+	if _metrics.has("strip"):
+		Readout.strip(canvas, self, _metrics["strip"], _shown["manilha"], _shown["cards"],
+				_shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"]))
 	for player: Dictionary in _shown["players"]:
 		var place := _place_of(player["seat"])
 		if place == "bottom":
@@ -705,34 +712,57 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var alpha := 1.0 if mark != "" or _connected(seat) and not player["out"] else 0.7
 	var rim := _rim(player)
 	var middle := box.get_center().x
-	var room := box.size.x - 8.0
-	var lines := _name_lines(seat, 16.0, room) if box.size.y >= 90.0 else PackedStringArray([_name_of(seat, 16.0, room)])
-	var width: float = _text_width(_errors_label(player)[0], 14.0) + 6.0 + int(_view["limit"]) * 14.0
-	width = maxf(width, _text_width(_note(player), 16.0))
-	for line in lines:
-		width = maxf(width, _text_width(line, 16.0))
-	var slip := Rect2(middle - minf(width + 20.0, box.size.x) / 2.0, box.position.y, minf(width + 20.0, box.size.x), box.size.y)
-	var turned := -0.02 if box.get_center().x < _design_size().x / 2.0 else 0.022
-	Wood.slip(canvas, slip, turned)
+	var room := box.size.x - 10.0
+	var name := _name_of(seat, 15.0, room)
+	var turned := -0.015 if middle < _design_size().x / 2.0 else 0.015
+	Wood.slip(canvas, box, turned)
 	if rim.a > 0.0:
-		canvas.draw_set_transform(slip.get_center(), turned)
-		canvas.draw_rect(Rect2(-slip.size / 2.0, slip.size).grow(1.0), rim, false, 3.0)
-		canvas.draw_set_transform(Vector2.ZERO)
-	if _shape() == "wide" and box.get_center().x != _design_size().x / 2.0 and not _is_you(seat):
-		var side := 1.0 if box.get_center().x < _design_size().x / 2.0 else -1.0
-		for i in player["cards"]: # toward the middle of the table
-			_lay_back(canvas, Vector2(middle + side * (slip.size.x / 2.0 + 24.0 + i * 9.0), box.get_center().y), 30.0,
-					(i - (player["cards"] - 1) / 2.0) * 0.12, alpha)
-	for i in lines.size():
-		_text(canvas, Vector2(middle, box.position.y + 14.0 + NAME_STEP * i), lines[i], 16.0, Color(INK_WOOD, alpha))
-	var below := NAME_STEP * (lines.size() - 1)
-	var at := Vector2(middle, box.position.y + 37.0 + below)
-	if _gains.has(seat) and mark == "" and not player["out"]:
-		_text(canvas, at, _note(player), 17.0, CHOICE if _gains[seat] == 0 else BRICK)
+		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
+	_text(canvas, Vector2(middle, box.position.y + 11.0), name, 15.0, Color(INK_WOOD, alpha))
+	var tall := box.size.y >= 90.0
+	var bet := Vector2(middle, box.position.y + (35.0 if tall else 32.0))
+	var line := box.position.y + (58.0 if tall else 50.0)
+	_draw_bet(canvas, player, bet, line)
+	var left: int = _view["limit"] - player["errors"]
+	var hearts := Vector2(middle, box.end.y - (13.0 if tall else 11.0))
+	if not _connected(seat):
+		_text(canvas, hearts, "sem conexão", 13.0, BRICK)
 	else:
-		var note := _note(player)
-		_text(canvas, at, note, _fit_size(note, 16.0, box.size.x - 22.0, 13.0), Color(SOFT_INK, alpha))
-	_draw_errors(canvas, Vector2(middle, box.position.y + 61.0 + below), player, alpha)
+		Readout.lives(canvas, hearts, left, _view["limit"], 17.0 if tall else 15.0, alpha)
+	if player["out"]:
+		_stamp_out(canvas, box.get_center())
+
+
+## The bid against the tricks won, or what is known of the bid while it is being made.
+func _draw_bet(canvas: Node2D, player: Dictionary, at: Vector2, line: float) -> void:
+	if player["out"]:
+		return
+	var seat: int = player["seat"]
+	var bid: int = player["bid"]
+	if _shown["phase"] == "bid" and _is_you(seat):
+		bid = maxi(_shown["bid"], _pending_bid if _pending else -1)
+	var said := _note(player)
+	var ink := SOFT_INK
+	if bid >= 0:
+		if PLATE == "A":
+			Readout.bet_cards(canvas, self, at, bid, player["taken"])
+		else:
+			Readout.bet_badge(canvas, self, at + Vector2(0, 5), bid, player["taken"])
+		if _shown["phase"] != "bid" and not _gains.has(seat):
+			said = Readout.words(bid, player["taken"]) if PLATE == "A" else ""
+			ink = BRICK if player["taken"] > bid else CHOICE if player["taken"] == bid else INK_WOOD
+	else:
+		_text(canvas, at, "?" if player["bidIn"] else "…", 22.0, CHOICE)
+	if _gains.has(seat):
+		ink = CHOICE if _gains[seat] == 0 else BRICK
+	_text(canvas, Vector2(at.x, line), said, _fit_size(said, 15.0, 98.0, 13.0), ink)
+
+
+func _stamp_out(canvas: Node2D, at: Vector2) -> void:
+	var box := Rect2(at - Vector2(36, 14), Vector2(72, 28))
+	canvas.draw_rect(box, Wood.PAPER)
+	canvas.draw_rect(box, BRICK, false, 3.0)
+	_text(canvas, at, "FORA", 18.0, BRICK)
 
 
 ## This person's own line, or the first seat's when watching.
@@ -745,44 +775,19 @@ func _draw_mine(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	if rim.a > 0.0:
 		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
 	var middle := box.get_center().y
-	var said := _note(player)
-	var note := "" if said.is_empty() else ", " + said
-	# The errors take the right end; the name gets what the note leaves.
-	var line := _name_of(player["seat"], 16.0, box.size.x - 140.0 - _text_width(note, 16.0)) + note
-	_text(canvas, Vector2(box.position.x + 12, middle), line, 16.0, INK_WOOD, -1)
-	_draw_errors(canvas, Vector2(box.end.x - 60, middle), player, 1.0)
-
-
-## The word before the marks: what else the plate has to say of the seat.
-func _errors_label(player: Dictionary) -> Array:
-	if not _connected(player["seat"]):
-		return ["sem conexão", BRICK]
-	if not player["out"] and player["errors"] == _view["limit"] - 1:
-		return ["última", BRICK]
-	if _shown["phase"] == "bid" and _shown["opener"] == player["seat"]:
-		return ["abre", CHOICE]
-	return ["erros", SOFT_INK]
-
-
-## The errors so far, a mark each up to the limit that puts a seat out. With one to go, the last mark is ringed.
-func _draw_errors(canvas: Node2D, at: Vector2, player: Dictionary, alpha: float) -> void:
-	var limit: int = _view["limit"]
-	var errors: int = player["errors"]
-	var said := _errors_label(player)
-	var label := _text_width(said[0], 14.0)
-	if not _connected(player["seat"]): # the words do not fit beside the marks: they take the row until the return
-		_text(canvas, at, said[0], 14.0, Color(said[1], alpha))
-		return
-	var left := at.x - (label + 6.0 + limit * 14.0) / 2.0
-	_text(canvas, Vector2(left, at.y), said[0], 14.0, Color(said[1], alpha), -1)
-	for i in limit:
-		var centre := Vector2(left + label + 12.0 + i * 14.0, at.y)
-		if i < errors:
-			canvas.draw_circle(centre, 5.5, Color(BRICK, alpha), true, -1.0, true)
-		elif errors == limit - 1:
-			canvas.draw_arc(centre, 5.0, 0.0, TAU, 20, Color(BRICK, alpha), 2.5, true)
-		else:
-			canvas.draw_arc(centre, 5.0, 0.0, TAU, 20, Color(SOFT_INK, 0.7 * alpha), 1.5, true)
+	_text(canvas, Vector2(box.position.x + 10, middle), _name_of(player["seat"], 15.0, 96.0), 15.0, INK_WOOD, -1)
+	if not player["out"]:
+		var bid: int = player["bid"] if player["bid"] >= 0 else _shown["bid"]
+		var x := box.position.x + 160.0
+		if bid >= 0:
+			if PLATE == "A":
+				Readout.bet_cards(canvas, self, Vector2(x, middle), bid, player["taken"])
+			else:
+				Readout.bet_badge(canvas, self, Vector2(x, middle), bid, player["taken"], 14.0)
+			var said := Readout.words(bid, player["taken"]) if _shown["phase"] != "bid" else "seu palpite"
+			_text(canvas, Vector2(x + 40.0, middle), said, 15.0,
+					BRICK if player["taken"] > bid else CHOICE if player["taken"] == bid else INK_WOOD, -1)
+	Readout.lives(canvas, Vector2(box.end.x - 48, middle), _view["limit"] - player["errors"], _view["limit"], 17.0, 1.0)
 
 
 func _draw_over(canvas: Node2D) -> void:
