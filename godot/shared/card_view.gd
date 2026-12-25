@@ -67,8 +67,9 @@ func _draw() -> void:
 		var to_canvas := get_global_transform_with_canvas()
 		var from := to_canvas * corner
 		corner += to_canvas.affine_inverse().basis_xform(from.round() - from)
-	draw_texture_rect(baked["texture"], Rect2(corner, size), false,
-			Color(0.62, 0.6, 0.68) if dim else Color.WHITE)
+	var tint := Color(0.62, 0.6, 0.68) if dim else Color.WHITE
+	draw_texture_rect(baked["texture"], Rect2(corner, size), false, tint)
+	art.smooth(self, Rect2(corner, size), tint)
 	if ring.a > 0.0:
 		box.draw_center = false
 		box.border_color = ring

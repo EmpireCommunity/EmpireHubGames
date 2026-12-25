@@ -13,6 +13,7 @@ const BACK_VIOLET := Color("5a469a")
 const BACK_LINE := Color("faf6ea")
 const FRACTION := 100.0 / 480.0 # card units per unit of the 480 x 672 face the recipes are written in
 const ORDER := "dshc"
+const CORNER := 0.062 # of the width: card.png's round corner
 # Card units (cards.gd, SIZE): where pips and the court figure lie (hub42/a, engine.js face()).
 const PIPS := {2: [[1, 0], [1, 1]], 3: [[1, 0], [1, 0.5], [1, 1]], 4: [[0, 0], [2, 0], [0, 1], [2, 1]],
 		5: [[0, 0], [2, 0], [1, 0.5], [0, 1], [2, 1]], 6: [[0, 0], [2, 0], [0, 0.5], [2, 0.5], [0, 1], [2, 1]],
@@ -112,6 +113,11 @@ func _back_of(canvas: CanvasItem) -> void:
 	box.set_corner_radius_all(20)
 	canvas.draw_style_box(box, Rect2(20, 20, 440, 632))
 	canvas.draw_set_transform(Vector2.ZERO)
+
+
+func smooth(canvas: CanvasItem, rect: Rect2, tint: Color) -> void:
+	Wood.feather(canvas, Wood.rounded(rect, rect.size.x * CORNER), rect.get_center(), Wood.PAPER_EDGE * tint,
+			Wood.pixel(canvas))
 
 
 func shadow(canvas: CanvasItem, rect: Rect2, lift: float, turned: float, under := Transform2D.IDENTITY) -> void:

@@ -21,6 +21,10 @@ const CHOICE := Color("3d2c7a")
 const BRICK := Color("a3231b")
 
 const REPEAT := 760.0 # units one tile of the wood covers
+# The rim of a slip and of a card as they show on screen (not the picture's own edge pixels, which are darker), and
+# the slip's corner in picture pixels.
+const PAPER_EDGE := Color("faf6ed")
+const PAPER_CORNER := 7.0
 
 # Motion (hub42/a): weight, never effects. A dealt card slides, the next one a gap later; then the faces turn.
 const DEAL_TIME := 0.36
@@ -68,12 +72,67 @@ static func shadow(canvas: CanvasItem, rect: Rect2, high: float, turned := 0.0, 
 		nine(canvas, SHADOW_REST, at.grow(8.0), 0.5, 48.0, under)
 
 
+## The web's renderer has no multisampling in 2D, so a tilted edge is a stair. A ramp one screen pixel wide, from the
+## edge's colour to nothing, laid just outside `edge`, smooths it. `inside` is any point of the shape, to tell which
+## side is out; `pixel` is a screen pixel in the canvas's units (pixel()).
+static func feather(canvas: CanvasItem, edge: PackedVector2Array, inside: Vector2, colour: Color, pixel: float) -> void:
+	var ramps := Ramps.new()
+	ramps.add(edge, inside, colour, pixel)
+	ramps.draw(canvas)
+
+
+## The ramps of several edges as one triangle list: a draw call for each segment, or each side, costs frames.
+class Ramps:
+	var _points := PackedVector2Array()
+	var _colours := PackedColorArray()
+	var _triangles := PackedInt32Array()
+
+	func add(edge: PackedVector2Array, inside: Vector2, colour: Color, pixel: float) -> void:
+		var clear := Color(colour, 0.0)
+		for i in edge.size() - 1:
+			var a := edge[i]
+			var b := edge[i + 1]
+			if a.distance_squared_to(b) < 0.0001:
+				continue
+			var out := (b - a).orthogonal().normalized() * pixel
+			if out.dot(a - inside) < 0.0:
+				out = -out
+			# Opaque edges start half a pixel inside, or pinholes show where ramp and shape do not meet exactly.
+			var into := out * (0.5 if colour.a >= 1.0 else 0.0)
+			var at := _points.size()
+			_points.append_array([a - into, b - into, b + out, a + out])
+			_colours.append_array([colour, colour, clear, clear])
+			_triangles.append_array([at, at + 1, at + 2, at, at + 2, at + 3])
+
+	func draw(canvas: CanvasItem) -> void:
+		if not _triangles.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), _triangles, _points, _colours)
+
+
+static func pixel(canvas: CanvasItem) -> float:
+	return 1.0 / maxf(canvas.get_global_transform_with_canvas().get_scale().x, 0.01)
+
+
+## The closed outline of a rectangle with round corners, for feather().
+static func rounded(rect: Rect2, radius: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var inner := rect.grow(-radius)
+	var centres := [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]
+	for corner in 4:
+		for step in 5:
+			points.append(centres[corner] + Vector2.from_angle(PI + corner * PI / 2.0 + step * PI / 8.0) * radius)
+	points.append(points[0])
+	return points
+
+
 ## A slip of paper lying on the wood, `angle` as it was put down. Words go on it afterwards.
 static func slip(canvas: CanvasItem, rect: Rect2, angle := 0.0) -> void:
 	var under := Transform2D(angle, rect.get_center())
 	var about := Rect2(-rect.size / 2.0, rect.size)
 	shadow(canvas, about, 0.0, angle, under)
 	nine(canvas, PAPER_SHEET, about, 1.0 / 3.0, 18.0, under)
+	var radius := PAPER_CORNER * minf(1.0 / 3.0, minf(about.size.x, about.size.y) / PAPER_SHEET.get_width())
+	feather(canvas, rounded(about, radius), Vector2.ZERO, PAPER_EDGE, pixel(canvas))
 	canvas.draw_set_transform(Vector2.ZERO)
 
 

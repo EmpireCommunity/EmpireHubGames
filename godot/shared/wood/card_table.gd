@@ -208,6 +208,7 @@ func _lay_back(canvas: CanvasItem, at: Vector2, width: float, angle: float, alph
 	canvas.draw_set_transform(at, angle)
 	_art.shadow(canvas, about, 0.0, angle, Transform2D(angle, at))
 	canvas.draw_texture_rect(baked["texture"], about, false, Color(1, 1, 1, alpha))
+	_art.smooth(canvas, about, Color(1, 1, 1, alpha))
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
