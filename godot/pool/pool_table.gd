@@ -34,6 +34,8 @@ const LENS_ZOOM := 2.5
 const KEY_POWER := 0.02
 const FACE_UP_SECONDS := 0.35
 const RESPOT_SECONDS := 0.35 # a ball put back fades in where it goes
+const MARK_SECONDS := 0.6 # the ring says which ball a foul takes off
+const CARRY_SECONDS := 0.7 # then it is lifted to its strip, or fades with reduced motion
 const KEY_STEP := 10.0 # sim units a press of an arrow moves the cue ball in hand
 const KEY_SPIN := 0.1
 const PULSE_MS := 2000
@@ -78,6 +80,8 @@ var _before := {} # the view before the shot being shown: the strip fills as the
 var _hud_down := -1 # how many balls of that shot the strip already counts
 var _tie := -1 # the seat drawn to play the decider, until the next shot
 var _potted: Array = [] # what the last shot dropped
+var _removed := {} # the ball the last step's foul took off: {seat, n, at}
+var _leaving: Node2D # that ball, while it is taken off
 var _again := false # this person dropped a ball and keeps the table
 var _keys := false # this person plays by keyboard: the pockets are numbered
 var _placing := false # the arrows move the cue ball in hand
@@ -263,7 +267,9 @@ func apply_update(message: Dictionary) -> void:
 		_foul = {}
 		_tie = -1
 		_potted = []
+		_removed = {}
 	if not message["events"].is_empty():
+		_removed = Model.removed(message["events"])
 		_foul = Model.foul(message["events"])
 		_tie = Model.tiebreak(message["events"])
 		_potted = []
@@ -287,6 +293,8 @@ func apply_update(message: Dictionary) -> void:
 	_play = {}
 	_settle_round += 1
 	_sounds.hush() # a shot cut short stops being heard
+	if is_instance_valid(_leaving):
+		_leaving.queue_free()
 	_lens.close()
 	var legal: Dictionary = secret.get("legal", {})
 	_legal = [legal] if not legal.is_empty() and (legal["shot"] or legal["place"]) else []
@@ -309,6 +317,8 @@ func apply_update(message: Dictionary) -> void:
 	if not shot.is_empty() and message["animate"]:
 		_start_play(shot, mine)
 		return
+	# A time out takes a ball off too, with no shot.
+	var gone := _detach_removed() if message["animate"] and not message["events"].is_empty() else null
 	_rest_balls()
 	for n: int in _balls:
 		_balls[n].face_up(0.0) # an update may cut a shot short
@@ -322,6 +332,8 @@ func apply_update(message: Dictionary) -> void:
 		_balls[0].position = cue_on_screen
 		_feedback_tween(_balls[0]).tween_property(_balls[0], "position", to, PLACE_SECONDS)
 		hold = PLACE_SECONDS
+	if gone:
+		hold = _carry_off(gone)
 	_settle_after(hold, _seq)
 
 
@@ -504,9 +516,13 @@ func _start_play(shot: Dictionary, mine: bool) -> void:
 	for n: int in tracks:
 		if not n in numbers:
 			numbers.append(n) # potted in this shot
+	# The ball the foul takes off leaves only after all is still: until then it is on the table.
+	if not _removed.is_empty() and not _removed["n"] in numbers:
+		numbers.append(_removed["n"])
 	_keep_balls(numbers)
 	for n: int in _balls:
-		var at: Vector2 = Tracks.sample(tracks[n]["keys"], 0.0) if tracks.has(n) else _view["balls"][n]
+		var at: Vector2 = Tracks.sample(tracks[n]["keys"], 0.0) if tracks.has(n) else \
+				_view["balls"].get(n, _removed.get("at", Vector2.ZERO))
 		_balls[n].position = _to_design * at
 	var leaving := Tracks.departure(tracks[0]["keys"]) if tracks.has(0) else Vector2.ZERO
 	_play = {
@@ -567,7 +583,41 @@ func _ring(_n: int, _pocket: int) -> void:
 	_sounds.play("pocket")
 
 
+## The node of the ball a foul took off, taken out of the table's own; null when there is none to show.
+func _detach_removed() -> Node2D:
+	if _removed.is_empty() or not _balls.has(_removed["n"]):
+		return null
+	var node: Node2D = _balls[_removed["n"]]
+	_balls.erase(_removed["n"])
+	node.position = _to_design * _removed["at"]
+	return node
+
+
+## Takes the ball off: a brick ring says which, then it is lifted into its strip; with reduced motion it fades where it
+## lies. Returns how long it takes.
+func _carry_off(node: Node2D) -> float:
+	_leaving = node
+	var radius := Table.ball_radius(_wide)
+	var ring := Node2D.new()
+	ring.draw.connect(func() -> void: ring.draw_arc(Vector2.ZERO, radius * 1.5, 0.0, TAU, 40, Wood.BRICK, 3.0, true))
+	node.add_child(ring)
+	var tween := node.create_tween()
+	tween.tween_interval(MARK_SECONDS)
+	var to := _hud.spot(_removed["n"])
+	if _reduced or not to.is_finite():
+		tween.tween_property(node, "modulate:a", 0.0, CARRY_SECONDS)
+	else:
+		tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(node, "scale", Vector2.ONE * 1.6, CARRY_SECONDS * 0.3)
+		tween.tween_property(node, "position", to - _ball_layer.position, CARRY_SECONDS * 0.7)
+		tween.parallel().tween_property(node, "scale", Vector2.ONE * 0.6 * Hud.RADIUS / radius, CARRY_SECONDS * 0.7)
+	tween.tween_callback(node.queue_free)
+	_sounds.play("capture", MARK_SECONDS)
+	return MARK_SECONDS + CARRY_SECONDS
+
+
 func _finish_play() -> void:
+	var gone := _detach_removed()
 	var ends := {}
 	for n: int in _balls:
 		if _balls[n].visible:
@@ -579,8 +629,9 @@ func _finish_play() -> void:
 	_fade_respotted(ends)
 	_show_gain()
 	_fill_hud()
+	var hold := _carry_off(gone) if gone else 0.0 # after _fill_hud: it flies to the strip as it is now
 	_redraw()
-	_settle_after(0.0, _seq) # the shared table holds "animated" for the end effect of a match
+	_settle_after(hold, _seq) # the shared table holds "animated" for the end effect of a match
 	if not _result.is_empty():
 		_play_end()
 
@@ -1292,7 +1343,12 @@ func _news() -> String:
 		var who := "você sai" if _is_you(_tie) else "%s sai" % _player_name(_tie, 110.0, 14.0)
 		return "Empate: a bola 7 decide. Sorteio: %s" % who
 	if not _foul.is_empty():
-		return Modes.foul_line(_foul["code"], "" if _is_you(_foul["seat"]) else _player_name(_foul["seat"], 110.0, 14.0))
+		var line := Modes.foul_line(_foul["code"],
+				"" if _is_you(_foul["seat"]) else _player_name(_foul["seat"], 110.0, 14.0), _view.get("mode", ""))
+		if _removed.is_empty():
+			return line
+		return "%s. %s" % [line, Modes.removed_line(_removed["n"],
+				"" if _is_you(_removed["seat"]) else _player_name(_removed["seat"], 90.0, 14.0))]
 	return Modes.potted(_potted) if _reduced and _play.is_empty() else ""
 
 

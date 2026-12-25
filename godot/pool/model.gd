@@ -89,6 +89,15 @@ static func foul(events: Array) -> Dictionary:
 	return {}
 
 
+## The ball a foul took off the table (Bola 8): {seat (whose it was), n, at}, or {}.
+static func removed(events: Array) -> Dictionary:
+	for event: Dictionary in events:
+		if event["type"] == "removed" and Messages.is_natural(event.get("seat")) and _is_ball(event.get("n")) \
+				and Messages.is_number(event.get("x")) and Messages.is_number(event.get("y")):
+			return {"seat": int(event["seat"]), "n": int(event["n"]), "at": Vector2(event["x"], event["y"])}
+	return {}
+
+
 ## Who was drawn to play the decider of a tie, or -1.
 static func tiebreak(events: Array) -> int:
 	for event: Dictionary in events:

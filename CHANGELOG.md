@@ -25,6 +25,7 @@
 
 ### Added
 
+- Pool, Bola 8: the table says which ball a foul took off, and the ball leaves after the shot has come to rest (it fades with reduced motion).
 - Domino: a black set of tiles, chosen in the hub's settings on each screen; it changes at once, mid-match too.
 - Damas pelo teclado, captura passo a passo; num turno de captura obrigatória a tecla também ouve o motivo.
 - Ludo pelo teclado: setas escolhem entre o que o servidor oferece, Enter ou espaço joga, Esc desiste; Tab sai do jogo. Um toque esconde a marca do foco.
