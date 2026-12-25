@@ -60,7 +60,9 @@ static func hand_then_bids(runner: SceneTree) -> void:
 	var events := [{"type": "play", "seat": 0, "card": "2h"}, {"type": "trick", "winner": 0},
 			{"type": "hand_end", "players": []}, {"type": "deal"}]
 	var bids := {"bids": [0, 1, 2, 3], "play": []}
-	for reduced: bool in [true, false]:
+	# [reduced when the update comes, reduced by the time the deal is due]
+	for motion: Array in [[true, true], [false, false], [true, false]]:
+		var reduced: bool = motion[0]
 		var table: Node2D = load("res://capote/capote.tscn").instantiate()
 		runner.root.add_child(table)
 		table.apply_settings({"reducedMotion": reduced, "sfxVolume": 0.0})
@@ -69,6 +71,7 @@ static func hand_then_bids(runner: SceneTree) -> void:
 		table.apply_update(_dealt_update(runner, 2, "bid", bids, events))
 		var closing: bool = table._shown["trick"].any(func(entry: Dictionary) -> bool: return entry["card"] == "2h")
 		runner._check(closing and table._buttons.is_empty(), "the card that closed the trick is seen (reduced %s)" % reduced)
+		table.apply_settings({"reducedMotion": motion[1], "sfxVolume": 0.0})
 		var waited := 0.0
 		while table._buttons.is_empty() and waited < 6.0:
 			await runner.create_timer(0.05).timeout
@@ -77,6 +80,23 @@ static func hand_then_bids(runner: SceneTree) -> void:
 			return table._nodes[card].face_up < 1.0)
 		runner._check(table._buttons.size() == 4 and down.is_empty(), "no bid before the hand is up: %s" % str(down))
 		table.queue_free()
+	await runner.process_frame
+
+
+## The compact row: a secret bid is told without its number, and a hand's end says what it cost.
+static func compact_row(runner: SceneTree) -> void:
+	var table: Node2D = load("res://capote/capote.tscn").instantiate()
+	runner.root.add_child(table)
+	table.apply_table({"yourSeat": null, "turnSeats": [1], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	table.apply_update(runner._capote_update(1, "bid", [0], null, null))
+	var row: Dictionary = table._player(0)
+	row["bidIn"] = true
+	table._shown["opener"] = 1
+	runner._check(table._mine_words(row, -1)[0] == "já disse", "a watcher sees that the bid is in")
+	table._shown["phase"] = "play"
+	table._count_errors({0: 2})
+	runner._check(table._mine_words(row, 2)[0] == "perdeu 2", "the hand's result, not what was still missing")
+	table.queue_free()
 	await runner.process_frame
 
 

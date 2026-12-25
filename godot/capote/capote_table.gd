@@ -31,14 +31,14 @@ const TALL := {
 	"bids": [Rect2(14, 586, 86, 46), Rect2(106, 586, 86, 46), Rect2(198, 586, 86, 46), Rect2(290, 586, 86, 46)],
 }
 const SQUARE := {
-	"size": Vector2(500, 500), "heart": Vector2(250, 171), "trick": {6: [62, 45, 70, 45]}, "hand": Vector2(250, 346),
+	"size": Vector2(500, 540), "heart": Vector2(250, 171), "trick": {6: [62, 45, 70, 45]}, "hand": Vector2(250, 346),
 	"hand_card": 72.0, "spread": 86.0,
 	"chips": {"top": Rect2(190, 6, 120, 76), "right": Rect2(374, 138, 120, 76), "left": Rect2(6, 138, 120, 76),
 			"right_high": Rect2(374, 96, 120, 76), "right_low": Rect2(374, 180, 120, 76),
 			"left_high": Rect2(6, 96, 120, 76), "left_low": Rect2(6, 180, 120, 76)},
 	"mine": Rect2(60, 260, 380, 32), "vira": Rect2(6, 6, 120, 76), "info": Rect2(374, 6, 120, 76),
-	"status": Vector2(250, 270), "sheet": Rect2(6, 402, 488, 92),
-	"bids": [Rect2(16, 438, 110, 50), Rect2(136, 438, 110, 50), Rect2(256, 438, 110, 50), Rect2(376, 438, 110, 50)],
+	"strip": Rect2(6, 404, 488, 34), "status": Vector2(250, 270), "sheet": Rect2(6, 442, 488, 92),
+	"bids": [Rect2(16, 478, 110, 50), Rect2(136, 478, 110, 50), Rect2(256, 478, 110, 50), Rect2(376, 478, 110, 50)],
 }
 # Where the others sit, by how many they are: the next to play first, on the right.
 const PLACES := {
@@ -234,7 +234,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			_later(at, _show_out.bind(event["seat"], _out_hold))
 			return at + _out_hold
 		"deal":
-			_later(at, _show_deal.bind(after))
+			_later(at, _show_deal.bind(after, not _reduced))
 			return at if _reduced else at + Wood.GATHER + Wood.GATHER_GAP * 5.0 + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 \
 					+ Wood.TURN_TIME
 	return at
@@ -389,10 +389,10 @@ func _fell(title: String, sub: String, color: Color, hold: float) -> void:
 	_refresh(false)
 
 
-func _show_deal(after: Dictionary) -> void:
+func _show_deal(after: Dictionary, motion: bool) -> void:
 	_hide_call()
 	var gathered := _gather(_shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"]),
-			_vira_spot(), 36.0, not _reduced)
+			_vira_spot(), 36.0, motion)
 	_won = -1
 	_tied = false
 	_clear_cards()
@@ -405,12 +405,12 @@ func _show_deal(after: Dictionary) -> void:
 	var from := {}
 	for card: String in _shown["cards"]:
 		from[card] = _vira_spot()
-	for i in (1 if _reduced else maxi(_shown["cards"].size(), 1)):
+	for i in (1 if not motion else maxi(_shown["cards"].size(), 1)):
 		_sounds.play("deal", gathered + i * Wood.DEAL_GAP) # one for each card that slides in
 	_dealing = gathered
-	_refresh(not _reduced, from)
+	_refresh(motion, from)
 	_dealing = 0.0
-	if not _reduced:
+	if motion:
 		_turn_over("vira", gathered + Wood.DEAL_TIME)
 		for i in _shown["cards"].size():
 			_turn_over(_shown["cards"][i], gathered + Wood.DEAL_TIME + i * Wood.DEAL_GAP) # each as it lands
@@ -811,19 +811,30 @@ func _draw_mine(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 		var bid: int = player["bid"] if player["bid"] >= 0 else _shown["bid"]
 		if bid < 0 and _is_you(seat) and _pending:
 			bid = _pending_bid
-		var opens: bool = _shown["phase"] == "bid" and _shown["opener"] == seat
 		_draw_fresh(canvas, seat, "bet", Rect2(x - 26.0, box.position.y + 1.0, 52.0, box.size.y - 2.0))
-		var said := "abre" if opens else ""
-		var ink := INK_WOOD
 		if bid >= 0:
 			Readout.bet_badge(canvas, self, Vector2(x, middle), bid, player["taken"], 14.0)
-			if _shown["phase"] != "bid":
-				said = Readout.words(bid, player["taken"])
-				ink = BRICK if player["taken"] > bid else CHOICE if player["taken"] == bid else INK_WOOD
-			elif not opens:
-				said = "seu palpite" if _is_you(seat) else "palpite"
-		_text(canvas, Vector2(x + 30.0, middle), said, 15.0, ink, -1)
+		elif player["bidIn"]:
+			_text(canvas, Vector2(x, middle), "?", 22.0, CHOICE)
+		var said := _mine_words(player, bid)
+		_text(canvas, Vector2(x + 30.0, middle), said[0], 15.0, said[1], -1)
 	_draw_lives(canvas, seat, Vector2(box.end.x - 48, middle), _view["limit"] - player["errors"], 17.0, 1.0)
+
+
+## What the compact row says beside its badge: [words, ink]. A bid still secret is told, never its number.
+func _mine_words(player: Dictionary, bid: int) -> Array:
+	var seat: int = player["seat"]
+	var taken: int = player["taken"]
+	if _gains.has(seat): # the hand's result, as the plates say it
+		return [_note(player), CHOICE if _gains[seat] == 0 else BRICK]
+	if _shown["phase"] != "bid":
+		return ["", INK_WOOD] if bid < 0 else [Readout.words(bid, taken),
+				BRICK if taken > bid else CHOICE if taken == bid else INK_WOOD]
+	if _shown["opener"] == seat:
+		return ["abre, já disse" if bid < 0 and player["bidIn"] else "abre", INK_WOOD]
+	if bid >= 0:
+		return ["seu palpite" if _is_you(seat) else "palpite", INK_WOOD]
+	return ["já disse" if player["bidIn"] else "", INK_WOOD]
 
 
 func _draw_over(canvas: Node2D) -> void:
