@@ -557,7 +557,7 @@ func _draw_underlay() -> void:
 	if _note != "":
 		_draw_said(_note, 17.0 if _wide else 16.0, 140.0 if _wide else 340.0)
 	var choose: bool = _view["phase"] == "move" and _view["turn"] == _your_seat and _can_act() and not _busy
-	_draw_sheet(_underlay, [_turn_words(), "Toque no peão que vai andar" if choose else ""], [], false)
+	_draw_sheet(_underlay, [_turn_words(), "Escolha o peão" if choose else ""], [], false)
 
 
 ## Whose turn it is, in words.
@@ -749,6 +749,8 @@ func _press_at(at: Vector2) -> void:
 
 ## A tap while a step still waits: heard, and the die or the pawn under it shakes. The base's squares are not ludo's.
 func _too_early_here(at: Vector2) -> void:
+	if _match_seat == null: # who only watches taps at nothing
+		return
 	_sounds.play("refused")
 	if _reduced:
 		return
@@ -776,20 +778,15 @@ func _pawn_at(at: Vector2) -> int:
 		var foot: Vector2 = place["at"]
 		var head := foot - Vector2(0, place["radius"] * HEAD)
 		away[offer["pawn"]] = at.distance_to(Geometry2D.get_closest_point_to_segment(at, foot, head))
+	# A tap on the body of a pawn is that pawn; a tap on the dot it would reach counts almost as much, so that a pawn
+	# standing just below a dot does not take the tap meant for it.
 	var best := -1
-	var nearest := cell * 0.75
-	for offer: Dictionary in offers:
-		if away[offer["pawn"]] < nearest - 0.5:
-			nearest = away[offer["pawn"]]
-			best = offer["pawn"]
-	if best >= 0:
-		return best
-	nearest = cell * 1.4
+	var nearest := cell * 1.4
 	for offer: Dictionary in offers:
 		var far: float = away[offer["pawn"]]
 		if offer["to"] >= 0:
-			far = minf(far, at.distance_to(offer["at"]))
-		if far < nearest:
+			far = minf(far, at.distance_to(offer["at"]) + 1.0)
+		if far < nearest - 0.5:
 			nearest = far
 			best = offer["pawn"]
 	return best

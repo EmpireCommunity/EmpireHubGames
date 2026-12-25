@@ -114,6 +114,8 @@ func _far_first(side: String, count: int) -> Array:
 
 ## A tap while a step still waits behind the move on screen: heard, and the piece under it shakes, never silence.
 func _too_early(at: Vector2) -> void:
+	if _match_seat == null: # who only watches taps at nothing
+		return
 	_sounds.play("refused")
 	var square := Squares.square_at(at, _flipped, _metrics["origin"], _metrics["cell"])
 	if _reduced or not _nodes.has(square):

@@ -175,6 +175,12 @@ static func _ludo_tap(root: Node, check: Callable) -> void:
 		var head: Vector2 = place["at"] - Vector2(0, place["radius"] * table.HEAD)
 		check.call(table._pawn_at(head) == pawn and table._pawn_at(place["at"]) == pawn,
 				"a tap on pawn %d, head or foot, is that pawn: %d %d" % [pawn, table._pawn_at(head), table._pawn_at(place["at"])])
+	# The dot a pawn would reach is just above the head of the pawn two squares ahead of it: it is still its own.
+	table.apply_update({"seq": 2, "animate": false, "events": [], "view": {"mode": "ludo", "turn": 0, "phase": "move",
+			"die": 1, "players": [{"seat": 0, "colour": 0, "pawns": [24, 26, -1, -1], "out": false}]},
+			"secret": {"view": null, "legal": {"roll": false, "pawns": [0, 1]}}})
+	var reached: Vector2 = table._offers().filter(func(offer: Dictionary) -> bool: return offer["pawn"] == 0)[0]["at"]
+	check.call(table._pawn_at(reached) == 0, "a tap on the dot of the pawn on 24 moves it: %d" % table._pawn_at(reached))
 	table.queue_free()
 
 
