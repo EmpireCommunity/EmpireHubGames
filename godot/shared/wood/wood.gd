@@ -21,8 +21,9 @@ const CHOICE := Color("3d2c7a")
 const BRICK := Color("a3231b")
 
 const REPEAT := 760.0 # units one tile of the wood covers
-# The colour at the very edge of paper.png and card.png, and the slip's corner in picture pixels.
-const PAPER_EDGE := Color("f5efe0")
+# The rim of a slip and of a card as they show on screen (not the picture's own edge pixels, which are darker), and
+# the slip's corner in picture pixels.
+const PAPER_EDGE := Color("faf6ed")
 const PAPER_CORNER := 7.0
 
 # Motion (hub42/a): weight, never effects. A dealt card slides, the next one a gap later; then the faces turn.
