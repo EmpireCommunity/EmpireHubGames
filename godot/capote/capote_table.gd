@@ -4,6 +4,7 @@ extends "res://shared/wood/card_table.gd"
 
 const Model := preload("res://capote/model.gd")
 const Readout := preload("res://capote/readout.gd")
+const CHANGED := preload("res://shared/board_table.gd").LAST
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
 # plates by place around the table. `trick` says, for up to so many seats, how wide a card of the trick is and how
@@ -11,7 +12,7 @@ const Readout := preload("res://capote/readout.gd")
 const WIDE := {
 	"size": Vector2(800, 500), "heart": Vector2(400, 214), "trick": {6: [76, 58, 92, 54]}, "hand": Vector2(450, 428),
 	"hand_card": 94.0, "spread": 100.0, "k": 1.2, "strip": Rect2(8, 420, 290, 74),
-	"chips": {"top": Rect2(296, 4, 208, 96), "right": Rect2(584, 160, 208, 104), "left": Rect2(8, 160, 208, 104),
+	"chips": {"top": Rect2(296, 2, 208, 100), "right": Rect2(584, 160, 208, 104), "left": Rect2(8, 160, 208, 104),
 			"right_high": Rect2(584, 102, 208, 104), "right_low": Rect2(584, 214, 208, 104),
 			"left_high": Rect2(8, 102, 208, 104), "left_low": Rect2(8, 214, 208, 104)},
 	"mine": Rect2(8, 320, 208, 96), "vira": Rect2(10, 8, 150, 84), "info": Rect2(640, 8, 150, 84),
@@ -345,7 +346,8 @@ func _capoted(player: Dictionary) -> bool:
 	return player["errors"] >= _view["limit"]
 
 
-## A change is information: what has just changed stands on gold for a while, with motion or without.
+## A change is information: what has just changed stands in the orange of a last move for a while, with motion or
+## without. The border reads in grey too.
 func _mark(seat: int, what: String) -> void:
 	_fresh["%d %s" % [seat, what]] = Time.get_ticks_msec() + int(FRESH * 1000.0)
 	get_tree().create_timer(FRESH + 0.05).timeout.connect(_on_table_changed)
@@ -355,8 +357,11 @@ func _draw_fresh(canvas: CanvasItem, seat: int, what: String, box: Rect2) -> voi
 	if Time.get_ticks_msec() >= _fresh.get("%d %s" % [seat, what], 0):
 		return
 	var patch := StyleBoxFlat.new()
-	patch.bg_color = GOLD
+	patch.bg_color = Color(CHANGED, 0.16)
+	patch.border_color = CHANGED
+	patch.set_border_width_all(3)
 	patch.set_corner_radius_all(8)
+	patch.anti_aliasing = true
 	canvas.draw_style_box(patch, box)
 
 
@@ -721,12 +726,11 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	_text(canvas, Vector2(middle, box.position.y + (box.size.y * 0.13 if k > 1.0 else 11.0)), _name_of(seat, size, room),
 			size, Color(INK_WOOD, alpha))
 	var tall := box.size.y >= 90.0
-	var bet := Vector2(middle, box.position.y + (39.0 if tall else 33.0))
-	var line := box.position.y + (63.0 if tall else 51.0)
+	var bet := Vector2(middle, box.position.y + (38.0 if tall else 33.0))
+	var line := box.position.y + (60.0 if tall else 51.0)
 	if k > 1.0: # the computer's plates: four rows by their height
 		bet.y = box.position.y + box.size.y * 0.40
 		line = box.position.y + box.size.y * 0.66
-	_draw_bet(canvas, player, bet, 18.0 if k > 1.0 else 16.0 if tall else 14.0, line)
 	var left: int = _view["limit"] - player["errors"]
 	var hearts := Vector2(middle, box.end.y - (box.size.y * 0.14 if k > 1.0 else 14.0 if tall else 11.0))
 	if not _connected(seat):
@@ -734,13 +738,14 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	else:
 		var heart := (17.0 if tall else 15.0) * (1.05 if k > 1.0 else 1.0)
 		_draw_lives(canvas, seat, hearts, left, heart, alpha)
+	_draw_bet(canvas, player, bet, 17.0 if k > 1.0 else 16.0 if tall else 14.0, line)
 	if player["out"]:
 		_stamp_out(canvas, box.get_center())
 
 
 func _draw_lives(canvas: CanvasItem, seat: int, at: Vector2, left: int, size: float, alpha: float) -> void:
-	var wide: float = (size + 2.0) * _view["limit"] + 18.0
-	_draw_fresh(canvas, seat, "lives", Rect2(at - Vector2(wide, size + 10.0) / 2.0, Vector2(wide, size + 10.0)))
+	var around := Vector2((size + 2.0) * _view["limit"] + 22.0, size + 18.0)
+	_draw_fresh(canvas, seat, "lives", Rect2(at - around / 2.0, around))
 	Readout.lives(canvas, at, left, _view["limit"], size, alpha)
 
 
