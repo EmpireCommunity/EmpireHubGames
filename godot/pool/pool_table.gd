@@ -305,19 +305,10 @@ func apply_update(message: Dictionary) -> void:
 	_painter.mode = _view["mode"]
 	_painter.queue_redraw()
 
-	if not shot.is_empty() and message["animate"] and not _reduced:
+	# With reduced motion too: in a game the motion is the information, so only what decorates goes (T-245).
+	if not shot.is_empty() and message["animate"]:
 		_start_play(shot, mine)
 		return
-	if not shot.is_empty() and message["animate"]:
-		_sounds.play("strike") # reduced motion: the shot is heard once, and what dropped
-		for track: Dictionary in shot["tracks"]:
-			if track["pocket"] < 0:
-				continue
-			if track["n"] == 0:
-				_sounds.play("pocket", STRIKE_MS / 1000.0)
-			else:
-				_ring(track["n"], track["pocket"])
-		_show_gain()
 	_rest_balls()
 	for n: int in _balls:
 		_balls[n].face_up(0.0) # an update may cut a shot short
@@ -325,7 +316,7 @@ func apply_update(message: Dictionary) -> void:
 	_redraw()
 	var hold := 0.0
 	# Somebody else's ball in hand: the cue ball travels to where it was put.
-	if message["animate"] and not _reduced and not mine and cue_on_screen.is_finite() \
+	if message["animate"] and not mine and cue_on_screen.is_finite() \
 			and cue_on_screen.distance_to(_balls[0].position) > 1.0 and _legal.is_empty():
 		var to: Vector2 = _balls[0].position
 		_balls[0].position = cue_on_screen
@@ -603,9 +594,8 @@ func _fade_respotted(ends: Dictionary) -> void:
 		if ends.has(n) and ends[n].distance_to(ball.position) <= 2.0:
 			continue
 		placed = true
-		if not _reduced:
-			ball.modulate.a = 0.0
-			_feedback_tween(ball).tween_property(ball, "modulate:a", 1.0, RESPOT_SECONDS)
+		ball.modulate.a = 0.0
+		_feedback_tween(ball).tween_property(ball, "modulate:a", 1.0, RESPOT_SECONDS)
 	if placed:
 		_sounds.play("piece")
 
@@ -823,14 +813,10 @@ func _finger(control: Rect2) -> Rect2:
 
 
 func _press_at(at: Vector2) -> void:
-	if _holding() and _legal.is_empty():
-		_too_early()
-		return
-	if not _play.is_empty():
-		# Nothing blocks touch for long (ux.md): whoever plays next may skip to the end.
-		if not _legal.is_empty():
-			_sounds.hush()
-			_finish_play()
+	# A tap never ends the roll, for anyone (T-245): it is swallowed, and only one on the controls is answered.
+	if not _play.is_empty() or (_holding() and _legal.is_empty()):
+		if _on_controls(at):
+			_too_early()
 		return
 	if not _my_turn() or not _can_act():
 		return
@@ -872,6 +858,12 @@ func _press_at(at: Vector2) -> void:
 		_trail = [[Time.get_ticks_msec(), _angle]]
 		_look(at)
 	_redraw()
+
+
+## The bar, the two arrows and the spin button, where a finger means to do something.
+func _on_controls(at: Vector2) -> bool:
+	return _metrics["bar"].grow(6.0).has_point(at) or _finger(_metrics["left"]).has_point(at) \
+			or _finger(_metrics["right"]).has_point(at) or at.distance_to(_metrics["spin"]) <= _metrics["spin_radius"] + 8.0
 
 
 func _hold_arrow(way: String, step: int) -> void:
@@ -1303,7 +1295,7 @@ func _news() -> String:
 		return "Empate: a bola 7 decide. Sorteio: %s" % who
 	if not _foul.is_empty():
 		return Modes.foul_line(_foul["code"], "" if _is_you(_foul["seat"]) else _player_name(_foul["seat"], 110.0, 14.0))
-	return Modes.potted(_potted) if _reduced else ""
+	return Modes.potted(_potted) if _reduced and _play.is_empty() else ""
 
 
 ## What is asked now, or whose turn it is. short: the words for a line shared with the news.

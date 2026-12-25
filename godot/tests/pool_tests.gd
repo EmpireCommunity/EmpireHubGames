@@ -32,6 +32,7 @@ static func _last_points(root: Node, check: Callable) -> void:
 					{"n": 0, "keys": [[0, 450, 500], [100, 700, 500]], "pocket": null},
 					{"n": 3, "keys": [[0, 900, 500], [100, 2000, 0]], "pocket": 2}]}]}, true)
 	table.apply_update(Messages.parse(JSON.stringify(update)))
+	table._finish_play()
 	check.call(table._effects._shown.is_empty(), "no light on the wood, and no points at the end")
 	table.queue_free()
 
@@ -75,8 +76,104 @@ static func _finger_aim(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
+## T-245: one bad key, track or number never throws the film away; what is sound plays.
+static func _unsound_shot(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 700, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	update.merge({"seq": 2, "animate": true, "events": [{"type": "shot", "durationMs": null, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [100, 600, 500], [99, 640, 500], [150, null, 500], [200, 700, 500]],
+					"pocket": null},
+			{"n": 2, "keys": [[0, 900, 500]], "pocket": 9},
+			{"n": 77, "keys": [[0, 1, 1]], "pocket": null},
+			{"n": 3, "keys": [], "pocket": null}]}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	check.call(not table._play.is_empty(), "a shot with one bad key still plays")
+	var shot: Dictionary = Model.shot(update["events"])
+	var tracks: Array = shot.get("tracks", [])
+	check.call(tracks.size() == 2 and tracks[0]["keys"].size() == 3 and tracks[1]["pocket"] == -1,
+			"only what is unsound is left out: %s" % str(tracks))
+	check.call(shot.get("duration_ms") == 200.0, "no length sent: the last key's time")
+	update["events"][0]["durationMs"] = 1.0e12
+	check.call(Model.shot(update["events"]).get("duration_ms") == 300.0, "a huge length does not hold the table")
+	table.queue_free()
+
+
+## T-245: with reduced motion the shot still rolls from the strike to rest: in a game the motion is the information.
+static func _reduced_rolls(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	update.merge({"seq": 2, "animate": true, "events": [{"type": "shot", "durationMs": 3000, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [3000, 700, 500]], "pocket": null}]}]}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	check.call(not table._play.is_empty() and table._still_shows() > 2.0, "reduced motion: the shot still rolls")
+	table.queue_free()
+
+
+## T-245: the hub may hand over four steps back to back; none of them may throw the rolling film away.
+static func _four_waiting(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.take(Messages.parse(JSON.stringify(update)))
+	update.merge({"animate": true, "events": [{"type": "shot", "durationMs": 3000, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [3000, 700, 500]], "pocket": null}]}]}, true)
+	for seq in range(2, 7): # one rolls, four wait
+		update["seq"] = seq
+		table.take(Messages.parse(JSON.stringify(update)))
+	check.call(table._seq == 2 and not table._play.is_empty(), "four steps waiting: the film rolls on, seq %d" % table._seq)
+	table.queue_free()
+
+
+## T-245: a tap during the roll never ends the film, not even for who plays next; only one on the controls is answered.
+static func _tap_keeps_film(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	var heard: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	# The shooter potted and keeps the table: it is their turn while their own shot rolls.
+	update.merge({"seq": 2, "animate": true, "events": [{"type": "shot", "durationMs": 3000, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [3000, 700, 500]], "pocket": null}]}],
+			"secret": {"seq": 2, "view": null,
+					"legal": {"shot": true, "place": false, "targets": [2], "mustCallPocket": false}}}, true)
+	table.apply_update(Messages.parse(JSON.stringify(update)))
+	var cloth: Vector2 = table._cloth.transform * Vector2(400, 200)
+	table._press_at(cloth)
+	table._drag_to(cloth + Vector2(80, 40))
+	table._release_at(cloth + Vector2(80, 40), false)
+	check.call(not table._play.is_empty() and table._drag == "", "a tap on the cloth leaves the film rolling")
+	check.call(not heard.has("refused"), "and says nothing: %s" % str(heard))
+	var bar: Vector2 = table._metrics["bar"].get_center()
+	table._press_at(bar)
+	table._release_at(bar, false)
+	check.call(not table._play.is_empty() and heard.has("refused"), "on the controls it is answered, and no more")
+	table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
 	_finger_aim(root, check)
+	_reduced_rolls(root, check)
+	_four_waiting(root, check)
+	_tap_keeps_film(root, check)
+	_unsound_shot(root, check)
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
 	var sent: Array[Dictionary] = []

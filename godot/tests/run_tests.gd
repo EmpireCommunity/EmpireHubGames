@@ -1303,7 +1303,7 @@ func _test_pool_parsing() -> void:
 	var event := {"type": "shot", "durationMs": 10.0, "tracks": [{"n": 0.0, "keys": [[0.0, 1.0, 2.0], [10.0, 3.0, 4.0]]}]}
 	_check(PoolModel.shot([event]).get("tracks", []).size() == 1, "a shot parses")
 	event["tracks"][0]["keys"] = [[10.0, 1.0, 2.0], [0.0, 3.0, 4.0]]
-	_check(PoolModel.shot([event]).is_empty(), "keys out of order")
+	_check(PoolModel.shot([event]).get("tracks", [{}])[0].get("keys", []).size() == 1, "a key out of order is left out")
 
 
 func _test_seats() -> void:
@@ -1626,8 +1626,10 @@ func _test_sounds() -> void:
 	}
 	table.apply_update(Messages.parse(JSON.stringify({
 		"v": 1, "type": "update", "seq": 1, "view": view, "secret": null, "animate": true,
-		"events": [{"type": "shot", "seat": 1, "durationMs": 100, "tracks": [{"n": 0, "keys": [[0, 450, 500]]}]}],
+		"events": [{"type": "shot", "seat": 1, "durationMs": 100,
+				"tracks": [{"n": 0, "keys": [[0, 450, 500], [100, 700, 500]]}]}],
 	})))
+	await create_timer(0.3).timeout # the cue's blow
 	_check(played == ["strike"] and table._sounds.volume == 0.5, "the shot is heard at the hub's volume")
 	table.queue_free()
 	await create_timer(0.3).timeout # the audio server lets go of stopped voices a moment later

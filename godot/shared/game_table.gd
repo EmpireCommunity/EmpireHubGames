@@ -18,7 +18,7 @@ const LOW_MS := 20_000 # a clock below this warns
 const ENDED := {"timeout": "Tempo esgotado", "forfeit": "Desistência"}
 const LEAST_PIXELS := 13 # of any text, as the page counts them
 const NOTICE := 2.0 # seconds a sentence stays on the table
-const MOST_STEPS := 3 # steps that may wait behind the one on screen
+const MOST_STEPS := 8 # steps that may wait behind the one on screen: twice what the hub hands over at once (T-245)
 const END_SIZE := 34.0 # the words of the end effect (effects.gd)
 const END_LEAST := 24.0 # the banner shrinks this far to keep a name whole
 

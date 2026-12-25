@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Pool: a tap while the shot rolls no longer ends the film, for anyone.
+- Tables: four steps arriving at once no longer make the table catch up and drop the film on screen.
+- Pool: with reduced motion the shot still rolls from the strike to rest, instead of the table jumping to the end.
+- Pool: one bad key, ball or length in a shot no longer throws the whole film away; what is sound plays.
 - The tables no longer ask for the engine's page icon, which the Hub's policy refused on every one of them.
 - Pool: a phone turned sideways no longer reads the keyboard hint "(tecla B)".
 - Sem o traço cinza ao lado dos nomes nos quartos do Ludo (e de outras fichas e botões baixos).
