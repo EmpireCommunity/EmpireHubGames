@@ -1109,7 +1109,7 @@ func _draw_under() -> void:
 	_draw_ball_on()
 	if not _my_turn():
 		# What the other seat called is shown to everyone, aiming and while the shot rolls.
-		var called: int = _play.get("called", -1) if not _play.is_empty() else _live.shown.get("pocket", -1)
+		var called: int = _play.get("called", -1) if not _play.is_empty() else _theirs().get("pocket", -1)
 		if called >= 0:
 			_draw_called(called)
 		return
@@ -1206,7 +1206,7 @@ func _draw_over() -> void:
 			_over.draw_arc(cue, radius + 9.0, 0.0, TAU, 32, INVALID, 3.0, true)
 		if _drag != "place" and not _placing:
 			_draw_cue(cue, _angle, 8.0 + _power * 90.0)
-	elif not _live.shown.is_empty():
+	elif not _theirs().is_empty():
 		_draw_other_aim(_live.shown["angle"], _live.shown["power"])
 	for n: int in _risky():
 		if _view["balls"].has(n):
@@ -1216,9 +1216,14 @@ func _draw_over() -> void:
 		_draw_controls()
 		if _keys and _must_call():
 			_draw_pocket_keys()
-	elif not _live.shown.is_empty() and _play.is_empty():
+	elif not _theirs().is_empty() and _play.is_empty():
 		_draw_other_spin(_live.shown["spin"])
 	_draw_status()
+
+
+## The other seat's aim as this screen shows it: theirs may arrive before the ball taken off has left here.
+func _theirs() -> Dictionary:
+	return {} if _taking else _live.shown
 
 
 ## Where the other seat is aiming: their cue, pulled as far as their power, and the line to the first contact.
