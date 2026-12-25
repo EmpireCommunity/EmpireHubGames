@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Bordas serrilhadas em coisas inclinadas (fichas de papel, cartas, cartas viradas na mesa, taco, sinais do Ludo).
+
+### Fixed
+
 - Pool: a tap while the shot rolls no longer ends the film, for anyone.
 - Tables: four steps arriving at once no longer make the table catch up and drop the film on screen.
 - Pool: with reduced motion the shot still rolls from the strike to rest, instead of the table jumping to the end.
