@@ -118,9 +118,28 @@ static func _reduced_rolls(root: Node, check: Callable) -> void:
 	table.queue_free()
 
 
+## T-245: the hub may hand over four steps back to back; none of them may throw the rolling film away.
+static func _four_waiting(root: Node, check: Callable) -> void:
+	var table: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": []})
+	var view := {"mode": "bola-9", "balls": [{"n": 0, "x": 450, "y": 500}, {"n": 2, "x": 900, "y": 500}],
+			"ballInHand": null, "scores": [], "fouls": [], "ballOn": null}
+	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
+	table.take(Messages.parse(JSON.stringify(update)))
+	update.merge({"animate": true, "events": [{"type": "shot", "durationMs": 3000, "tracks": [
+			{"n": 0, "keys": [[0, 450, 500], [3000, 700, 500]], "pocket": null}]}]}, true)
+	for seq in range(2, 7): # one rolls, four wait
+		update["seq"] = seq
+		table.take(Messages.parse(JSON.stringify(update)))
+	check.call(table._seq == 2 and not table._play.is_empty(), "four steps waiting: the film rolls on, seq %d" % table._seq)
+	table.queue_free()
+
+
 static func run(root: Node, check: Callable) -> void:
 	_finger_aim(root, check)
 	_reduced_rolls(root, check)
+	_four_waiting(root, check)
 	_unsound_shot(root, check)
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
