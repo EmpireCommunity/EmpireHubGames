@@ -15,7 +15,24 @@ const DEPENDENCIES = new Map([
 const DEV_DEPENDENCIES = new Map([["@empirehub/shared-types", "workspace:*"]]);
 /** The one tsconfig there is: another could make `tsc` write anywhere. */
 const TSCONFIG = `{
-  "extends": "../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": [],
+    "noEmit": true
+  },
   "include": ["src"]
 }
 `;
@@ -25,7 +42,7 @@ const ALLOWED = [
   /^shots(\/[a-z0-9-]{1,32}\.webp)?$/,
   /^rules(\/(package\.json|tsconfig\.json|README\.md))?$/,
   /^rules\/src(\/.*)?$/,
-  /^(web|godot)(\/.*)?$/,
+  /^(web|godot|dev)(\/.*)?$/,
 ];
 
 export interface Report {
@@ -66,10 +83,13 @@ export function webpSize(bytes: Buffer): [number, number] | null {
   }
 }
 
-/** Every file under `folder`, without following links. `node_modules` is pnpm's, and git is asked about it apart. */
+/** Folders tools make on a person's machine: skipped, and git is asked about them apart. */
+const LOCAL = ["node_modules", ".godot"];
+
+/** Every file under `folder`, without following links. */
 function walk(folder: string, found: { path: string; stats: Stats }[] = []) {
   for (const name of readdirSync(folder)) {
-    if (name === "node_modules") continue;
+    if (LOCAL.includes(name)) continue;
     const path = join(folder, name);
     const stats = lstatSync(path);
     found.push({ path, stats });
@@ -86,7 +106,7 @@ function trackedModules(folder: string): boolean {
     at = dirname(at);
   }
   try {
-    const args = ["ls-files", "-z", "--", ":(glob)**/node_modules", ":(glob)**/node_modules/**"];
+    const args = ["ls-files", "-z", "--", ...LOCAL.flatMap((name) => [`:(glob)**/${name}`, `:(glob)**/${name}/**`])];
     return execFileSync("git", args, { cwd: folder, stdio: ["ignore", "pipe", "ignore"] }).length > 0;
   } catch {
     return true; // git failed, or listed more than fits: a refusal, not a pass
@@ -111,7 +131,7 @@ export function checkGame(folder: string): Report {
   for (const { path, stats } of entries) {
     if (!stats.isFile() && !stats.isDirectory()) fail(relative(root, path), "Atalho (symlink) ou arquivo especial não é permitido. Coloque o arquivo de verdade.");
   }
-  if (trackedModules(root)) fail(".", "node_modules está no git, ou o git não respondeu. Apague do repositório (git rm -r --cached).");
+  if (trackedModules(root)) fail(".", "node_modules ou .godot está no git, ou o git não respondeu. Apague do repositório (git rm -r --cached).");
   for (const { path, stats } of entries) {
     const file = relative(root, path);
     const source = file.startsWith("rules/src/") && stats.isFile() && !file.endsWith(".ts");

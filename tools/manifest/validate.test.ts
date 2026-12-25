@@ -1,7 +1,7 @@
 // Hostile files against the parser, the schema and the folder check. `node --test`, in this folder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -75,7 +75,7 @@ function game(files: Record<string, string | Buffer | null> = {}) {
     "web/index.html": "<!doctype html>",
     "rules/package.json": JSON.stringify(PACKAGE),
     "rules/src/index.ts": RULES,
-    "rules/tsconfig.json": '{\n  "extends": "../../../../../tsconfig.base.json",\n  "include": ["src"]\n}\n',
+    "rules/tsconfig.json": readFileSync(new URL("../../games/truco/rules/tsconfig.json", import.meta.url), "utf8"),
     ...files,
   };
   for (const [file, content] of Object.entries(all)) {

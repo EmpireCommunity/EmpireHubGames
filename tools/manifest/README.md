@@ -28,7 +28,7 @@ games/velha/
 └── web/index.html      # quando runtime = web (até 50 arquivos, 2 MiB, 1 MiB compactada)
 ```
 
-Pode haver ainda `README.md`, `rules/README.md` e `godot/`. Em `rules/src/` só arquivos `.ts`. Qualquer outro arquivo, nome começado por ponto ou atalho (symlink) é recusado.
+Pode haver ainda `README.md`, `rules/README.md`, `godot/` e `dev/` (a sua página de teste, que o Hub não usa). Em `rules/src/` só arquivos `.ts`. Qualquer outro arquivo, nome começado por ponto ou atalho (symlink) é recusado.
 
 ## `game.ini`
 
@@ -91,7 +91,24 @@ E este é o `rules/tsconfig.json`, igual para todos, sem mudar nada:
 
 ```json
 {
-  "extends": "../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": [],
+    "noEmit": true
+  },
   "include": ["src"]
 }
 ```
