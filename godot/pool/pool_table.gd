@@ -54,6 +54,7 @@ var _sent := "" # type of the intent waiting for the server
 var _play := {} # the shot being shown: {tracks, start, end, angle, power, mine}
 var _foul := {} # {seat, code} of the last shot, until the next one
 var _finished := false # the hub has shown the result: nothing is next
+var _next: Array[Dictionary] = [] # updates and the result that arrived while a shot rolled, in order
 var _area := Rect2()
 var _to_design := Transform2D.IDENTITY # from sim units
 var _metrics := Table.WIDE
@@ -224,7 +225,20 @@ func _on_rejected() -> void:
 
 # --- messages -----------------------------------------------------------------
 
+## A shot rolls to the end: what comes meanwhile (a fast answer) waits for the balls to rest. A rematch does not wait,
+## and neither does a snapshot that asks for no animation. With reduced motion nothing rolls, so nothing is held.
+func _waits(message: Dictionary) -> bool:
+	if _play.is_empty() or not (message["animate"] or message["seq"] == _seq):
+		return false
+	var over := _finished or _next.any(func(held: Dictionary) -> bool: return held.has("result"))
+	return not over or message["seq"] == _seq
+
+
 func apply_update(message: Dictionary) -> void:
+	if _waits(message):
+		_next.append(message)
+		return
+	_next.clear()
 	var view := Model.view(message["view"])
 	var secret := {}
 	if message["secret"] != null:
@@ -354,6 +368,9 @@ func apply_preview(message: Dictionary) -> void:
 
 
 func apply_result(message: Dictionary) -> void:
+	if not _next.is_empty(): # it ends a shot not yet shown
+		_next.append(message)
+		return
 	_placing = false
 	_live.reset()
 	super(message)
@@ -407,6 +424,8 @@ func _end_pause() -> float:
 
 
 func before_update(message: Dictionary) -> void:
+	if _waits(message):
+		return
 	super(message)
 	_ending.stop()
 
@@ -555,6 +574,24 @@ func _finish_play() -> void:
 	_settle_after(0.0, _seq) # the shared table holds "animated" for the end effect of a match
 	if not _result.is_empty():
 		_play_end()
+	_apply_next.call_deferred() # after "animated" of this shot has gone
+
+
+## What was held, in order: up to the next shot that rolls, and the result that goes with it.
+func _apply_next() -> void:
+	var held := _next
+	_next = []
+	while not held.is_empty() and (_play.is_empty() or held[0].has("result")):
+		var message: Dictionary = held.pop_front()
+		if message.has("result"):
+			apply_result(message)
+		else:
+			# The same step again (a late secret) is not shown twice.
+			if message["seq"] == _seq:
+				message = message.merged({"animate": false}, true)
+			before_update(message)
+			apply_update(message)
+	_next.append_array(held)
 
 
 ## A ball that is not where the shot left it (the 8, the 9, a colour or the cue ball put back) fades in there.
