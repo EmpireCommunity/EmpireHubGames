@@ -1,4 +1,5 @@
-// Bola 8, WPA rules of play, chapter 4: rack, legal targets and the judgement of a shot.
+// Bola 8: rack and legal targets as in the WPA rules of play, chapter 4; fouls as in the Brazilian bar rule, where the
+// price of a foul is a ball of the opponent leaving the table. The README has the rule and the choices made in it.
 import type { RulesContext, Seat } from "@empirehub/shared-types";
 
 import type { Simulation } from "../physics.ts";
@@ -71,13 +72,13 @@ function judge(state: PoolState, shot: Simulation, calledPocket: number | undefi
   const objects = shot.potted.filter((ball) => ball.n !== 0);
   const eight = objects.find((ball) => ball.n === EIGHT);
 
+  // On the break and on an open table nobody has a ball yet: only missing everything or potting the cue is a foul.
+  const theirs = groupFor(state, opponent);
   let foul: FoulCode | null = null;
   if (shot.potted.some((ball) => ball.n === 0)) foul = "scratch";
   else if (shot.firstContact === null) foul = "no_contact";
-  else if (state.breaking) {
-    if (objects.length === 0 && shot.railed.length < 4) foul = "illegal_break";
-  } else if (!targets(state).includes(shot.firstContact)) foul = "wrong_ball_first";
-  else if (objects.length === 0 && !shot.railAfterContact) foul = "no_rail";
+  else if (theirs && !targets(state).includes(shot.firstContact)) foul = "wrong_ball_first";
+  else if (theirs && objects.some((ball) => ball.n !== EIGHT && groupOf(ball.n) === theirs)) foul = "wrong_ball_potted";
 
   const judgement: Judgement = { foul, winner: null, again: false, groups: state.groups, spotEight: false };
 
@@ -110,6 +111,15 @@ function judge(state: PoolState, shot: Simulation, calledPocket: number | undefi
   return judgement;
 }
 
+/** The price of a foul: the lowest ball of the opponent of who is at the table, if there is one besides the 8. */
+function penalty(state: PoolState, balls: readonly Ball[]): (Ball & { seat: Seat }) | undefined {
+  const opponent = otherSeat(state, state.turn);
+  const group = groupFor(state, opponent);
+  const lowest = group ? Math.min(...leftOf(balls, group)) : Infinity;
+  const ball = balls.find((entry) => entry.n === lowest);
+  return ball && { ...ball, seat: opponent };
+}
+
 export const bola8: PoolMode = {
   hand: { allows: (x) => x < HEAD_STRING, spot: freeCueSpot },
 
@@ -138,18 +148,36 @@ export const bola8: PoolMode = {
       ballInHand: null,
       ...(ended && { ended }),
     };
+    let removed: ReturnType<typeof penalty>;
     if (winner === null) {
-      if (foul) next.ballInHand = state.breaking ? "kitchen" : "anywhere";
+      if (foul) {
+        removed = penalty(state, next.balls);
+        // With a ball taken off, the cue ball stays where it stopped, or goes to the kitchen when it was potted. With
+        // nothing to take, the opponent gets it in hand instead.
+        if (!removed) next.ballInHand = "anywhere";
+        else if (foul === "scratch") next.ballInHand = "kitchen";
+        next.balls = next.balls.filter((ball) => ball.n !== removed?.n);
+      }
       if (foul || !again) next.turn = otherSeat(state, state.turn);
     }
-    return { state: next, foul, winner };
+    return { state: next, foul, winner, ...(removed && { removed }) };
   },
 
-  timeout: (state) => ({
-    state: { ...state, turn: otherSeat(state, state.turn), ballInHand: state.breaking ? "kitchen" : "anywhere" },
-    foul: "timeout",
-    winner: null,
-  }),
+  timeout(state) {
+    const removed = penalty(state, state.balls);
+    return {
+      state: {
+        ...state,
+        turn: otherSeat(state, state.turn),
+        balls: state.balls.filter((ball) => ball.n !== removed?.n),
+        // The break still to be played is taken from the kitchen.
+        ballInHand: state.breaking ? "kitchen" : removed ? null : "anywhere",
+      },
+      foul: "timeout",
+      ...(removed && { removed }),
+      winner: null,
+    };
+  },
 
   score(state, seat) {
     const group = groupFor(state, seat);

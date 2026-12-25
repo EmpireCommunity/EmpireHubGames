@@ -8,6 +8,8 @@ import type { Ball, FoulCode, PoolPublicView, PoolState } from "../types.ts";
 export interface Settled {
   state: PoolState;
   foul: FoulCode | null;
+  /** The ball the foul took off the table, and whose it was (Bola 8). */
+  removed?: Ball & { seat: Seat };
   /** Set when the match ends. */
   winner: Seat | null;
 }
