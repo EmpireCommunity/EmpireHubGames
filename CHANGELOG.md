@@ -5,6 +5,15 @@
 ### Added
 
 - `tools/manifest`: o formato `game.ini` e o validador de um jogo (`validate.ts`).
+- `games/<id>/game.ini`, capa e telas dos oito jogos, e `.github/CODEOWNERS`.
+
+### Changed
+
+- As regras passam de `rules/<id>/` para `games/<id>/rules/`.
+
+### Removed
+
+- `EmpireGamesDevelopment/`, `gamelist.ini` e `gamelist-project.md`, vazios ou sem uso.
 
 ### Fixed
 
