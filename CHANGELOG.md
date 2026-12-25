@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Xadrez e damas com o celular deitado ou no computador: a linha do modo quebra em vez de sair da ficha.
 - Xadrez no celular em pé: as peças capturadas ao pé do tabuleiro não cobrem mais a moldura.
 - Xadrez e damas: a casa recusada diz o motivo (xeque, captura obrigatória), e a captura de duas ou mais peças diz quantas.
 - Jogo web: `entry` só pode ser `index.js`, o único que a página do Hub carrega.

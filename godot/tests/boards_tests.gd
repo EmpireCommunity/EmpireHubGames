@@ -18,6 +18,7 @@ static func run(root: Node, check: Callable) -> void:
 	_refused_in_check(root, check)
 	_refused_with_a_capture(root, check)
 	_taken_clear_the_board(root, check)
+	_mode_lines_fit(root, check)
 
 
 static func _board(pieces: Dictionary) -> String:
@@ -263,3 +264,18 @@ static func _taken_clear_the_board(root: Node, check: Callable) -> void:
 	var head: float = table._pile_spot("b", 0).y - 121.0 * metrics["icon"] / 136.0
 	check.call(head >= lip, "a taken queen at the foot clears the board: %.1f over %.1f" % [head, lip])
 	table.queue_free()
+
+
+## On a phone lying down the sheet is narrow: a mode's line goes over two or three, whole, never past the paper.
+static func _mode_lines_fit(root: Node, check: Callable) -> void:
+	for scene: String in ["res://chess/chess.tscn", "res://checkers/checkers.tscn"]:
+		var table: Node2D = load(scene).instantiate()
+		root.add_child(table)
+		table.scale = Vector2.ONE * 0.765 # 844 x 390
+		var width: float = table.WIDE["sheet"].size.x - 10.0
+		for title: String in table.TITLES.values():
+			var lines: Array = table._wrapped([title, 14.0, Color.BLACK], width)
+			var fits := lines.all(func(line: Array) -> bool: return table._text_width(line[0], line[1]) <= width)
+			check.call(fits and " ".join(lines.map(func(line: Array) -> String: return line[0])) == title,
+					"the mode's line fits the sheet: %s" % str(lines))
+		table.queue_free()
