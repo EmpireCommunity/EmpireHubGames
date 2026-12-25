@@ -721,6 +721,9 @@ func _offers() -> Array:
 
 ## The die rolls; a pawn, or the place it would reach, moves it.
 func _press_at(at: Vector2) -> void:
+	if _holding():
+		_too_early_here(at)
+		return
 	if not _can_act() or _busy:
 		return
 	var side: float = _metrics["side"]
@@ -743,6 +746,20 @@ func _press_at(at: Vector2) -> void:
 			if not _reduced and _nodes.has(key):
 				_shake(_nodes[key], places[key]["at"], 0.0)
 			return
+
+
+## A tap while a step still waits: heard, and the die or the pawn under it shakes. The base's squares are not ludo's.
+func _too_early_here(at: Vector2) -> void:
+	_sounds.play("refused")
+	if _reduced:
+		return
+	for key: String in _nodes:
+		var node: Node2D = _nodes[key]
+		if at.distance_to(node.position) < _metrics["cell"] * 0.75:
+			_shake(node, node.position, 0.0)
+			return
+	if _die.value != 0 and not _die.is_rolling() and at.distance_to(_metrics["die"]) < float(_metrics["side"]):
+		_shake(_die, _metrics["die"], 0.0)
 
 
 ## The pawn a tap means, or -1. Cells are small on a phone, so the nearest wins; but a tap on a pawn that can move is

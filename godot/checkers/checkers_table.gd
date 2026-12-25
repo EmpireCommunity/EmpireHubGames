@@ -3,8 +3,8 @@ extends "res://shared/board_table.gd"
 ## and sends one of those paths.
 
 const Model := preload("res://checkers/model.gd")
-const PathChoice := preload("res://checkers/path_choice.gd")
 const Geometry := preload("res://shared/board_geometry.gd")
+const PathChoice := preload("res://checkers/path_choice.gd")
 const Piece := preload("res://checkers/piece.gd")
 
 # Safe areas, as the chess ones: the board in the middle, what was taken at its left in rows of four, the other
@@ -481,6 +481,8 @@ func _press_at(at: Vector2) -> void:
 	if not _press.is_empty():
 		_press = {}
 		_refresh(false)
+	if _holding():
+		_too_early(at)
 	if not _can_act():
 		return
 	if _busy:
