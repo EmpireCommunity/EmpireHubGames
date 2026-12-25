@@ -444,11 +444,13 @@ func _draw_overlay() -> void:
 	var panel := _choice_rect(0).merge(_choice_rect(3)).grow_individual(12, 36, 12, 14)
 	Wood.slip(_overlay, panel, -0.01)
 	_text(_overlay, Vector2(panel.get_center().x, panel.position.y + 18), "Promover para", 17, Wood.INK)
+	# Light pieces on the violet block, dark ones on the tan: pale on pale cannot be told apart.
+	var white := _bottom_side() == "w"
 	for i in _promoting.size():
-		var face := Wood.block(_overlay, _choice_rect(i), "tan")
+		var face := Wood.block(_overlay, _choice_rect(i), "violet" if white else "tan")
 		var which: String = _promoting[i]["promotion"]
 		Piece.draw_piece(_overlay, face.get_center() + Vector2(0, face.size.y * 0.12), face.size.x * 0.66,
-				which.to_upper() if _bottom_side() == "w" else which)
+				which.to_upper() if white else which)
 
 
 ## The buttons of the promotion choice, side by side over the middle of the board.
