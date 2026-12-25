@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 
-import { problems } from "./community.ts";
+import { pack, problems } from "./community.ts";
 
 const EXAMPLE = resolve(import.meta.dirname, "../../games/velha/godot");
 
@@ -34,16 +34,33 @@ for (const [what, path, text] of [
   ["override do projeto", "override.cfg", ""],
   ["script de editor", "a.gd", "@tool\nextends Node"],
   ["chamada proibida no script", "a.gd", "extends Node\nvar a = HTTPRequest.new()"],
-  ["chamada proibida dentro da cena", "a.tscn", 'script/source = "var a = ClassDB"'],
+  ["script dentro da cena", "a.tscn", 'script/source = "extends Node"'],
+  ["recurso de script", "a.tres", '[gd_resource type="GDScript"]'],
+  ["caractere escapado na cena", "a.tscn", 'text = "\\u0040"'],
   ["outra ponte", "bridge/bridge.gd", "extends Node"],
 ]) {
   test(`recusa: ${what}`, () => assert.equal(added(path!, text!).length, 1));
 }
 
 test("recusa plugin do editor no projeto", () => {
-  assert.equal(changed((folder) => appendFileSync(join(folder, "project.godot"), "\n[editor_plugins]\n")).length, 1);
+  assert.equal(changed((folder) => appendFileSync(join(folder, "project.godot"), '\neditor_plugins/enabled=PackedStringArray("res://a.cfg")\n')).length, 1);
 });
 
 test("recusa atalho", { skip: process.platform === "win32" }, () => {
   assert.equal(changed((folder) => symlinkSync("/etc/hostname", join(folder, "a.txt"))).length, 1);
 });
+
+// A stand-in for Godot: what matters is that its errors, on stderr, and its exit are read.
+for (const [what, script] of [["um erro no stderr", "echo 'SCRIPT ERROR: a' >&2"], ["saída com falha", "exit 3"]]) {
+  test(`não empacota com ${what}`, { skip: process.platform === "win32" }, () => {
+    const folder = mkdtempSync(join(tmpdir(), "community-godot-"));
+    try {
+      const godot = join(folder, "godot");
+      writeFileSync(godot, `#!/bin/sh\n${script}\n`);
+      chmodSync(godot, 0o755);
+      assert.throws(() => pack(EXAMPLE, join(folder, "a.pck"), godot), /ERROR: a|terminou com 3/);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+}

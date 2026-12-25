@@ -1,8 +1,8 @@
 // node tools/godot/community.ts check|build [games/<id> ...]
 // The Godot project of a game that is not one of ours lives in games/<id>/godot/. It is checked, copied clean and
 // packed on its own: only the pack comes out, and nothing of it is used to build our tables.
-import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,8 +18,11 @@ const FOLDERS = new Set(["addons"]);
 const NAMES = new Set(["plugin.cfg", "override.cfg"]);
 const WORDS = ["JavaScriptBridge", "JavaScriptObject", "WebRTC\\w*", "WebSocket\\w*", "HTTPRequest", "HTTPClient",
   "StreamPeerTCP", "PacketPeerUDP", "ENet\\w*", "Engine\\.get_singleton", "ClassDB", "Expression", "GDScript\\.new",
-  "source_code", "OS\\.shell_open", "load_resource_pack", "FileAccess", "DirAccess"];
+  "source_code", "OS\\.shell_open", "OS\\.execute\\w*", "OS\\.create_\\w+", "UDPServer", "TCPServer", "StreamPeerTLS",
+  "ResourceLoader", "load_resource_pack", "FileAccess", "DirAccess"];
 const REFUSED = new RegExp(`@tool\\b|\\b(?:${WORDS.join("|")})\\b`, "g");
+/** In a scene or a resource: no script inside it, and no escaped character, so that what is read is what Godot reads. */
+const EMBEDDED = /script\/source|type="GDScript"|\\[uU]/g;
 const PRESET = `[preset.0]
 
 name="Web"
@@ -48,6 +51,7 @@ function files(folder: string, inside = ""): { path: string; regular: boolean }[
 
 /** What is wrong with the project in `folder`, one line each; none means it may be packed. */
 export function problems(folder: string, ours = join(ROOT, "godot")): string[] {
+  if ([dirname(folder), folder].some((path) => lstatSync(path).isSymbolicLink())) return ["godot: atalho não permitido"];
   const found: string[] = [];
   const all = files(folder);
   if (!all.some((file) => file.path === "project.godot")) found.push("project.godot: falta o projeto");
@@ -60,14 +64,17 @@ export function problems(folder: string, ours = join(ROOT, "godot")): string[] {
     } else if ([".gd", ".tscn", ".tres", ".godot"].includes(extname(name))) {
       const text = readFileSync(join(folder, path), "utf8");
       for (const word of new Set(text.match(REFUSED) ?? [])) found.push(`${path}: não permitido: ${word}`);
-      if (name === "project.godot" && /^\[editor_plugins\]/m.test(text)) found.push(`${path}: plugins do editor não são permitidos`);
+      if (extname(name) === ".godot" && text.includes("editor_plugins")) found.push(`${path}: plugins do editor não são permitidos`);
+      if (extname(name) === ".tscn" || extname(name) === ".tres") {
+        for (const mark of new Set(text.match(EMBEDDED) ?? [])) found.push(`${path}: não permitido em cena ou recurso: ${mark}`);
+      }
     }
   }
   return found;
 }
 
 /** A clean copy with our bridge and preset over the author's, imported and packed into `out`. */
-function pack(folder: string, out: string, godot: string): number {
+export function pack(folder: string, out: string, godot: string): number {
   const work = mkdtempSync(join(tmpdir(), "community-"));
   try {
     for (const { path } of files(folder)) {
@@ -80,9 +87,11 @@ function pack(folder: string, out: string, godot: string): number {
     mkdirSync(dirname(out), { recursive: true });
     rmSync(out, { force: true });
     for (const args of [["--import"], ["--export-pack", "Web", out]]) {
-      const said = execFileSync(godot, ["--headless", "--path", work, ...args], { encoding: "utf8", timeout: 300_000, stdio: ["ignore", "pipe", "pipe"] });
-      const failed = said.split("\n").find((line) => /^(SCRIPT )?ERROR:/.test(line));
-      if (failed) throw new Error(failed);
+      // Godot can end well after an error, and writes it to stderr.
+      const run = spawnSync(godot, ["--headless", "--path", work, ...args], { encoding: "utf8", timeout: 300_000, maxBuffer: 16 * 1024 * 1024 });
+      if (run.error) throw run.error;
+      const failed = `${run.stdout}\n${run.stderr}`.replace(/\x1b\[[0-9;]*m/g, "").split("\n").find((line) => /^(SCRIPT )?ERROR:/.test(line));
+      if (failed || run.status !== 0) throw new Error(failed ?? `o Godot terminou com ${run.status ?? run.signal}`);
     }
     if (!existsSync(out)) throw new Error("o pacote não foi criado");
     return statSync(out).size;

@@ -11,5 +11,6 @@ node tools/godot/community.ts build games/velha   # gera build/community/velha/v
 - `bridge/bridge.gd` e `bridge/messages.gd` são nossos: copie de `godot/bridge/` e não altere.
 - O pacote tem no máximo 1 MiB e é gerado com o nosso `export_presets.cfg`.
 - Entram só arquivos de texto do Godot (`.gd`, `.tscn`, `.tres`, `.gdshader`), imagens, sons e fontes. `addons/`, scripts
-  `@tool`, plugins e recursos binários são recusados, assim como o acesso a rede, arquivos e ao navegador.
+  `@tool`, plugins e recursos binários são recusados, assim como o acesso a rede, arquivos e ao navegador. Scripts ficam em
+  arquivos `.gd`: cenas e recursos não levam script dentro nem escapes `\u`.
 - Nada que o jogo grava em `user://` fica guardado.
