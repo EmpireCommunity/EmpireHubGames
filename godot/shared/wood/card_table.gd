@@ -231,8 +231,13 @@ func _not_yet(node: Node2D) -> void:
 	back.tween_callback(func() -> void:
 		if node.ring == BRICK:
 			node.ring = ring)
-	if not _reduced:
+	# A card on its way, or already shaking, is not shaken: it would come to rest out of its place.
+	var id: String = _nodes.find_key(node)
+	var flight: Tween = _motion.get(id)
+	var shaking: Tween = node.get_meta("shake") if node.has_meta("shake") else null
+	if not _reduced and not (flight and flight.is_running()) and not (shaking and shaking.is_running()):
 		_shake(node, node.position, 0.0)
+		node.set_meta("shake", _feedback.back())
 
 
 ## The turn's clock as the sheet says it; "" where a table shows none.

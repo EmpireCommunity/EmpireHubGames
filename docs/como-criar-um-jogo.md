@@ -18,6 +18,7 @@ Um jogo novo muda o contrato do Hub (`GameId` é uma lista fechada). Combine ant
 
 - `<jogo>.tscn` com a raiz `Node2D` e um script que estende `res://shared/game_table.gd`. Chame `super()` no `_ready`.
 - A ponte (`contracts.md` seção 8) traz `load`, `table`, `update`, `preview`, `result` e `settings`; a mesa responde `intent` e `preview`. O `ready`, o `animated` e o `error` saem da ponte e da base; a cena só emite `failed`.
+- O carregador entrega `table`, `update` e `result` a `take()` (`shared/game_table.gd`), que segura o que chega enquanto a jogada anterior ainda está na tela. A mesa diz quanto ela dura em `_settle_after`; quem anima por fora disso sobrescreve `_still_shows()`.
 - `model.gd`: lê `view`, `events` e `secret` e devolve `{}` quando algo está malformado. Funções puras, fáceis de testar.
 - Na cena, implemente:
 
