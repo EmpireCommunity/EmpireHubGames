@@ -4,8 +4,18 @@ extends Node
 
 const Tile := preload("res://domino/tile_view.gd")
 
+var black := false # the chosen set: false is today's, true the black one ("4")
 var _unit := 1.0
 var _made := {} # face, turn and width -> SubViewport
+
+
+## The set this person chose by its number; an unknown one is today's. True when it changed.
+func use(chosen: String) -> bool:
+	var next := chosen == "4"
+	if next == black:
+		return false
+	black = next
+	return true
 
 
 ## unit: pixels of the canvas per table unit. True when the textures had to be dropped.
@@ -33,14 +43,16 @@ func keep(shown: Dictionary) -> void:
 func slab(values: Array, turn: float, width: float) -> Dictionary:
 	var quarter := posmod(roundi(turn / (PI / 2.0)), 4)
 	var key := "%s %d %.1f" % [values, quarter, width]
+	if black and not values.is_empty(): # backs are the same in every set
+		key += " black"
 	var pixels := width * _unit / Tile.BASE
 	if not _made.has(key):
-		_made[key] = _bake(values.duplicate(), quarter * PI / 2.0, pixels)
+		_made[key] = _bake(values.duplicate(), quarter * PI / 2.0, pixels, black)
 	var view: SubViewport = _made[key]
 	return {"texture": view.get_texture(), "size": Vector2(view.size) / pixels, "key": key}
 
 
-func _bake(values: Array, turn: float, pixels: float) -> SubViewport:
+func _bake(values: Array, turn: float, pixels: float, dark: bool) -> SubViewport:
 	var view := SubViewport.new()
 	view.disable_3d = true
 	view.transparent_bg = true
@@ -49,7 +61,7 @@ func _bake(values: Array, turn: float, pixels: float) -> SubViewport:
 	var paper := Node2D.new()
 	paper.position = Vector2(view.size) / 2.0
 	paper.scale = Vector2.ONE * pixels
-	paper.draw.connect(func() -> void: Tile.draw_slab(paper, values, turn))
+	paper.draw.connect(func() -> void: Tile.draw_slab(paper, values, turn, dark))
 	view.add_child(paper)
 	add_child(view)
 	return view

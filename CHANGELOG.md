@@ -19,6 +19,7 @@
 
 ### Added
 
+- Domino: a black set of tiles, chosen in the hub's settings on each screen; it changes at once, mid-match too.
 - Peças à escolha em cada tela (`settings.pieces`): peões do Ludo e damas; nas damas o lado escuro leva o nome da cor.
 - A Godot game that is not one of ours is checked and packed by a CI job of its own (`tools/godot`), with `games/velha` as
   the example, inactive. Our own pack is checked to hold only our folders.

@@ -108,12 +108,15 @@ static func draw_shadow(canvas: CanvasItem, turn: float, raised := 0.0, fade := 
 ## The tile itself, resting and centred on the origin: its picture (README.md) with the pips and the middle line on it.
 ## The picture is lit from the upper left, so it is never turned: standing or lying as the tile ends up, and the node's
 ## own turn is undone under it.
-static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
+static func draw_slab(canvas: CanvasItem, shown: Array, turn: float, black := false) -> void:
 	var size := Vector2(BASE, BASE * 2.0)
 	var lies := posmod(roundi(turn / (PI / 2.0)), 2) == 1
 	var picture: Texture2D = LYING if lies else STANDING
 	var screen := Vector2(size.y, size.x) if lies else size
 	var back := shown.is_empty()
+	var dark := black and not back # set 4 is loaded only when chosen; a back looks the same in every set
+	if dark:
+		picture = load("res://domino/black-%s.png" % ("lying" if lies else "standing"))
 	canvas.draw_set_transform(Vector2.ZERO, -turn)
 	# The picture is the face with its front edge hanging under it (README.md): placed by the face.
 	canvas.draw_texture_rect(picture, Rect2(-screen / 2.0, screen + Vector2(0, THICK)), false,
@@ -125,14 +128,16 @@ static func draw_slab(canvas: CanvasItem, shown: Array, turn: float) -> void:
 		canvas.draw_line(-line, line, Palette.BACK_LINE, 4.0, true)
 		canvas.draw_circle(Vector2.ZERO, 5.0, Palette.BACK_LINE, true, -1.0, true)
 		return
-	var groove: Texture2D = LINE_LYING if lies else LINE_STANDING
-	var long := groove.get_size() * UNIT / 3.0
-	canvas.draw_texture_rect(groove, Rect2(-long / 2.0, long), false)
-	var hole := PIP.get_size() * UNIT / 3.0
+	if not dark: # the black blank has its groove
+		var groove: Texture2D = LINE_LYING if lies else LINE_STANDING
+		var long := groove.get_size() * UNIT / 3.0
+		canvas.draw_texture_rect(groove, Rect2(-long / 2.0, long), false)
+	var pip_picture: Texture2D = load("res://domino/black-pip.png") if dark else PIP
+	var hole := pip_picture.get_size() * UNIT / 3.0
 	for half in 2:
 		var center := Vector2(0, -size.y / 4.0 if half == 0 else size.y / 4.0)
 		for pip: Vector2 in PIPS[shown[half]]:
 			# A quarter of the width apart, turned to where the tile lies.
 			var at := (center + pip * size.x * 0.25).rotated(turn)
-			canvas.draw_texture_rect(PIP, Rect2(at - hole / 2.0, hole), false)
+			canvas.draw_texture_rect(pip_picture, Rect2(at - hole / 2.0, hole), false)
 	canvas.draw_set_transform(Vector2.ZERO)
