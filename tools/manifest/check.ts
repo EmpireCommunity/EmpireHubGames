@@ -1,6 +1,6 @@
 // The static check of one game folder. It reads files and never runs any of them.
 import { execFileSync } from "node:child_process";
-import { lstatSync, readdirSync, readFileSync, type Stats } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, type Stats } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -13,6 +13,20 @@ const DEPENDENCIES = new Map([
   ["@empirehub/rules-truco", "workspace:*"], // capote deals with truco's deck
 ]);
 const DEV_DEPENDENCIES = new Map([["@empirehub/shared-types", "workspace:*"]]);
+/** The one tsconfig there is: another could make `tsc` write anywhere. */
+const TSCONFIG = `{
+  "extends": "../../../../../tsconfig.base.json",
+  "include": ["src"]
+}
+`;
+/** Everything a game folder may hold, by path. No name starts with a dot. */
+const ALLOWED = [
+  /^(game\.ini|cover\.webp|README\.md)$/,
+  /^shots(\/[a-z0-9-]{1,32}\.webp)?$/,
+  /^rules(\/(package\.json|tsconfig\.json|README\.md))?$/,
+  /^rules\/src(\/.*)?$/,
+  /^(web|godot)(\/.*)?$/,
+];
 
 export interface Report {
   /** Ready to print: `<file>:<line>: [<section>.<key>] <problem>. <fix>.` */
@@ -22,7 +36,9 @@ export interface Report {
 
 /** Nothing from the files reaches a terminal or a CI log as a control character. */
 export const printable = (line: string) =>
-  line.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  line
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, (c) => `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`)
+    .replaceAll("##[", "## ["); // an old command form of the Actions runner
 
 const statOf = (path: string): Stats | null => {
   try {
@@ -62,14 +78,18 @@ function walk(folder: string, found: { path: string; stats: Stats }[] = []) {
   return found;
 }
 
+/** True unless git says, without failing, that it tracks nothing under a node_modules of the game. */
 function trackedModules(folder: string): boolean {
+  let at = folder;
+  while (!existsSync(join(at, ".git"))) {
+    if (dirname(at) === at) return false; // no repository at all
+    at = dirname(at);
+  }
   try {
-    return execFileSync("git", ["ls-files", "-z", "--", "."], { cwd: folder, stdio: ["ignore", "pipe", "ignore"] })
-      .toString()
-      .split("\0")
-      .some((path) => path.split("/").includes("node_modules"));
+    const args = ["ls-files", "-z", "--", ":(glob)**/node_modules", ":(glob)**/node_modules/**"];
+    return execFileSync("git", args, { cwd: folder, stdio: ["ignore", "pipe", "ignore"] }).length > 0;
   } catch {
-    return false; // not a git checkout
+    return true; // git failed, or listed more than fits: a refusal, not a pass
   }
 }
 
@@ -91,7 +111,14 @@ export function checkGame(folder: string): Report {
   for (const { path, stats } of entries) {
     if (!stats.isFile() && !stats.isDirectory()) fail(relative(root, path), "Atalho (symlink) ou arquivo especial não é permitido. Coloque o arquivo de verdade.");
   }
-  if (trackedModules(root)) fail(".", "node_modules está no git. Apague do repositório (git rm -r --cached).");
+  if (trackedModules(root)) fail(".", "node_modules está no git, ou o git não respondeu. Apague do repositório (git rm -r --cached).");
+  for (const { path, stats } of entries) {
+    const file = relative(root, path);
+    const source = file.startsWith("rules/src/") && stats.isFile() && !file.endsWith(".ts");
+    if (source || file.split("/").some((part) => part.startsWith(".")) || !ALLOWED.some((pattern) => pattern.test(file))) {
+      fail(file, "Arquivo fora da lista do que um jogo pode ter (veja o README). Apague.");
+    }
+  }
 
   const refuse = (file: string, message: string) => {
     fail(file, message);
@@ -136,7 +163,7 @@ export function checkGame(folder: string): Report {
     if (file && SHOT.test(file)) image(file, 150 * 1024, 1920, 1080);
   }
 
-  checkRules(id, read, entries.map((e) => relative(root, e.path)), fail);
+  checkRules(id, read, fail);
 
   const entry = game?.get("entry");
   if (game?.get("runtime")?.value === "web") {
@@ -154,11 +181,10 @@ export function checkGame(folder: string): Report {
 }
 
 /** The package of the rules is a fixed shape: no script, no surprise dependency, no borrowed name. */
-function checkRules(id: string, read: (file: string, max: number) => Buffer | null, files: string[], fail: (file: string, message: string, line?: number, where?: string) => void) {
-  for (const file of files) {
-    if (file.startsWith("rules/") && ["binding.gyp", ".npmrc", ".pnpmfile.cjs"].includes(basename(file))) {
-      fail(file, "Este arquivo faz o pnpm executar ou configurar coisas. Apague.");
-    }
+function checkRules(id: string, read: (file: string, max: number) => Buffer | null, fail: (file: string, message: string, line?: number, where?: string) => void) {
+  const config = read("rules/tsconfig.json", MAX_BYTES);
+  if (config && config.toString("utf8").replaceAll("\r\n", "\n") !== TSCONFIG) {
+    fail("rules/tsconfig.json", "Copie o modelo do README, sem mudar nada.");
   }
   read("rules/src/index.ts", 1024 * 1024);
   const bytes = read("rules/package.json", MAX_BYTES);

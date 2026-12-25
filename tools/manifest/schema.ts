@@ -20,6 +20,7 @@ const text = (min: number, max: number, lines = false) =>
   z
     .string()
     .refine((v) => [...v].length >= min && [...v].length <= max, `Use de ${min} a ${max} caracteres.`)
+    .refine((v) => /\S/.test(v), "O texto está vazio.")
     .refine((v) => lines || !v.includes("\n"), "Este texto não aceita quebra de linha (\\n).");
 const like = (pattern: RegExp, fix: string) => z.string().regex(pattern, fix);
 const oneOf = (...values: string[]) => z.string().refine((v) => values.includes(v), `Use um destes: ${values.join(", ")}.`);
@@ -115,6 +116,7 @@ export function checkSchema({ sections }: Ini): Problem[] {
         }
       }
     } else if (/^mode\.[a-z0-9-]{1,32}$/.test(name)) {
+      if (RESERVED.has(name.slice(5))) fail(found.line, name, "Este id de modo é reservado. Escolha outro.");
       if (++modes === 9) fail(found.line, name, "No máximo 8 modos.");
       section(name, found, MODE);
       const get = (key: string) => found.keys.get(key)?.value;

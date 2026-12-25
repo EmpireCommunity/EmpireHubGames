@@ -24,7 +24,7 @@ for (const folder of folders) {
   // Rules run only on a game that already passed the static checks.
   if (withRules && ini && problems.length === 0) {
     const { checkAgainstRules } = await import("./rules.ts");
-    problems.push(...(await checkAgainstRules(folder, basename(folder), ini)));
+    problems.push(...checkAgainstRules(folder, basename(folder), ini));
   }
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) failed++;

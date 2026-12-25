@@ -1,33 +1,35 @@
-// --with-rules: the modes of game.ini against the modes the rules declare. THIS RUNS THE GAME'S CODE.
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+// --with-rules: the modes of game.ini against the modes the rules declare. THIS RUNS THE GAME'S CODE, one process per
+// game, with no environment: a game cannot end the check of the others.
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-import type { Ini } from "./ini.ts";
 import { printable } from "./check.ts";
+import type { Ini } from "./ini.ts";
 
-/** A mode as one line, from either side, to compare. */
-const line = (id: string, min: unknown, max: unknown, teams: unknown, clock: unknown[]) => [id, min, max, teams, ...clock].join(" ");
+const CHILD = fileURLToPath(new URL("rules-child.ts", import.meta.url));
 
-export async function checkAgainstRules(folder: string, id: string, ini: Ini): Promise<string[]> {
+export function checkAgainstRules(folder: string, id: string, ini: Ini, timeout = 30_000): string[] {
   const fail = (message: string) => [printable(`games/${id}/rules/src/index.ts:1: [rules.modes] ${message}`)];
-  let rules: any;
+  const child = spawnSync(process.execPath, [CHILD, folder], { env: {}, timeout, stdio: ["ignore", "ignore", "ignore", "pipe"] });
+  let answer: { id?: unknown; modes?: unknown; error?: unknown };
   try {
-    ({ rules } = await import(pathToFileURL(join(folder, "rules/src/index.ts")).href));
-    const declared = rules.modes.map((m: any) =>
-      line(m.id, m.minSeats, m.maxSeats, m.teams, [m.clock.kind, m.clock.turnMs ?? "", m.clock.bankMs ?? "", m.clock.incrementMs ?? ""]),
-    );
-    const written = [...ini.sections]
-      .filter(([name]) => name.startsWith("mode."))
-      .map(([name, { keys }]) => {
-        const get = (key: string) => keys.get(key)?.value ?? "";
-        return line(name.slice(5), get("min_players"), get("max_players"), get("teams"), [get("clock"), get("turn_ms"), get("bank_ms"), get("increment_ms")]);
-      });
-    if (rules.id !== id) return fail(`rules.id é "${rules.id}" e a pasta é "${id}".`);
-    if (declared.join("\n") === written.join("\n")) return [];
-    return fail(
-      `Os modos não batem, na ordem (id, mínimo, máximo, times, relógio). game.ini: ${written.join(" | ")}. Regras: ${declared.join(" | ")}. Corrija um dos dois.`,
-    );
-  } catch (error) {
-    return fail(`Não consegui carregar as regras: ${(error as Error).message.split("\n")[0]}. Instale as dependências e confira se index.ts exporta rules.`);
+    if (child.status !== 0) throw new Error();
+    answer = JSON.parse(String(child.output[3]));
+  } catch {
+    return fail("As regras encerraram o processo ou passaram do tempo, sem responder.");
   }
+  if (answer.error !== undefined || !Array.isArray(answer.modes)) {
+    return fail(`Não consegui carregar as regras: ${answer.error}. Instale as dependências e confira se index.ts exporta rules.`);
+  }
+  if (answer.id !== id) return fail(`rules.id é "${answer.id}" e a pasta é "${id}".`);
+  const written = [...ini.sections]
+    .filter(([name]) => name.startsWith("mode."))
+    .map(([name, { keys }]) => {
+      const get = (key: string) => keys.get(key)?.value ?? "";
+      return [name.slice(5), ...["min_players", "max_players", "teams", "clock", "turn_ms", "bank_ms", "increment_ms"].map(get)].join(" ");
+    });
+  if (answer.modes.join("\n") === written.join("\n")) return [];
+  return fail(
+    `Os modos não batem, na ordem (id, mínimo, máximo, times, relógio). game.ini: ${written.join(" | ")}. Regras: ${answer.modes.join(" | ")}. Corrija um dos dois.`,
+  );
 }

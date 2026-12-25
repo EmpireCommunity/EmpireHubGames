@@ -20,8 +20,8 @@ export interface Ini {
   problems: Problem[];
 }
 
-// Controls other than tab and line ends, line separators other parsers honour, and the bidi overrides and isolates.
-const FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]|\r(?!\n)/;
+// Controls other than tab and line ends, line separators other parsers honour, and every character that is not seen.
+const FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\p{Cf}\p{Default_Ignorable_Code_Point}]|\r(?!\n)/u;
 const BLANKS = /^[ \t]+|[ \t]+$/g;
 
 export function parseIni(bytes: Uint8Array): Ini {

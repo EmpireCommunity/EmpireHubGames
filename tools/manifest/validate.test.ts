@@ -7,8 +7,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { checkGame, webpSize } from "./check.ts";
+import { checkGame, printable, webpSize } from "./check.ts";
 import { parseIni } from "./ini.ts";
+import { checkAgainstRules } from "./rules.ts";
 
 const made: string[] = [];
 after(() => made.forEach((folder) => rmSync(folder, { recursive: true, force: true })));
@@ -74,6 +75,7 @@ function game(files: Record<string, string | Buffer | null> = {}) {
     "web/index.html": "<!doctype html>",
     "rules/package.json": JSON.stringify(PACKAGE),
     "rules/src/index.ts": RULES,
+    "rules/tsconfig.json": '{\n  "extends": "../../../../../tsconfig.base.json",\n  "include": ["src"]\n}\n',
     ...files,
   };
   for (const [file, content] of Object.entries(all)) {
@@ -160,7 +162,49 @@ test("the rules package is the template and nothing more", () => {
   assert.match(changed({ exports: "./evil.js" }), /\[exports\]/);
   assert.match(changed({ bin: { node: "x" } }), /\[bin\]/);
   assert.match(problems({ "rules/package.json": '{"__proto__":{"a":1}}' }), /\[__proto__\]/);
-  assert.match(problems({ "rules/binding.gyp": "{}" }), /binding\.gyp/);
+});
+
+test("a tsconfig of its own, or any file outside the list, is refused", () => {
+  const writes = '{ "compilerOptions": { "noEmit": false, "outDir": "../../.." }, "include": ["src"] }';
+  assert.match(problems({ "rules/tsconfig.json": writes }), /rules\/tsconfig\.json:1:/);
+  assert.match(problems({ "rules/tsconfig.json": null }), /rules\/tsconfig\.json/);
+  for (const file of [
+    ".gitattributes", ".claude/settings.json", "rules/binding.gyp", "rules/.npmrc", "rules/pnpm-workspace.yaml",
+    "rules/.pnpmfile.mjs", "rules/tsconfig.build.json", "rules/src/run.js", "rules/src/.hidden.ts", "i18n/en.ini", "web/.env",
+  ]) {
+    assert.match(problems({ [file]: "x" }), /fora da lista/, file);
+  }
+});
+
+test("a tracked node_modules, or a git that does not answer, is a refusal", () => {
+  const git = (folder: string, ...args: string[]) => spawnSync("git", ["-C", folder, ...args], { encoding: "utf8" });
+  const folder = game({ "rules/node_modules/chess.js/index.js": "x" });
+  git(join(folder, "..", ".."), "init", "-q");
+  assert.equal(checkGame(folder).problems.join("\n"), "");
+  git(folder, "add", "-f", "rules/node_modules");
+  assert.match(checkGame(folder).problems.join("\n"), /node_modules/);
+  const broken = game();
+  mkdirSync(join(broken, "..", "..", ".git"));
+  assert.match(checkGame(broken).problems.join("\n"), /git não respondeu/);
+});
+
+test("nothing invisible in a text, and no reserved mode id", () => {
+  for (const name of ["\u200b\u200f", "a\u{e0041}", "\u3164", "a\u200d"]) assert.match(ini("name = Jogo da Velha", `name = ${name}`), /invisível/);
+  assert.match(ini("name = Jogo da Velha", "name = \u00a0\u00a0"), /vazio/);
+  assert.match(ini("[mode.classico]", "[mode.constructor]"), /reservado/);
+  assert.equal(printable("a##[error]b\u200b"), "a## [error]b\\u200b");
+});
+
+test("one game cannot answer for another", () => {
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const quits = game({ "rules/src/index.ts": 'console.log("ok velha");\nprocess.exit(0);\n' });
+  const loops = game({ "rules/src/index.ts": "for (;;) {}\n" });
+  const out = spawnSync(process.execPath, [join(dir, "validate.ts"), "--with-rules", quits, game()], { encoding: "utf8" });
+  assert.equal(out.status, 1);
+  assert.match(out.stderr, /sem responder/);
+  assert.match(out.stdout, /ok velha/); // the second game, checked after the first gave up
+  const { ini: read } = checkGame(loops);
+  assert.match(checkAgainstRules(loops, "velha", read!, 1_000).join("\n"), /sem responder/);
 });
 
 test("the command: exit code, no game code without --with-rules, the modes with it", () => {

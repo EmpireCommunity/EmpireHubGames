@@ -28,7 +28,7 @@ games/velha/
 └── web/index.html      # quando runtime = web (até 50 arquivos, 2 MiB, 1 MiB compactada)
 ```
 
-Nada de atalhos (symlinks).
+Pode haver ainda `README.md`, `rules/README.md` e `godot/`. Em `rules/src/` só arquivos `.ts`. Qualquer outro arquivo, nome começado por ponto ou atalho (symlink) é recusado.
 
 ## `game.ini`
 
@@ -84,6 +84,15 @@ Copie este modelo e troque `velha` pelo seu `id`. Scripts e dependências a mais
   "exports": "./src/index.ts",
   "scripts": { "typecheck": "tsc -p tsconfig.json" },
   "devDependencies": { "@empirehub/shared-types": "workspace:*" }
+}
+```
+
+E este é o `rules/tsconfig.json`, igual para todos, sem mudar nada:
+
+```json
+{
+  "extends": "../../../../../tsconfig.base.json",
+  "include": ["src"]
 }
 ```
 
