@@ -35,6 +35,8 @@ static func run(runner: SceneTree) -> void:
 	turned._resize()
 	runner._check(card.face_up == 1.0 and turned._feedback.is_empty(),
 			"rotation ends the flip and leaves the card readable")
+	runner.root.remove_child(turned)
+	turned._resize() # A viewport notification can arrive before the loader's queue_free.
 	turned.queue_free()
 
 	# Reduced motion goes directly to the authoritative hand and offers on an animated update.
