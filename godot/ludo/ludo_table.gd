@@ -73,6 +73,7 @@ func apply_settings(message: Dictionary) -> void:
 	if Pawn.use(message.get("pieces", {}).get("ludo", "")):
 		for node: Node2D in _pawns.get_children():
 			node.redraw()
+		_keyboard.sync() # the mark is as tall as the pawns
 
 
 func apply_result(message: Dictionary) -> void:

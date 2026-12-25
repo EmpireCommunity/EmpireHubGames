@@ -54,6 +54,12 @@ static func _ludo(root: Node, check: Callable) -> void:
 		var marked: Rect2 = table._key_targets().filter(func(target: Dictionary) -> bool: return target["id"] == 0)[0]["rect"]
 		check.call(marked.has_point(place["at"]) and marked.has_point(place["at"] - Vector2(0, place["radius"] * Pawn.head())),
 				"set %s is marked whole: %s" % [id, marked])
+	# A set chosen while the mark shows resizes it.
+	Pawn.use(Pawn.DEFAULT)
+	_key(table, KEY_RIGHT)
+	var tall: float = table._keyboard._side.y
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0, "pieces": {"ludo": "5"}})
+	check.call(table._keyboard._side.y < tall, "the mark follows a flat piece: %s then %s" % [tall, table._keyboard._side.y])
 	Pawn.use(Pawn.DEFAULT)
 	table.queue_free()
 
