@@ -14,6 +14,7 @@ As fontes estão no EmpireAssets, no kit citado; aqui ficam as nossas imagens, m
 | `pool/cloth.webp` | `textures/thirdparty/polyhaven-rough-linen` | colormass (fotografia) e Rico Cilliers (processamento), [Poly Haven](https://polyhaven.com/a/rough_linen) | CC0 1.0 |
 | `ludo/pawns.png` (a forma, refeita e alisada) | `3d/games/thirdparty/kaykit-boardgamebits` | Kay Lousberg, [KayKit](https://www.kaylousberg.com) | CC0 1.0 |
 | `ludo/die-film.png` (o movimento, gravado da física do kit) | `godot/cards-dice/thirdparty/dice-3d` | Daniel Lewis (dl-devworks), Dice 3D | CC0 1.0 |
+| `domino/black-*.png` (só a face; a borda de baixo é a nossa) | `2d/dominoes/kenney/domino-pack` | [Kenney](https://kenney.nl), Domino Pack | CC0 1.0 |
 | `shared/wood/suits.png` | nenhum: naipes da fonte DejaVu Sans | DejaVu fonts | licença Bitstream Vera |
 | Os outros | nenhum: feitos para o EmpireHub | EmpireHub | a do repositório |
 
