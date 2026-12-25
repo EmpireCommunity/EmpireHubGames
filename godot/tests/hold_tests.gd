@@ -109,7 +109,9 @@ static func _cards(root: Node, check: Callable) -> void:
 
 
 static func _domino(root: Node, check: Callable) -> void:
-	var table := _table(root, "domino")
+	var table := _table(root, "domino", true)
+	var heard: Array = []
+	table._sounds.played.connect(func(sound: String) -> void: heard.append(sound))
 	var view := {"mode": "draw", "chain": [[6, 6]], "boneyard": 14, "scores": [],
 			"players": [{"seat": 0, "tiles": 6, "out": false}, {"seat": 1, "tiles": 6, "out": false}]}
 	table.take(_seats(0))
@@ -119,6 +121,8 @@ static func _domino(root: Node, check: Callable) -> void:
 	view["chain"] = [[6, 6], [6, 1], [1, 2]]
 	table.take(_update(3, view, [{"type": "play", "seat": 1, "tile": [1, 2], "end": "right"}], true))
 	check.call(table._seq == 2, "a tile still on its way holds the next one: %d" % table._seq)
+	table._press_at(Vector2.ZERO)
+	check.call(heard.has("refused"), "an early tap on domino is answered: %s" % str(heard))
 	await root.get_tree().create_timer(1.3).timeout
 	check.call(table._seq == 3, "which follows it: %d" % table._seq)
 	table.queue_free()

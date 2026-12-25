@@ -37,14 +37,13 @@ static func run(root: Node, check: Callable) -> void:
 
 	# A fast answer (a bot's) arrives while a shot still rolls: it waits, and so does its result.
 	for seq: int in [4, 5]:
-		var message := Messages.parse(JSON.stringify(
-				{"v": 1, "type": "update", "seq": seq, "view": view, "events": [shot], "secret": null, "animate": true}))
-		table.before_update(message)
-		table.apply_update(message)
-	table.apply_result({"result": {"reason": "score", "seats": [{"seat": 0, "outcome": "win"}]}})
+		table.take(Messages.parse(JSON.stringify(
+				{"v": 1, "type": "update", "seq": seq, "view": view, "events": [shot], "secret": null, "animate": true})))
+	table.take({"type": "result", "result": {"reason": "score", "seats": [{"seat": 0, "outcome": "win"}]}})
+	table._press_at(Vector2.ZERO)
 	check.call(table._seq == 4 and not table._play.is_empty(), "the running shot is not cut")
 	table._finish_play()
-	table._apply_next()
+	table._release()
 	check.call(table._seq == 5 and not table._play.is_empty() and table._ending._moment == "",
 			"the next one rolls after it, its win not yet told")
 	table._finish_play()
