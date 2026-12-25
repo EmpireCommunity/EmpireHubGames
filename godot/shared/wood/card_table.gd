@@ -82,14 +82,30 @@ func _put_paper_away() -> void:
 ## A phone turned: the end lets go, the table puts its nodes where the new layout has them, and the end is laid again
 ## at rest, with the words and the paper cut for the new width.
 func _resize() -> void:
+	# The old table can still receive size_changed between removal and queue_free.
+	if not is_inside_tree():
+		return
+	var words := _call_text.duplicate()
+	var scale_of_call: float = words.get("size", 0.0) / _call_size()
 	_drop_leaving()
 	super()
+	if not words.is_empty(): # a call that is up goes to its place in the new composition
+		_show_call(words["title"], words["sub"], words["color"], _call_spot(), scale_of_call * _call_size(), false)
 	for node: Node2D in _nodes.values():
 		node.face_up = 1.0
 	if not _paper_words.is_empty(): # the end goes on from where it was, cut for the new width
 		_ending._words = _end_words(_outcome())
 		_ending._options["room"] = _design_size().x - 40.0
 		_ending.place(_end_at())
+
+
+## Where a call stands and the size the composition gives it; each table says its own.
+func _call_spot() -> Vector2:
+	return _call.position
+
+
+func _call_size() -> float:
+	return 1.0
 
 
 func _drop_leaving() -> void:
