@@ -532,8 +532,8 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 		var card: String = cards[i]
 		var at: Vector2 = _metrics["hand"] + Vector2((i - (cards.size() - 1) / 2.0) * _metrics["spread"], 0)
 		var can := playable.has(card)
-		if can:
-			at.y -= 14.0
+		if can: # higher on a phone; elsewhere your own line is right above the hand
+			at.y -= 14.0 if _metrics == TALL else 8.0
 		if card == _pending_card:
 			at.y -= 16.0
 		_rests[card] = at

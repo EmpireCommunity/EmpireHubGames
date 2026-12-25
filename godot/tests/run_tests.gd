@@ -113,6 +113,7 @@ func _run() -> void:
 	await CapoteTests.run(self)
 	await CapoteTests.hand_then_bids(self)
 	await CapoteTests.rims(self)
+	await CapoteTests.raised_hand(self)
 	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
 	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")
