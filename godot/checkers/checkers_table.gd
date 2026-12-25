@@ -471,7 +471,7 @@ func _draw_overlay() -> void:
 			at += Vector2(0.28, -0.28) * cell
 		var said := " e ".join(numbers[square])
 		var wide := maxf(cell * 0.46, _text_width(said, cell * 0.34) + 8.0)
-		Wood.slip(_overlay, Rect2(at - Vector2(wide / 2.0, cell * 0.23), Vector2(wide, cell * 0.46)))
+		_chip(_overlay, Rect2(at - Vector2(wide / 2.0, cell * 0.23), Vector2(wide, cell * 0.46)))
 		_text(_overlay, at, said, cell * 0.34, Wood.INK)
 
 

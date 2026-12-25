@@ -29,6 +29,7 @@ const AT_HOME := 0.70
 const PAIR := 0.42
 const CROWD := 0.34
 const ARRIVED := 0.27
+const HEAD := 1.6 # how far the head stands over the foot, in radii (pawns.png)
 # Where the pawns that arrived wait, in grid units, inside colour 0's triangle of the centre (the left one): three
 # along its base and one towards the middle. The other colours are these turned.
 const HOMED := [Vector2(6.3, 6.94), Vector2(6.3, 7.5), Vector2(6.3, 8.06), Vector2(6.84, 7.5)]
@@ -555,7 +556,8 @@ func _draw_underlay() -> void:
 		return # the paper of the end says it
 	if _note != "":
 		_draw_said(_note, 17.0 if _wide else 16.0, 140.0 if _wide else 340.0)
-	_draw_sheet(_underlay, [_turn_words(), ""], [], false)
+	var choose: bool = _view["phase"] == "move" and _view["turn"] == _your_seat and _can_act() and not _busy
+	_draw_sheet(_underlay, [_turn_words(), "Toque no peão que vai andar" if choose else ""], [], false)
 
 
 ## Whose turn it is, in words.
@@ -668,8 +670,8 @@ func _draw_overlay() -> void:
 			if _would_capture(mine["colour"], offer["to"]):
 				_cross(offer["at"], cell * 0.24)
 	for pile: Dictionary in _layout()["piles"]:
-		var half := Vector2.ONE * cell * 0.22
-		Wood.slip(_overlay, Rect2(pile["at"] - half, half * 2.0))
+		var half := Vector2.ONE * maxf(cell * 0.26, _pixels(cell * 0.32) / scale.x * 0.6)
+		_chip(_overlay, Rect2(pile["at"] - half, half * 2.0))
 		_text(_overlay, pile["at"], str(pile["count"]), cell * 0.32, Wood.INK)
 
 
@@ -762,27 +764,35 @@ func _too_early_here(at: Vector2) -> void:
 		_shake(_die, _metrics["die"], 0.0)
 
 
-## The pawn a tap means, or -1. Cells are small on a phone, so the nearest wins; but a tap on a pawn that can move is
-## that pawn, even when another one would land there.
+## The pawn a tap means, or -1. Cells are small on a phone, so the nearest wins, measured to the pawn as it stands (foot
+## to head), the front one first where two overlap. A tap on a pawn that can move is that pawn, even when another one
+## would land there.
 func _pawn_at(at: Vector2) -> int:
 	var cell: float = _metrics["cell"]
 	var places: Dictionary = _layout()["pawns"]
 	var offers := _offers()
+	offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return places[a["key"]]["at"].y > places[b["key"]]["at"].y)
+	var away := {} # pawn -> distance from the tap to its body
+	for offer: Dictionary in offers:
+		var place: Dictionary = places[offer["key"]]
+		var foot: Vector2 = place["at"]
+		var head := foot - Vector2(0, place["radius"] * HEAD)
+		away[offer["pawn"]] = at.distance_to(Geometry2D.get_closest_point_to_segment(at, foot, head))
 	var best := -1
 	var nearest := cell * 0.75
 	for offer: Dictionary in offers:
-		var away: float = at.distance_to(places[offer["key"]]["at"])
-		if away < nearest:
-			nearest = away
+		if away[offer["pawn"]] < nearest - 0.5:
+			nearest = away[offer["pawn"]]
 			best = offer["pawn"]
 	if best >= 0:
 		return best
 	nearest = cell * 1.4
 	for offer: Dictionary in offers:
-		var away: float = at.distance_to(places[offer["key"]]["at"])
+		var far: float = away[offer["pawn"]]
 		if offer["to"] >= 0:
-			away = minf(away, at.distance_to(offer["at"]))
-		if away < nearest:
-			nearest = away
+			far = minf(far, at.distance_to(offer["at"]))
+		if far < nearest:
+			nearest = far
 			best = offer["pawn"]
 	return best

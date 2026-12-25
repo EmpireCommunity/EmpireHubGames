@@ -277,6 +277,17 @@ func _draw_sheet(canvas: CanvasItem, lines: Array, note: Array, framed: bool, be
 	_text(canvas, Vector2(sheet.end.x - 14.0, sheet.get_center().y), time, 22.0 * beat, ink, 1)
 
 
+## A small round-cornered paper for a number: a slip this small would draw its shadow as a black square.
+func _chip(canvas: CanvasItem, rect: Rect2) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Wood.PAPER
+	box.set_corner_radius_all(roundi(rect.size.y * 0.4))
+	box.shadow_color = Color(0, 0, 0, 0.35)
+	box.shadow_size = 2
+	box.shadow_offset = Vector2(1.5, 1.5)
+	canvas.draw_style_box(box, rect)
+
+
 ## A sentence on a slip, for a moment.
 func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
 	if _notice.is_empty():
