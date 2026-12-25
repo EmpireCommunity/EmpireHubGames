@@ -56,49 +56,25 @@ static func cross(canvas: CanvasItem, at: Vector2, size: float, ink: Color) -> v
 				maxf(2.0, size * 0.22), true)
 
 
-## Direction A, "fichas": a little card a trick bid, filled as it is won; a trick too many is a brick card with a cross.
-static func bet_cards(canvas: CanvasItem, table: Node2D, at: Vector2, bid: int, taken: int, k := 1.0) -> void:
-	var size := Vector2(15, 20) * k
-	var count := maxi(maxi(bid, taken), 1)
-	var mark := 18.0 * k if state(bid, taken) == 0 else 0.0
-	var left := at.x - (count * (size.x + 3.0) - 3.0 + mark) / 2.0
-	for i in count:
-		var box := Rect2(Vector2(left + i * (size.x + 3.0), at.y - size.y / 2.0), size)
-		if i >= bid and i >= taken: # nothing bid: the place says so
-			canvas.draw_rect(box, Wood.SOFT_INK, false, 1.5)
-			table._text(canvas, box.get_center(), "0", 14.0 * k, Wood.SOFT_INK)
-		elif i >= bid: # over
-			canvas.draw_rect(box, Wood.BRICK)
-			cross(canvas, box.get_center(), 11.0 * k, Wood.PAPER)
-		elif i < taken:
-			canvas.draw_rect(box, Wood.CHOICE)
-			canvas.draw_rect(box.grow(-3.0), Wood.PAPER, false, 1.0)
-		else: # still to win: an empty, dashed place
-			var corners := [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
-			for side in 4:
-				canvas.draw_dashed_line(corners[side], corners[(side + 1) % 4], Wood.CHOICE, 1.5, 4.0)
-	if mark > 0.0:
-		check(canvas, Vector2(left + count * (size.x + 3.0) + 6.0 * k, at.y), 13.0 * k, Wood.CHOICE)
-
-
-## Direction B, "placar": won over bid in one mark whose shape is the state: dashed ring missing, full disc made,
-## brick square over.
-static func bet_badge(canvas: CanvasItem, table: Node2D, at: Vector2, bid: int, taken: int, radius := 17.0) -> void:
+## Tricks won over tricks bid in one mark whose shape is the state, told without colour: a dashed ring still
+## missing, a full disc with a check made, a square with a cross over.
+static func bet_badge(canvas: CanvasItem, table: Node2D, at: Vector2, bid: int, taken: int, radius: float) -> void:
 	var now := state(bid, taken)
 	var figure := "%d/%d" % [taken, bid]
+	var size := roundf(radius)
 	if now < 0:
 		for i in 12:
 			canvas.draw_arc(at, radius, i * TAU / 12.0, (i + 0.6) * TAU / 12.0, 6, Wood.CHOICE, 2.0, true)
-		table._text(canvas, at, figure, 17.0, Wood.INK)
+		table._text(canvas, at, figure, size, Wood.INK)
 	elif now == 0:
 		canvas.draw_circle(at, radius + 1.0, Wood.CHOICE, true, -1.0, true)
-		table._text(canvas, at, figure, 17.0, Wood.PAPER)
+		table._text(canvas, at, figure, size, Wood.PAPER)
 		var corner := at + Vector2(radius, -radius * 0.6)
 		canvas.draw_circle(corner, 8.0, Wood.PAPER, true, -1.0, true)
 		check(canvas, corner, 9.0, Wood.CHOICE)
 	else:
 		canvas.draw_rect(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), Wood.BRICK)
-		table._text(canvas, at, figure, 17.0, Wood.PAPER)
+		table._text(canvas, at, figure, size, Wood.PAPER)
 		var corner := at + Vector2(radius, -radius * 0.8)
 		canvas.draw_circle(corner, 8.0, Wood.PAPER, true, -1.0, true)
 		cross(canvas, corner, 10.0, Wood.BRICK)

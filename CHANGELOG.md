@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Capote: vidas em corações, feitas e apostadas num sinal (falta, certo e passou se distinguem pela forma), a ordem das cartas numa faixa e a mão ordenada da mais fraca para a mais forte.
+- Capote: cada mudança fica marcada por um instante; com movimento reduzido a última vaza não some antes de ser lida.
+
 ### Fixed
 
 - Pool: a ball that drops during a long frame is still heard, and a key later than any shot is ignored.

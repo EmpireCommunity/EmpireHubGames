@@ -4,7 +4,6 @@ extends "res://shared/wood/card_table.gd"
 
 const Model := preload("res://capote/model.gd")
 const Readout := preload("res://capote/readout.gd")
-const PLATE := "A" # the two drawings on the owner's page; one stays
 
 # Safe areas of the three compositions (card_table.gd, `_shape`). All in table units. `chips` are the other seats'
 # plates by place around the table. `trick` says, for up to so many seats, how wide a card of the trick is and how
@@ -23,9 +22,9 @@ const TALL := {
 	"size": Vector2(390, 640), "heart": Vector2(195, 226), "trick": {2: [74, 66, 0, 0], 4: [56, 80, 43, 0], 6: [48, 89, 54, 40]},
 	"hand": Vector2(195, 455),
 	"hand_card": 82.0, "spread": 104.0, "strip": Rect2(6, 514, 378, 34),
-	"chips": {"top": Rect2(139, 6, 112, 90), "right": Rect2(292, 200, 96, 90), "left": Rect2(2, 200, 96, 90),
-			"right_high": Rect2(292, 150, 96, 90), "right_low": Rect2(292, 250, 96, 90),
-			"left_high": Rect2(2, 150, 96, 90), "left_low": Rect2(2, 250, 96, 90)},
+	"chips": {"top": Rect2(139, 6, 112, 96), "right": Rect2(276, 200, 112, 96), "left": Rect2(2, 200, 112, 96),
+			"right_high": Rect2(276, 150, 112, 96), "right_low": Rect2(276, 250, 112, 96),
+			"left_high": Rect2(2, 150, 112, 96), "left_low": Rect2(2, 250, 112, 96)},
 	"mine": Rect2(6, 354, 378, 32), "vira": Rect2(6, 6, 104, 84), "info": Rect2(280, 6, 104, 84),
 	"status": Vector2(195, 344), "sheet": Rect2(6, 552, 378, 86),
 	"bids": [Rect2(14, 586, 86, 46), Rect2(106, 586, 86, 46), Rect2(198, 586, 86, 46), Rect2(290, 586, 86, 46)],
@@ -55,6 +54,7 @@ const HAND_HOLD := 0.9 # the server holds 4 s after a hand, the gathering and th
 const LAST_HOLD := 0.6 # the last hand, before the end effect
 const OUT_HOLD := 1.2
 const SEEN_HOLD := 0.5 # the least the errors of a hand are on screen before who went out is said
+const FRESH := 1.4 # how long what has just changed stays marked
 
 var _metrics: Dictionary = WIDE
 var _view := {} # the latest the server said
@@ -74,6 +74,7 @@ var _decider := -1 # the seat whose card took the last trick of the match
 var _animated := false # the last update came to be watched, not to restore a table
 var _new_hand := false # the update deals one: the trick goes back into the deck, not to who took it
 var _dealing := 0.0 # seconds the deck takes to have it back
+var _fresh := {} # "seat what" -> until when, in ms, its bid or its lives stay marked
 
 
 # --- messages -----------------------------------------------------------------
@@ -109,14 +110,12 @@ func apply_update(message: Dictionary) -> void:
 	_hide_call()
 	_sounds.hush()
 	if not message["animate"] or _shown.is_empty():
+		_fresh.clear()
 		_arrive(after, legal, false)
 		_settle_after(0.0, _seq)
 		return
 	if same:
 		_bid_goes_on(after, legal, Model.events(message["events"]))
-		return
-	if _reduced:
-		_arrive_at_once(after, legal, Model.events(message["events"]))
 		return
 	_legal = [] # nothing to tap while the table is still showing what happened
 	_shown["turn"] = -1
@@ -138,40 +137,17 @@ func apply_update(message: Dictionary) -> void:
 	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
 
 
-## Reduced motion: the last frame at once, with what the moments would have left: the last trick of the match, the
-## errors of a hand with its call, and a sound for the play.
-func _arrive_at_once(after: Dictionary, legal: Dictionary, events: Array[Dictionary]) -> void:
-	_animated = false # the trick is given here, not taken from the old screen
-	var trick: Array = _shown["trick"].duplicate()
-	var sub := ""
-	var hand_over := false
-	for event in events:
-		match event["type"]:
-			"play":
-				trick.append({"seat": event["seat"], "card": event["card"]})
-				_sounds.play("card")
-			"trick":
-				_decider = event["winner"]
-			"hand_end":
-				hand_over = true
-				sub = _count_errors(event["errors"])
-	if after["phase"] == "over":
-		after["trick"] = trick
-	_arrive(after, legal, false)
-	if hand_over and after["phase"] != "over":
-		_show_call("Fim da mão", sub, GOLD_SOFT, _call_spot(), 34.0, false)
-		_later(HAND_HOLD, _hide_call)
-		_sounds.play("round")
-	_settle_after(0.0, _seq)
-
-
 ## One more bid, or someone leaving while the bids are open: nothing on the table is replayed.
 func _bid_goes_on(after: Dictionary, legal: Dictionary, events: Array[Dictionary]) -> void:
 	var said: Array = _shown["players"].filter(func(player: Dictionary) -> bool: return player["bidIn"]) \
 			.map(func(player: Dictionary) -> int: return player["seat"])
 	_arrive(after, legal, not _reduced)
-	if _shown["players"].any(func(player: Dictionary) -> bool:
-			return player["bidIn"] and not said.has(player["seat"]) and not _is_you(player["seat"])):
+	var heard := false
+	for player: Dictionary in _shown["players"]:
+		if player["bidIn"] and not said.has(player["seat"]):
+			_mark(player["seat"], "bet")
+			heard = heard or not _is_you(player["seat"])
+	if heard:
 		_sounds.play("button")
 	var gone: Array = events.filter(func(event: Dictionary) -> bool: return event["type"] == "out")
 	for event: Dictionary in gone:
@@ -230,7 +206,8 @@ func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
 	_refresh(motion)
 
 
-## Puts one event on the table `at` seconds from now; returns when the next one may start.
+## Puts one event on the table `at` seconds from now; returns when the next one may start. With reduced motion the
+## same moments come as still pictures: nothing flies, and nothing that happened goes unseen.
 func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 	match event["type"]:
 		"bids":
@@ -247,7 +224,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			if after["phase"] == "over":
 				return at + SEE_HOLD
 			_later(gone, _sweep_trick.bind(event["winner"]))
-			return gone + MOVE
+			return gone + (0.0 if _reduced else MOVE)
 		"hand_end":
 			var last: bool = after["phase"] == "over"
 			_later(at, _show_hand_end.bind(event["errors"], last))
@@ -257,7 +234,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			return at + _out_hold
 		"deal":
 			_later(at, _show_deal.bind(after))
-			return at + Wood.GATHER + Wood.GATHER_GAP * 5.0 + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 + Wood.TURN_TIME
+			return at if _reduced else at + Wood.GATHER + Wood.GATHER_GAP * 5.0 + Wood.DEAL_TIME + Wood.DEAL_GAP * 2.0 \
+					+ Wood.TURN_TIME
 	return at
 
 
@@ -266,6 +244,8 @@ func _show_bids(after: Dictionary) -> void:
 	_shown["phase"] = after["phase"]
 	for player: Dictionary in _shown["players"]:
 		player["taken"] = 0
+		if not player["out"]:
+			_mark(player["seat"], "bet")
 	_sounds.play("call")
 	_refresh(false)
 
@@ -303,6 +283,7 @@ func _show_trick(winner: int) -> void:
 	var player := _player(winner)
 	if not player.is_empty():
 		player["taken"] += 1
+		_mark(winner, "bet")
 		_sounds.play("capture")
 	else:
 		_sounds.play("knock")
@@ -341,6 +322,8 @@ func _count_errors(errors: Dictionary) -> String:
 			continue
 		var more := maxi(0, errors[seat] - player["errors"])
 		_gains[seat] = more
+		if more > 0:
+			_mark(seat, "lives")
 		if _is_you(seat):
 			sub = "Você acertou!" if more == 0 else "Você errou por %d" % more
 		player["errors"] = errors[seat]
@@ -360,6 +343,21 @@ func _call_spot() -> Vector2:
 ## Out by the errors, or gone from the match with errors to spare.
 func _capoted(player: Dictionary) -> bool:
 	return player["errors"] >= _view["limit"]
+
+
+## A change is information: what has just changed stands on gold for a while, with motion or without.
+func _mark(seat: int, what: String) -> void:
+	_fresh["%d %s" % [seat, what]] = Time.get_ticks_msec() + int(FRESH * 1000.0)
+	get_tree().create_timer(FRESH + 0.05).timeout.connect(_on_table_changed)
+
+
+func _draw_fresh(canvas: CanvasItem, seat: int, what: String, box: Rect2) -> void:
+	if Time.get_ticks_msec() >= _fresh.get("%d %s" % [seat, what], 0):
+		return
+	var patch := StyleBoxFlat.new()
+	patch.bg_color = GOLD
+	patch.set_corner_radius_all(8)
+	canvas.draw_style_box(patch, box)
 
 
 func _show_out(seat: int, hold: float) -> void:
@@ -676,17 +674,18 @@ func _note(player: Dictionary) -> String:
 		return "capotou" if _capoted(player) else "saiu"
 	if _gains.has(seat):
 		return "acertou" if _gains[seat] == 0 else "errou +%d" % _gains[seat]
-	if _shown["phase"] == "bid":
-		if _is_you(seat) and _shown["bid"] >= 0:
-			return "disse %d" % _shown["bid"] # secret from the others, not from its own seat
-		if _is_you(seat) and _pending and _pending_bid >= 0:
-			return "disse %d" % _pending_bid
-		if player["bid"] >= 0:
-			return "disse %d" % player["bid"]
-		if player["bidIn"]:
-			return "já disse"
-		return "pensando…" if _to_act(player) else "vai dizer"
-	return "fez %d de %d" % [player["taken"], maxi(player["bid"], 0)]
+	if _shown["phase"] != "bid":
+		return "" # the badge says how the bid stands
+	var said := "pensando…" if _to_act(player) else "vai dizer"
+	if _is_you(seat) and _shown["bid"] >= 0:
+		said = "disse %d" % _shown["bid"] # secret from the others, not from its own seat
+	elif _is_you(seat) and _pending and _pending_bid >= 0:
+		said = "disse %d" % _pending_bid
+	elif player["bid"] >= 0:
+		said = "disse %d" % player["bid"]
+	elif player["bidIn"]:
+		said = "já disse"
+	return "abre, " + said if _shown["opener"] == seat else said
 
 
 func _to_act(player: Dictionary) -> bool:
@@ -712,33 +711,41 @@ func _draw_plate(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	var alpha := 1.0 if mark != "" or _connected(seat) and not player["out"] else 0.7
 	var rim := _rim(player)
 	var middle := box.get_center().x
-	var room := box.size.x - 10.0
+	var room := box.size.x - 8.0
 	var k: float = _metrics.get("k", 1.0)
-	var name := _name_of(seat, 15.0 * k, room)
+	var size := _fit_size(_name_of(seat, 15.0 * k, INF), 15.0 * k, room, 13.0) # a long name shrinks before it is cut
 	var turned := -0.015 if middle < _design_size().x / 2.0 else 0.015
 	Wood.slip(canvas, box, turned)
 	if rim.a > 0.0:
 		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
-	_text(canvas, Vector2(middle, box.position.y + (box.size.y * 0.13 if k > 1.0 else 11.0)), name, 15.0 * k, Color(INK_WOOD, alpha))
+	_text(canvas, Vector2(middle, box.position.y + (box.size.y * 0.13 if k > 1.0 else 11.0)), _name_of(seat, size, room),
+			size, Color(INK_WOOD, alpha))
 	var tall := box.size.y >= 90.0
-	var bet := Vector2(middle, box.position.y + (35.0 if tall else 32.0))
-	var line := box.position.y + (56.0 if tall else 50.0)
+	var bet := Vector2(middle, box.position.y + (39.0 if tall else 33.0))
+	var line := box.position.y + (63.0 if tall else 51.0)
 	if k > 1.0: # the computer's plates: four rows by their height
-		bet.y = box.position.y + box.size.y * 0.37
-		line = box.position.y + box.size.y * 0.61
-	_draw_bet(canvas, player, bet, line)
+		bet.y = box.position.y + box.size.y * 0.40
+		line = box.position.y + box.size.y * 0.66
+	_draw_bet(canvas, player, bet, 18.0 if k > 1.0 else 16.0 if tall else 14.0, line)
 	var left: int = _view["limit"] - player["errors"]
-	var hearts := Vector2(middle, box.end.y - (box.size.y * 0.14 if k > 1.0 else 13.0 if tall else 11.0))
+	var hearts := Vector2(middle, box.end.y - (box.size.y * 0.14 if k > 1.0 else 14.0 if tall else 11.0))
 	if not _connected(seat):
 		_text(canvas, hearts, "sem conexão", 13.0, BRICK)
 	else:
-		Readout.lives(canvas, hearts, left, _view["limit"], (17.0 if tall else 15.0) * (1.05 if k > 1.0 else 1.0), alpha)
+		var heart := (17.0 if tall else 15.0) * (1.05 if k > 1.0 else 1.0)
+		_draw_lives(canvas, seat, hearts, left, heart, alpha)
 	if player["out"]:
 		_stamp_out(canvas, box.get_center())
 
 
+func _draw_lives(canvas: CanvasItem, seat: int, at: Vector2, left: int, size: float, alpha: float) -> void:
+	var wide: float = (size + 2.0) * _view["limit"] + 18.0
+	_draw_fresh(canvas, seat, "lives", Rect2(at - Vector2(wide, size + 10.0) / 2.0, Vector2(wide, size + 10.0)))
+	Readout.lives(canvas, at, left, _view["limit"], size, alpha)
+
+
 ## The bid against the tricks won, or what is known of the bid while it is being made.
-func _draw_bet(canvas: Node2D, player: Dictionary, at: Vector2, line: float) -> void:
+func _draw_bet(canvas: Node2D, player: Dictionary, at: Vector2, radius: float, line: float) -> void:
 	if player["out"]:
 		return
 	var seat: int = player["seat"]
@@ -746,47 +753,17 @@ func _draw_bet(canvas: Node2D, player: Dictionary, at: Vector2, line: float) -> 
 	var k: float = _metrics.get("k", 1.0)
 	if _shown["phase"] == "bid" and _is_you(seat):
 		bid = maxi(_shown["bid"], _pending_bid if _pending else -1)
-	var said := _note(player)
-	var ink := SOFT_INK
+	_draw_fresh(canvas, seat, "bet", Rect2(at - Vector2(radius + 14.0, radius + 4.0),
+			Vector2(radius + 14.0, radius + 4.0) * 2.0))
 	if bid >= 0:
-		if PLATE == "A":
-			Readout.bet_cards(canvas, self, at, bid, player["taken"], k)
-		else:
-			Readout.bet_badge(canvas, self, at + Vector2(0, 5), bid, player["taken"])
-		if _shown["phase"] != "bid" and not _gains.has(seat):
-			said = Readout.words(bid, player["taken"]) if PLATE == "A" else ""
-			ink = BRICK if player["taken"] > bid else CHOICE if player["taken"] == bid else INK_WOOD
+		Readout.bet_badge(canvas, self, at, bid, player["taken"], radius)
 	else:
 		_text(canvas, at, "?" if player["bidIn"] else "…", 22.0, CHOICE)
+	var said := _note(player)
+	var ink := SOFT_INK
 	if _gains.has(seat):
 		ink = CHOICE if _gains[seat] == 0 else BRICK
 	_text(canvas, Vector2(at.x, line), said, _fit_size(said, 15.0 * k, 98.0 * k, 13.0), ink)
-
-
-## Who opened the trick and whose card is ahead: the order of the strip applied to what lies on the table. A tie
-## of the strongest is ahead of nobody, as the rules have it.
-func _draw_ahead(canvas: Node2D) -> void:
-	if _shown["phase"] != "play" or _shown["trick"].is_empty() or _won >= 0 or _tied:
-		return
-	var best := -1
-	var ahead: Array = []
-	for entry: Dictionary in _shown["trick"]:
-		var strength := Readout.strength(entry["card"], _shown["manilha"])
-		if strength > best:
-			best = strength
-			ahead = [entry]
-		elif strength == best:
-			ahead.append(entry)
-	var half := CardView.size_of(_trick_card()).y / 2.0
-	# Both at the foot of the card, where the index that is read stays clear.
-	var winner: int = ahead[0]["seat"] if ahead.size() == 1 else -1
-	for entry: Dictionary in _shown["trick"]:
-		var seat: int = entry["seat"]
-		var opened: bool = seat == _shown["leader"]
-		if not opened and seat != winner:
-			continue
-		var word := "abriu, ganha" if opened and seat == winner else "ganhando" if seat == winner else "abriu"
-		_tag(canvas, _slot(seat) + Vector2(0, half - 2.0), word, PAPER, BRICK if seat == winner else INK_WOOD, 12.0)
 
 
 func _stamp_out(canvas: Node2D, at: Vector2) -> void:
@@ -806,19 +783,28 @@ func _draw_mine(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
 	if rim.a > 0.0:
 		canvas.draw_rect(box.grow(1.0), rim, false, 3.0)
 	var middle := box.get_center().y
-	_text(canvas, Vector2(box.position.x + 10, middle), _name_of(player["seat"], 15.0, 96.0), 15.0, INK_WOOD, -1)
-	if not player["out"]:
+	var seat: int = player["seat"]
+	_text(canvas, Vector2(box.position.x + 10, middle), _name_of(seat, 15.0, 116.0), 15.0, INK_WOOD, -1)
+	var x := box.position.x + 160.0
+	if player["out"]:
+		_stamp_out(canvas, Vector2(x + 20.0, middle))
+	else:
 		var bid: int = player["bid"] if player["bid"] >= 0 else _shown["bid"]
-		var x := box.position.x + 160.0
+		if bid < 0 and _is_you(seat) and _pending:
+			bid = _pending_bid
+		var opens: bool = _shown["phase"] == "bid" and _shown["opener"] == seat
+		_draw_fresh(canvas, seat, "bet", Rect2(x - 26.0, box.position.y + 1.0, 52.0, box.size.y - 2.0))
+		var said := "abre" if opens else ""
+		var ink := INK_WOOD
 		if bid >= 0:
-			if PLATE == "A":
-				Readout.bet_cards(canvas, self, Vector2(x, middle), bid, player["taken"])
-			else:
-				Readout.bet_badge(canvas, self, Vector2(x, middle), bid, player["taken"], 14.0)
-			var said := Readout.words(bid, player["taken"]) if _shown["phase"] != "bid" else "seu palpite"
-			_text(canvas, Vector2(x + 40.0, middle), said, 15.0,
-					BRICK if player["taken"] > bid else CHOICE if player["taken"] == bid else INK_WOOD, -1)
-	Readout.lives(canvas, Vector2(box.end.x - 48, middle), _view["limit"] - player["errors"], _view["limit"], 17.0, 1.0)
+			Readout.bet_badge(canvas, self, Vector2(x, middle), bid, player["taken"], 14.0)
+			if _shown["phase"] != "bid":
+				said = Readout.words(bid, player["taken"])
+				ink = BRICK if player["taken"] > bid else CHOICE if player["taken"] == bid else INK_WOOD
+			elif not opens:
+				said = "seu palpite" if _is_you(seat) else "palpite"
+		_text(canvas, Vector2(x + 30.0, middle), said, 15.0, ink, -1)
+	_draw_lives(canvas, seat, Vector2(box.end.x - 48, middle), _view["limit"] - player["errors"], 17.0, 1.0)
 
 
 func _draw_over(canvas: Node2D) -> void:
@@ -834,7 +820,6 @@ func _draw_over(canvas: Node2D) -> void:
 			_tag(canvas, _slot(_won), "Leva!", PAPER, INK_WOOD, 16.0) # across the middle: both indexes stay
 	if _tied:
 		_tag(canvas, _metrics["heart"], "Ninguém leva", PAPER, INK_WOOD, 19.0)
-	_draw_ahead(canvas)
 	var said := _status()
 	_status_pill(canvas, _metrics["status"], said[0], said[1], _ended() and _outcome() == "win")
 	_draw_buttons(canvas)
