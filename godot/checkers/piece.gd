@@ -15,6 +15,8 @@ const RISE := 18.0 # table units a piece in hand stands off the wood
 # dark king), its shadows, and the word for the dark side, which follows its colour.
 const SETS := {
 	"1": {"art": "res://checkers/men.png", "shades": "res://checkers/men-shadows.png", "dark": "pretas"},
+	"2": {"art": "res://checkers/men-2.png", "shades": "res://checkers/men-shadows-2.png", "dark": "vermelhas"},
+	"3": {"art": "res://checkers/men-3.png", "shades": "res://checkers/men-shadows-3.png", "dark": "cinza"},
 }
 const DEFAULT := "1"
 
