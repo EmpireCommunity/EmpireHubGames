@@ -62,6 +62,14 @@ function conclude({ state, winner }: Settled, reason: MatchResult["reason"]): Po
   return winner === null ? next : { ...next, result: finished(next, reason, winner) };
 }
 
+const removedEvent = ({ seat, n, x, y }: NonNullable<Settled["removed"]>): PoolEvent => ({
+  type: "removed",
+  seat,
+  n,
+  x: Math.round(x),
+  y: Math.round(y),
+});
+
 function shoot(state: PoolState, intent: ShotIntent, ctx: RulesContext): Step {
   const seat = state.turn;
   const { angle, power, spin, calledPocket } = intent;
@@ -78,6 +86,7 @@ function shoot(state: PoolState, intent: ShotIntent, ctx: RulesContext): Step {
     },
   ];
   if (settled.foul) events.push({ type: "foul", seat, code: settled.foul });
+  if (settled.removed) events.push(removedEvent(settled.removed));
   if (settled.state.decider && !state.decider) events.push({ type: "tiebreak", seat: settled.state.turn });
   // Every shot is a new turn, even for who keeps the table: a full clock once the balls have stopped.
   return { state: conclude(settled, "normal"), events, newTurn: { delayMs: Math.min(simulation.durationMs, MAX_DELAY_MS) } };
@@ -162,9 +171,10 @@ export const rules: GameRules<PoolState, PoolPublicView, null, PoolEvent, PoolLe
 
   timeout(state, seat) {
     if (!toMove(state, seat)) return { state, events: [] };
+    const settled = modeOf(state).timeout(state);
     return {
-      state: conclude(modeOf(state).timeout(state), "timeout"),
-      events: [{ type: "foul", seat, code: "timeout" }],
+      state: conclude(settled, "timeout"),
+      events: [{ type: "foul", seat, code: "timeout" }, ...(settled.removed ? [removedEvent(settled.removed)] : [])],
       newTurn: { delayMs: 0 },
     };
   },

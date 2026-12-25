@@ -48,6 +48,11 @@ export type FoulCode =
 export type PoolEvent =
   | { type: "shot"; seat: Seat; durationMs: number; tracks: Track[]; calledPocket?: number }
   | { type: "foul"; seat: Seat; code: FoulCode }
+  /**
+   * Bola 8: the price of a foul took ball `n` of `seat` (the opponent of who fouled) off the table, from where it
+   * rested. It follows that `foul` event, once the table has stopped.
+   */
+  | { type: "removed"; seat: Seat; n: number; x: number; y: number }
   /** Regra brasileira: a tie after the last ball; `seat` was drawn to play the black. */
   | { type: "tiebreak"; seat: Seat };
 
