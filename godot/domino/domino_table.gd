@@ -42,6 +42,12 @@ const REFUSAL := "Essa peça não encaixa"
 const UNFIT := Color("e4dfd6") # over a tile that fits neither end: ivory still
 const WAITING := Color("f1eee8") # over the hand while another seat plays
 const SHEET := 44.0 # the paper at the foot: whose turn, and the way out
+# The keyboard's targets that are not a tile of the hand, whose key is never negative.
+const KEY_LEFT_END := -1
+const KEY_RIGHT_END := -2
+const KEY_PILE := -3
+const KEY_PASS := -4
+const KEY_REVEAL := -5
 
 @onready var _board: Node2D = $Board
 @onready var _underlay: Node2D = $Underlay
@@ -77,6 +83,7 @@ var _hand_top := 0.0
 var _motion: Tween
 var _note := "" # why the last tap did nothing
 var _pill := Node2D.new()
+var _words := Node2D.new() # the sentence about the keys, over the table and the keyboard's mark
 var _ending := Ending.new() # how the match ends on the wood
 var _said: Array = ["", false]
 var _art := TileArt.new()
@@ -94,6 +101,10 @@ func _ready() -> void:
 
 	add_child(_pill) # over the tiles of a result too
 	add_child(_ending)
+	_words.z_index = 20
+	_words.draw.connect(func() -> void:
+		_draw_notice(_words, Vector2(_metrics["size"].x / 2.0, _hand_top - LIFT - 36.0))) # clear of a lifted tile and its mark
+	add_child(_words)
 	super()
 	_bold.base_font = Wood.FACE # the wood's one type, over the base table's
 	_bold.variation_embolden = 0.0
@@ -379,6 +390,7 @@ func _clear_table() -> void:
 	_anchor = -1
 	_last_play = -1
 	_passed.clear()
+	_keyboard.dismiss() # a tile of the next hand may have the key the mark was on
 
 
 func _unpass(seat: int) -> void:
@@ -439,6 +451,7 @@ func _close_reveal(id: int) -> void:
 	_reveal = {}
 	_clear_reveal()
 	_overlay.queue_redraw()
+	_key_follow()
 
 
 # --- layout -----------------------------------------------------------------
@@ -541,7 +554,9 @@ func _refresh(animate: bool, events: Array[Dictionary] = []) -> void:
 	_build_reveal()
 	_underlay.queue_redraw()
 	_overlay.queue_redraw()
+	_words.queue_redraw()
 	_ending.place(_end_at())
+	_key_follow()
 
 
 func _lift_of(key: int) -> float:
@@ -1305,3 +1320,74 @@ func _send(play: Dictionary, key: int) -> void:
 	_selected = -1
 	_emit_intent(play)
 	_refresh(not _reduced)
+
+
+# --- keyboard -----------------------------------------------------------------
+
+## The tiles that have a play, the two ends once a tile that fits both is chosen, the pile, pass and the result's sheet.
+func _key_targets() -> Array:
+	var targets: Array = []
+	for key: int in _hits:
+		if not _plays_of(key).is_empty():
+			var half := Vector2(_goals[key]["width"] / 2.0, _goals[key]["width"])
+			targets.append({"id": key, "rect": Rect2(_goals[key]["position"] - half, half * 2.0)})
+	if _selected >= 0:
+		for play: Dictionary in _plays_of(_selected):
+			var id := KEY_LEFT_END if play["end"] == "left" else KEY_RIGHT_END
+			targets.append({"id": id, "rect": _targets[play["end"]]})
+	if _offers("draw"):
+		targets.append({"id": KEY_PILE, "rect": _metrics["boneyard"]})
+	if _offers("pass"):
+		targets.append({"id": KEY_PASS, "rect": _pass_rect()})
+	if _reveal_shown and not _reveal.is_empty():
+		targets.append({"id": KEY_REVEAL, "rect": _reveal_panel()})
+	return targets
+
+
+## Enter is a finger's tap on the target, so it goes through the very same guards.
+func _key_choose(id: Variant) -> void:
+	for target: Dictionary in _key_targets():
+		if target["id"] == id:
+			var at: Vector2 = target["rect"].get_center()
+			_press_at(at)
+			_release_at(at, false)
+			return
+
+
+func _key_give_up() -> void:
+	if _selected < 0 and _press.is_empty():
+		return # laying the table again would cut a deal or a flight
+	if _selected >= 0:
+		_keyboard._focus = _selected # the ends go; the mark stays with the tile
+	_press = {} # a finger's press does not outlive the choice it was made on
+	_selected = -1
+	_refresh(not _reduced)
+
+
+## The mark never goes by itself onto another thing that Enter would play: when what it was on is no longer offered, it
+## is put away, and the next key only shows where it is now.
+func _key_follow() -> void:
+	var offered := _key_targets().map(func(target: Dictionary) -> int: return target["id"])
+	if not offered.is_empty() and not offered.has(_keyboard._focus):
+		_keyboard.dismiss()
+	_keyboard.sync()
+
+
+func _key_words() -> String:
+	return "" if _selected < 0 else "Enter confirma, Esc desiste"
+
+
+func _notice_canvas() -> CanvasItem:
+	return _words
+
+
+## On the wood's paper, as every sentence of this table.
+func _draw_notice(canvas: CanvasItem, at: Vector2) -> void:
+	if _notice.is_empty():
+		return
+	var size := 19.0
+	while size > 13.0 and _text_width(_notice, size) > _metrics["size"].x - 48.0:
+		size -= 1.0
+	var half := Vector2(_text_width(_notice, size) / 2.0 + 16.0, 20.0)
+	_slip(canvas, Rect2(at - half, half * 2.0))
+	_text(canvas, at, _notice, size, Tiles.INK)

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Dominó pelo teclado, em partida individual e de duplas: as pedras com jogada, as duas pontas, o monte, "Passar" e a folha do resultado. Enter faz o mesmo que o toque, e a marca do foco nunca salta sozinha para outra jogada.
+
 ### Changed
 
 - Capote: vidas em corações, feitas e apostadas num sinal (falta, certo e passou se distinguem pela forma), a ordem das cartas numa faixa e a mão ordenada da mais fraca para a mais forte.
