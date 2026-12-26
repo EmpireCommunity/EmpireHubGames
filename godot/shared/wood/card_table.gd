@@ -96,9 +96,6 @@ func _put_paper_away() -> void:
 ## A phone turned: the end lets go, the table puts its nodes where the new layout has them, and the end is laid again
 ## at rest, with the words and the paper cut for the new width.
 func _resize() -> void:
-	# The old table can still receive size_changed between removal and queue_free.
-	if not is_inside_tree():
-		return
 	var words := _call_text.duplicate()
 	var scale_of_call: float = words.get("size", 0.0) / _call_size()
 	_drop_leaving()

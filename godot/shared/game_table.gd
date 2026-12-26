@@ -55,6 +55,19 @@ var _cap_round := 0
 var _taken_seq := 0 # the seq of the latest update handed to take()
 
 
+func _enter_tree() -> void:
+	get_viewport().size_changed.connect(_on_viewport_resized)
+
+
+func _exit_tree() -> void:
+	get_viewport().size_changed.disconnect(_on_viewport_resized)
+
+
+func _on_viewport_resized() -> void:
+	_effects._on_resized()
+	_resize()
+
+
 func _ready() -> void:
 	_bold.base_font = ThemeDB.fallback_font
 	# Digits of one width, so that a clock does not shift as it counts.
@@ -62,7 +75,6 @@ func _ready() -> void:
 	add_child(_sounds)
 	add_child(_effects)
 	add_child(_keyboard)
-	get_viewport().size_changed.connect(_resize)
 	_resize()
 
 
@@ -558,9 +570,6 @@ func _stop_feedback() -> void:
 
 
 func _resize() -> void:
-	# A table on its way out, when a load and a resize share a frame.
-	if not is_inside_tree():
-		return
 	var canvas := get_viewport_rect().size
 	if canvas.x <= 0.0 or canvas.y <= 0.0:
 		return

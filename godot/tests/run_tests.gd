@@ -87,6 +87,7 @@ func _run() -> void:
 	_test_shot_sounds()
 	await LoadTests.run(root, _check)
 	SoundTests.run(root, _check)
+	preload("res://tests/resize_tests.gd").run(root, _check)
 	PoolEndTests.run(root, _check)
 	for failure in WoodEndingTests.run(root):
 		_check(false, failure)

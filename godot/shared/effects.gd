@@ -38,7 +38,6 @@ func _init(table: Node2D) -> void:
 
 func _ready() -> void:
 	set_process(not _shown.is_empty()) # a script with _process starts processing on its own
-	get_viewport().size_changed.connect(_on_resized)
 
 
 func play(moment: String, at: Vector2, options := {}) -> void:
