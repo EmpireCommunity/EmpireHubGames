@@ -14,6 +14,8 @@
 
 ### Fixed
 
+- Ao trocar de jogo, a mesa removida e seus efeitos deixam de responder ao redimensionamento da janela.
+
 - Dominó: Esc volta à pedra selecionada por toque ou clique. Depois de comprar uma pedra que não encaixa, Enter mostra o foco e o próximo Enter compra de novo.
 
 - Duno: a marca do teclado no monte deixa a contagem de cartas legível.
