@@ -19,11 +19,25 @@ var _paper_words := {} # {title, why} the end has said; {} while the match goes
 var _heavy := FontVariation.new()
 var _ending_due := false # the result is in and the paper not yet down: nothing else says it first
 var _leaving: Array[Node2D] = [] # cards on their way back into the deck
+var _key_offer := [] # the step, the question and the targets the keys last saw
+var _key_armed := false # Enter acts: the mark was seen on this offer
+
+
+## Left and right go by the list (the hand, the pile, the blocks), wherever each stands on the table.
+class ByList extends "res://shared/keyboard.gd":
+	func _move(targets: Array, key: Key) -> void:
+		if key != KEY_LEFT and key != KEY_RIGHT:
+			super(targets, key)
+			return
+		var step := 1 if key == KEY_RIGHT else -1
+		_focus = targets[posmod(_find(targets, _focus) + step, targets.size())]["id"]
 
 
 func _init() -> void:
 	_art.free()
 	_art = WoodCards.new()
+	_keyboard.free()
+	_keyboard = ByList.new(self)
 
 
 func _ready() -> void:
@@ -306,7 +320,7 @@ func _sheet_rect() -> Rect2:
 ## The sentence a card table says goes on the paper at your side, not where the felt's pill stood; once the paper of
 ## the end is down it says nothing.
 func _status_pill(canvas: CanvasItem, _at: Vector2, text: String, _mine: bool, _won := false) -> void:
-	var said := "" if _ending_due or not _paper_words.is_empty() else text
+	var said := "" if _ending_due or not _paper_words.is_empty() else text if _notice.is_empty() else _notice
 	if said.is_empty() and _buttons.is_empty():
 		return
 	var box := _sheet_rect()
@@ -381,3 +395,66 @@ func _draw_call() -> void:
 	_shout(_call, Vector2.ZERO, _call_text["title"], box["size"], BRICK)
 	if not _call_text["sub"].is_empty():
 		_text(_call, Vector2(0, box["size"] * 0.62 + 10.0), _call_text["sub"], box["small"], INK_WOOD)
+
+
+# --- keyboard (DESIGN.md, "Keyboard") ------------------------------------------
+
+## The cards of the hand (and a pile) that a tap would take, in reading order, as [{id: int, rect}]; each game says.
+func _key_cards() -> Array:
+	return []
+
+
+## While the table asks something, the block the focus starts on; "" when it asks nothing.
+func _key_question() -> String:
+	return ""
+
+
+func _notice_canvas() -> CanvasItem:
+	return _over
+
+
+## The cards, then the blocks. A change of what is offered disarms Enter, so that a second press, or one already on
+## its way, cannot take what has just appeared.
+func _key_targets() -> Array:
+	var targets: Array = []
+	var question := ""
+	if _can_act():
+		targets = _key_cards() + _buttons.map(func(button: Dictionary) -> Dictionary:
+			return {"id": button["id"], "rect": button["rect"]})
+		question = _key_question()
+	var offer := [_seq, question, targets.map(func(target: Dictionary) -> Variant: return target["id"])]
+	if offer != _key_offer:
+		_key_offer = offer
+		_key_armed = false
+		_notice = ""
+		if not question.is_empty():
+			_keyboard._focus = question
+	return targets
+
+
+## Enter is a tap in the middle of the target, with the tap's own guards.
+func _key_choose(id: Variant) -> void:
+	var targets := _key_targets()
+	if not _key_armed:
+		_key_armed = _key_question().is_empty() # a question waits for an arrow
+		_notify(_over, "Enter de novo confirma" if _key_armed else "Escolha com as setas", 2.0)
+		return
+	for target: Dictionary in targets:
+		if typeof(target["id"]) == typeof(id) and target["id"] == id:
+			var at: Vector2 = target["rect"].get_center()
+			_cancel_input() # a finger's press does not outlive a key
+			_press_at(at)
+			_release_at(at, false)
+			return
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var unmarked: bool = not _keyboard.visible
+	super(event)
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or not _keyboard.visible:
+		return
+	if key.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+		_key_armed = true
+	elif unmarked and key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and _key_question().is_empty():
+		_key_armed = true # the press that showed the mark: the next one acts

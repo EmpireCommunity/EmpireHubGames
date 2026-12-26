@@ -583,6 +583,27 @@ func _send(move: Dictionary) -> void:
 	_refresh(not _reduced)
 
 
+# --- keyboard -----------------------------------------------------------------
+
+func _key_cards() -> Array:
+	if _shown.is_empty():
+		return []
+	var size := CardView.size_of(_metrics["hand_card"])
+	return _hits.map(func(hit: Dictionary) -> Dictionary:
+		return {"id": hit["index"], "rect": Rect2(_rests[hit["index"]] - size / 2.0, size)})
+
+
+## Running costs least: a raise or the hand of eleven starts there.
+func _key_question() -> String:
+	var offer := _offer()
+	return "run" if not offer.is_empty() and (offer["answer"] or offer["decide"]) else ""
+
+
+func _key_give_up() -> void:
+	if _covering:
+		_on_button("cover")
+
+
 # --- drawing ------------------------------------------------------------------
 
 func _draw_under(canvas: Node2D) -> void:

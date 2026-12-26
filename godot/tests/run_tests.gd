@@ -93,7 +93,7 @@ func _run() -> void:
 	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
-	KeyboardTests.run(root, _check)
+	KeyboardTests.run(self, _check)
 	BoardsTests.run(root, _check)
 	DominoTests.run(root, _check)
 	PoolTests.run(root, _check)

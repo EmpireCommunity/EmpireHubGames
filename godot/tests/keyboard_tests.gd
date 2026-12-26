@@ -1,14 +1,17 @@
 extends RefCounted
-## From key to intent on the three board tables, and when the keyboard offers nothing.
+## From key to intent on the board and card tables, and when the keyboard offers nothing.
 
 const Pawn := preload("res://ludo/pawn.gd")
 
 
-static func run(root: Node, check: Callable) -> void:
-	_ludo(root, check)
-	_checkers(root, check)
-	_chess(root, check)
-	_nothing_to_focus(root, check)
+static func run(runner: SceneTree, check: Callable) -> void:
+	_truco(runner, check)
+	_discard(runner, check)
+	_capote(runner, check)
+	_ludo(runner.root, check)
+	_checkers(runner.root, check)
+	_chess(runner.root, check)
+	_nothing_to_focus(runner.root, check)
 
 
 static func _key(table: Node2D, code: Key) -> void:
@@ -210,4 +213,112 @@ static func _chess(root: Node, check: Callable) -> void:
 	_key(table, KEY_ESCAPE)
 	table._release_at(table._center(5), false)
 	check.call(sent.is_empty() and table._press.is_empty(), "the release after Esc moves nothing: %s" % str(sent))
+	table.queue_free()
+
+
+static func _ids(table: Node2D) -> Array:
+	return table._key_targets().map(func(target: Dictionary) -> Variant: return target["id"])
+
+
+static func _truco(root: SceneTree, check: Callable) -> void:
+	var sent: Array = []
+	var table := _seated(root.root, "truco", sent)
+	var legal: Dictionary = root._truco_legal({"play": [0, 2], "cover": true, "raise": 3})
+	table.apply_update(root._truco_update(1, root._truco_view(), root._truco_secret(legal)))
+	check.call(_ids(table) == [0, 2, "cover", "raise"], "truco: the targets are the offer: %s" % str(_ids(table)))
+	_key(table, KEY_ENTER)
+	check.call(table._keyboard.visible and sent.is_empty(), "truco: the first key only shows")
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_ENTER)
+	check.call(sent == [{"type": "play", "index": 2}], "truco: the card is played as by a tap: %s" % str(sent))
+	_key(table, KEY_ENTER)
+	check.call(sent.size() == 1, "truco: a second press sends nothing")
+	table.apply_update(root._truco_update(2, root._truco_view(), root._truco_secret(legal)))
+	_key(table, KEY_ENTER)
+	check.call(sent.size() == 1, "truco: a press after a new offer only points")
+	_key(table, KEY_ENTER)
+	check.call(sent.size() == 2, "truco: the next one plays")
+
+	# A raise to answer: the focus starts on running, and no number of presses answers without an arrow.
+	var asked: Dictionary = root._truco_view({"phase": "raise", "turn": null, "raise": {"by": 1, "to": 3}})
+	table.apply_update(root._truco_update(3, asked,
+			root._truco_secret(root._truco_legal({"answer": true, "raise": 6}))))
+	check.call(_ids(table) == ["run", "accept", "raise"], "truco: the answers: %s" % str(_ids(table)))
+	check.call(table._keyboard._focus == "run", "truco: the focus starts on running, not on the raise it held")
+	for i in 3:
+		_key(table, KEY_ENTER)
+	check.call(sent.size() == 2, "truco: Enter alone answers nothing: %s" % str(sent))
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_ENTER)
+	check.call(sent.back() == {"type": "accept"}, "truco: an arrow, then Enter, accepts: %s" % str(sent))
+	table.apply_update(root._truco_update(4, root._truco_view({"turn": 1}), root._truco_secret(null)))
+	check.call(_ids(table).is_empty() and not table._keyboard.visible, "truco: nothing to focus out of turn")
+	table.queue_free()
+
+
+static func _discard(root: SceneTree, check: Callable) -> void:
+	var sent: Array = []
+	var table := _seated(root.root, "discard", sent)
+	var secret: Dictionary = root._discard_secret(["0-5", "1-7", "wild"], ["1-7", "wild"])
+	table.apply_update(root._truco_update(1, root._discard_view(), secret))
+	# The playable cards in the order they lie, the pile, then its block.
+	check.call(_ids(table) == [1, 2, -1, "draw"], "duno: the targets are the offer: %s" % str(_ids(table)))
+	_key(table, KEY_ENTER)
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_ENTER)
+	check.call(sent.is_empty() and _ids(table) == ["colour0", "colour1", "colour2", "colour3", "back"],
+			"duno: a wild asks its colour: %s" % str(_ids(table)))
+	check.call(table._keyboard._focus == "back", "duno: the focus starts on going back")
+	_key(table, KEY_ENTER)
+	check.call(sent.is_empty() and not table._picking.is_empty(), "duno: a second press chooses nothing")
+	_key(table, KEY_ESCAPE)
+	check.call(table._picking.is_empty() and table._keyboard._focus == 2, "duno: Esc goes back to the wild")
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_ENTER)
+	check.call(sent == [{"type": "play", "card": "wild", "colour": 1}], "duno: the colour is chosen: %s" % str(sent))
+	table.apply_update(root._truco_update(2, root._discard_view(), secret))
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_RIGHT)
+	check.call(table._keyboard._focus == -1, "duno: the pile comes after the hand: %s" % str(table._keyboard._focus))
+	_key(table, KEY_ENTER)
+	check.call(sent.back() == {"type": "draw"}, "duno: the pile draws: %s" % str(sent))
+	table.apply_update(root._truco_update(3, root._discard_view({"turn": 1}),
+			root._discard_secret(["0-5"], [], false)))
+	check.call(_ids(table).is_empty() and not table._keyboard.visible, "duno: nothing to focus out of turn")
+
+	# A crowded hand: each target is the strip of its own card, and Enter takes two presses as a tap does.
+	var many: Array = []
+	for value in 10:
+		many.append("1-%d" % value)
+	many.append_array(["2-1", "2-2", "2-3", "2-4", "2-5", "2-6"])
+	table.apply_update(root._truco_update(4, root._discard_view(), root._discard_secret(many, many)))
+	for target: Dictionary in table._key_targets().slice(0, many.size()):
+		check.call(table._card_at(target["rect"].get_center()) == target["id"],
+				"duno: the strip is its card's: %s" % str(target))
+	table.queue_free()
+
+
+static func _capote(root: SceneTree, check: Callable) -> void:
+	var sent: Array = []
+	var table := _seated(root.root, "capote", sent)
+	table.apply_update(root._capote_update(1, "bid", [], null, {"bids": [0, 1, 3], "play": []}))
+	check.call(_ids(table) == ["bid0", "bid1", "bid3"], "capote: the targets are the bids offered: %s" % str(_ids(table)))
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+	check.call(sent.is_empty(), "capote: Enter alone bids nothing")
+	_key(table, KEY_RIGHT)
+	_key(table, KEY_ENTER)
+	check.call(sent == [{"type": "bid", "tricks": 1}], "capote: the bid is sent: %s" % str(sent))
+	table.apply_update(root._capote_update(2, "play", [0, 1, 2], 1, {"bids": [], "play": ["5h", "6c"]}))
+	check.call(table._key_targets().size() == 2, "capote: the cards that may be played: %s" % str(_ids(table)))
+	_key(table, KEY_RIGHT)
+	var expected: String = table._hits[table._keyboard._focus]["card"]
+	_key(table, KEY_ENTER)
+	check.call(sent.back() == {"type": "play", "card": expected}, "capote: the card in focus is played: %s" % str(sent))
+	table.apply_update(root._capote_update(3, "play", [0, 1, 2], 1, {"bids": [], "play": []}))
+	check.call(_ids(table).is_empty() and not table._keyboard.visible, "capote: nothing to focus out of turn")
 	table.queue_free()

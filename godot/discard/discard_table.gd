@@ -641,6 +641,48 @@ func _pile_rect() -> Rect2:
 	return Rect2(_metrics["pile"] - size / 2.0, size)
 
 
+# --- keyboard -----------------------------------------------------------------
+
+## The cards that may be played, each by the part no other card lies on, then the pile. None while a colour is asked.
+func _key_cards() -> Array:
+	var targets: Array = []
+	if not _picking.is_empty():
+		return targets
+	var offer := _offer()
+	for i in _hits.size():
+		var index: int = _hits[i]["index"]
+		if not offer["play"].has(_shown["hand"][index]):
+			continue
+		var card: Rect2 = _hits[i]["rect"]
+		var seen := card
+		for over: Dictionary in _hits.slice(i + 1):
+			var above: Rect2 = over["rect"]
+			if not seen.intersects(above):
+				continue
+			if above.position.y - card.position.y > 20.0: # the row below; a raised card stands 14 higher
+				seen.end.y = above.position.y
+			elif above.position.x > seen.position.x:
+				seen.end.x = above.position.x
+		targets.append({"id": index, "rect": seen})
+	if offer["draw"]:
+		targets.append({"id": -1, "rect": _pile_rect()})
+	return targets
+
+
+## Going back costs nothing: the choice of colour starts there.
+func _key_question() -> String:
+	return "" if _picking.is_empty() else "back"
+
+
+func _key_give_up() -> void:
+	if not _picking.is_empty():
+		_keyboard._from = _selected # back to the wild, not to a block that goes with the panel
+		_on_button("back")
+	elif _selected >= 0:
+		_selected = -1
+		_refresh(not _reduced)
+
+
 # --- drawing ------------------------------------------------------------------
 
 func _draw_under(canvas: Node2D) -> void:
@@ -741,7 +783,8 @@ func _draw_over(canvas: Node2D) -> void:
 	else:
 		var middle := _picker_middle()
 		Wood.slip(canvas, Rect2(middle - Vector2(172, 126), Vector2(344, 272)), -0.012)
-		_text(canvas, middle - Vector2(0, 102), "Escolha a cor", 24.0, INK_WOOD)
+		var asked := "Escolha a cor" if _notice.is_empty() else _notice
+		_text(canvas, middle - Vector2(0, 102), asked, _fit_size(asked, 24.0, 320.0, 15.0), INK_WOOD)
 	_draw_buttons(canvas)
 
 

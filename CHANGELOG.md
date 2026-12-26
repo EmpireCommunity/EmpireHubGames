@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Teclado no truco, no Duno e na capote: setas passam pelas cartas, pelo monte e pelos botões; Enter faz o que o toque faz. Depois de a oferta mudar o primeiro Enter só mostra o foco, e numa pergunta ele espera uma seta.
+
 ### Changed
 
 - Capote: vidas em corações, feitas e apostadas num sinal (falta, certo e passou se distinguem pela forma), a ordem das cartas numa faixa e a mão ordenada da mais fraca para a mais forte.
