@@ -54,5 +54,10 @@ static func run(root: Window) -> PackedStringArray:
 			Ending.capped(250.0, 1.25, Vector2(960, 608)) == 250.0, "a computer's paper stops at 400 page px")
 	check.call(Ending.capped(900.0, 0.62, Vector2(620, 390)) == 900.0 and
 			Ending.capped(350.0, 1.0, Vector2(390, 652)) == 350.0, "a phone's paper is left alone")
+	# A tall table's room on a computer: the cap leaves the room alone, and the widest 16 letters still pass it.
+	ending.play("win", "WWWWWWWWWWWWWWWW venceu", Vector2(400, 200), {"room": 350.0, "motion": false})
+	var wide: float = ending._paper_size().x
+	check.call(wide > Ending.WIDEST and wide * ending._paper.scale.x <= Ending.WIDEST + 0.01,
+			"a long name stops at 400 page px: %f at %f" % [wide, ending._paper.scale.x])
 	table.free()
 	return failures

@@ -207,10 +207,13 @@ func _room() -> float:
 	return capped(_options.get("room", 340.0), global_scale.x / ratio, get_viewport_rect().size / ratio)
 
 
-## The letters shrink first, so the line under them keeps its size; words still too wide at the smallest shrink whole.
+## The letters shrink first, so the line under them keeps its size; words still past WIDEST at the smallest shrink
+## whole on a computer, whatever room the table gave.
 func _fit() -> float:
-	var room := _room() # untouched where the cap does not bite: the letters' rounding may run a hair over it
-	return 1.0 if room == _options.get("room", 340.0) else minf(1.0, room / _paper_size().x)
+	var ratio := DisplayServer.screen_get_scale()
+	if not computer(get_viewport_rect().size / ratio):
+		return 1.0
+	return minf(1.0, WIDEST * ratio / (_paper_size().x * global_scale.x))
 
 
 # --- drawing ------------------------------------------------------------------
