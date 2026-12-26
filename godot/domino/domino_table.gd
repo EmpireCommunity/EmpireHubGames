@@ -1359,6 +1359,7 @@ func _key_give_up() -> void:
 		return # laying the table again would cut a deal or a flight
 	if _selected >= 0:
 		_keyboard._focus = _selected # the ends go; the mark stays with the tile
+		_keyboard._from = _selected # Esc restores this tile after the refresh
 	_press = {} # a finger's press does not outlive the choice it was made on
 	_selected = -1
 	_refresh(not _reduced)
@@ -1368,7 +1369,7 @@ func _key_give_up() -> void:
 ## is put away, and the next key only shows where it is now.
 func _key_follow() -> void:
 	var offered := _key_targets().map(func(target: Dictionary) -> int: return target["id"])
-	if not offered.is_empty() and not offered.has(_keyboard._focus):
+	if not offered.has(_keyboard._focus):
 		_keyboard.dismiss()
 	_keyboard.sync()
 

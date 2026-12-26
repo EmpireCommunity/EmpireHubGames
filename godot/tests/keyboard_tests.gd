@@ -12,6 +12,8 @@ static func run(runner: SceneTree, check: Callable) -> void:
 	_checkers(runner.root, check)
 	_chess(runner.root, check)
 	_domino(runner.root, check)
+	_domino_pointer_escape(runner.root, check)
+	_domino_draw_again(runner.root, check)
 	_nothing_to_focus(runner.root, check)
 
 
@@ -403,4 +405,52 @@ static func _domino(root: Node, check: Callable) -> void:
 	_key(table, KEY_ENTER)
 	_key(table, KEY_ENTER)
 	check.call(sent.back() == {"type": "pass"}, "Enter passes: %s" % str(sent))
+	table.queue_free()
+
+
+
+static func _domino_pointer_escape(root: Node, check: Callable) -> void:
+	var sent: Array = []
+	var table := _seated(root, "domino", sent)
+	var first := [6, 1]
+	var second := [6, 2]
+	var legal := []
+	for tile in [first, second]:
+		for end in ["left", "right"]:
+			legal.append({"type": "play", "tile": tile, "end": end})
+	table.apply_update(_domino_update(1, [first, second], [[6, 6]], legal))
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+
+	var second_key: int = table.Model.key(second)
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.position = table.to_global(table._hits[second_key].get_center())
+	tap.pressed = true
+	table._unhandled_input(tap)
+	tap.pressed = false
+	table._unhandled_input(tap)
+	var pointer_selected: bool = table._selected == second_key
+	_key(table, KEY_UP)
+	_key(table, KEY_ESCAPE)
+	check.call(pointer_selected and table._selected == -1 and table._keyboard.visible
+			and table._keyboard._focus == second_key and sent.is_empty(), "domino: Esc restores the pointer-selected tile")
+	table.queue_free()
+
+
+static func _domino_draw_again(root: Node, check: Callable) -> void:
+	var sent: Array = []
+	var table := _seated(root, "domino", sent)
+	var stuck := [[3, 3], [1, 2]]
+	var draw := {"type": "draw"}
+	table.apply_update(_domino_update(1, stuck, [[6, 6]], [draw]))
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+	table.apply_update(_domino_update(2, stuck + [[4, 5]], [[6, 6]], [draw], 2))
+	var hidden: bool = not table._keyboard.visible
+	_key(table, KEY_ENTER)
+	var showed: bool = table._keyboard.visible and sent == [draw]
+	_key(table, KEY_ENTER)
+	check.call(hidden and showed and sent == [draw, draw],
+			"domino: a second buy takes one Enter to show and one to draw")
 	table.queue_free()

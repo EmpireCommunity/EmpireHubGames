@@ -14,6 +14,8 @@
 
 ### Fixed
 
+- Dominó: Esc volta à pedra selecionada por toque ou clique. Depois de comprar uma pedra que não encaixa, Enter mostra o foco e o próximo Enter compra de novo.
+
 - Duno: a marca do teclado no monte deixa a contagem de cartas legível.
 - Capote: a marca do teclado nos palpites deixa a instrução legível em telas estreitas.
 
