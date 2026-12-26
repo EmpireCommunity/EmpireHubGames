@@ -2,12 +2,22 @@
 
 ## [Unreleased]
 
+### Added
+
+- Dominó pelo teclado, em partida individual e de duplas: as pedras com jogada, as duas pontas, o monte, "Passar" e a folha do resultado. Enter faz o mesmo que o toque, e a marca do foco nunca salta sozinha para outra jogada.
+- Teclado no truco, no Duno e na capote: setas passam pelas cartas, pelo monte e pelos botões; Enter faz o que o toque faz. Depois de a oferta mudar o primeiro Enter só mostra o foco, e numa pergunta ele espera uma seta.
+
 ### Changed
 
 - Capote: vidas em corações, feitas e apostadas num sinal (falta, certo e passou se distinguem pela forma), a ordem das cartas numa faixa e a mão ordenada da mais fraca para a mais forte.
 - Capote: cada mudança fica marcada por um instante; com movimento reduzido a última vaza não some antes de ser lida.
 
 ### Fixed
+
+- Dominó: Esc volta à pedra selecionada por toque ou clique. Depois de comprar uma pedra que não encaixa, Enter mostra o foco e o próximo Enter compra de novo.
+
+- Duno: a marca do teclado no monte deixa a contagem de cartas legível.
+- Capote: a marca do teclado nos palpites deixa a instrução legível em telas estreitas.
 
 - Fim de partida no computador: o papel do resultado não passa de 400 px de largura, fica perto do meio e assim atrás da janela do hub. No celular nada muda.
 

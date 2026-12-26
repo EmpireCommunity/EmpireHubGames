@@ -187,6 +187,7 @@ func apply_rejected(message: Dictionary) -> void:
 	_refresh(not _reduced)
 	if not _reduced and _nodes.has(card) and _rests.has(card):
 		_shake(_nodes[card], _rests[card], MOVE)
+	_keyboard.sync()
 
 
 func apply_result(message: Dictionary) -> void:
@@ -603,6 +604,31 @@ func _send(move: Dictionary) -> void:
 	_pending_seq = _seq
 	_emit_intent(move)
 	_refresh(not _reduced)
+
+
+# --- keyboard -----------------------------------------------------------------
+
+func _key_cards() -> Array:
+	var size := CardView.size_of(_metrics["hand_card"])
+	return range(_hits.size()).map(func(i: int) -> Dictionary:
+		return {"id": i, "rect": Rect2(_rests[_hits[i]["card"]] - size / 2.0, size)})
+
+
+## The single row of bids sits close to the sentence on a small table.
+func _key_targets() -> Array:
+	var targets := super()
+	if _metrics != WIDE:
+		for target: Dictionary in targets:
+			if target["id"] is String:
+				var rect: Rect2 = target["rect"]
+				target["rect"] = rect.grow_individual(0.0, -10.0, 0.0, 0.0)
+	return targets
+
+
+## A bid starts on the lowest the server offers.
+func _key_question() -> String:
+	var offer := _offer()
+	return "" if offer.is_empty() or offer["bids"].is_empty() else "bid%d" % offer["bids"][0]
 
 
 # --- drawing ------------------------------------------------------------------

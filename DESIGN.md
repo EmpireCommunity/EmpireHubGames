@@ -202,7 +202,7 @@ O mudo cala tudo e não muda a imagem: nenhuma informação está só no som.
 
 ### Keyboard
 
-`shared/keyboard.gd`. **O ludo e as damas já usam; as outras mesas entram uma a uma.** A sinuca mantém as teclas dela.
+`shared/keyboard.gd`. **O ludo, as damas, o xadrez, o truco, o Duno, a capote e o dominó já usam.** A sinuca mantém as teclas dela.
 
 Esquerda e direita passam por tudo o que o servidor oferece, na ordem de leitura; cima e baixo vão ao mais próximo. Nunca param em
 casa vazia. Enter ou espaço escolhe e confirma; Esc desiste da escolha. Tab sai do jogo.
@@ -213,9 +213,17 @@ casa vazia. Enter ou espaço escolhe e confirma; Esc desiste da escolha. Tab sai
 - **Quando aparece:** só depois da primeira tecla, que mostra o foco e não confirma nada. Um toque a esconde. Some quando nada é
   oferecido.
 - **Movimento:** desliza até o próximo alvo em 120 ms. Com movimento reduzido, muda de lugar na hora. Não pisca e não tem som.
+- **Nas cartas:** a ordem é a mão da esquerda para a direita, o monte e os blocos; esquerda e direita seguem essa ordem. Numa mão
+  apertada do Duno o foco cerca a parte visível da carta. Enter faz o que o toque faz, com as mesmas confirmações. Depois de a
+  oferta mudar, o primeiro Enter só mostra ("Enter de novo confirma"); numa pergunta (truco, mão de onze, cor, palpite) ele só
+  responde depois de uma seta ("Escolha com as setas"), e o foco começa no que custa menos: correr, voltar, o menor palpite. As
+  palavras vão no lugar da frase do papel.
 - **Palavras,** num papel, na primeira tecla de cada partida, por 4 s: "Setas escolhem, Enter joga, Esc desiste". Com uma peça já
   escolhida nas damas: "Enter confirma, Esc desiste". No dado do ludo: "Enter joga o dado". Se a regra obriga a capturar, as
   damas dizem isso, porque o foco pula as outras peças.
+- **No dominó:** pedras com jogada, monte, "Passar" e a folha do resultado. Enter é um toque. Escolhida a pedra que encaixa nas
+  duas pontas, o foco fica nela e as setas levam às pontas. Se o alvo em foco deixa de ser oferecido, a marca some, e a tecla
+  seguinte só mostra onde ela está. O papel das teclas fica acima da mão.
 
 ### Shared and own
 
