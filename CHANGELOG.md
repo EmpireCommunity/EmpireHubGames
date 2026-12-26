@@ -9,6 +9,8 @@
 
 ### Fixed
 
+- Fim de partida no computador: o papel do resultado não passa de 400 px de largura, fica perto do meio e assim atrás da janela do hub. No celular nada muda.
+
 - Pool: a ball that drops during a long frame is still heard, and a key later than any shot is ignored.
 - Bordas serrilhadas em coisas inclinadas (fichas de papel, cartas, cartas viradas na mesa, taco, sinais do Ludo).
 - Sinuca: o taco de quem joga em seguida só aparece depois que a bola tirada pela falta saiu da mesa.

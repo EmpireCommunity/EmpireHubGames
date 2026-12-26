@@ -38,7 +38,10 @@ static func run(root: Window) -> PackedStringArray:
 		check.call(not ending.is_running() and heard.count(moment) == 1 and heard[0] == moment and
 				heard.has("call") and heard.has("knock") == (moment == "win"), moment + " rests, and each part sounded once")
 		var last := [ending._paper.position, ending._paper.rotation, ending._paper.scale, other.position]
-		check.call(last[0] == Vector2(400, 200) and last[2].is_equal_approx(Vector2.ONE), moment + " leaves the paper in place")
+		# The test window is a computer's: a spot far above the middle is brought within reach of it.
+		var reach := root.get_visible_rect().size.y / 2.0 - Ending.REACH
+		check.call(last[0] == ending._spot() and is_equal_approx(last[0].y, maxf(200.0, reach)) and
+				last[2].is_equal_approx(Vector2.ONE), moment + " leaves the paper in place, within reach of the middle")
 		check.call(piece.position == Vector2(300, 80) and piece.scale.is_equal_approx(Vector2.ONE), moment + " leaves the piece in place")
 		ending.stop()
 		check.call(other.position == Vector2(340, 80) and not ending._paper.visible, moment + " leaves nothing when stopped")
@@ -47,5 +50,14 @@ static func run(root: Window) -> PackedStringArray:
 		ending.play(moment, "Bia venceu", Vector2(400, 200), options)
 		check.call(not ending.is_running() and heard == [moment] and last == [ending._paper.position, ending._paper.rotation,
 				ending._paper.scale, other.position], moment + " with reduced motion is the last frame at once")
+	check.call(is_equal_approx(Ending.capped(900.0, 1.25, Vector2(960, 608)), 320.0) and
+			Ending.capped(250.0, 1.25, Vector2(960, 608)) == 250.0, "a computer's paper stops at 400 page px")
+	check.call(Ending.capped(900.0, 0.62, Vector2(620, 390)) == 900.0 and
+			Ending.capped(350.0, 1.0, Vector2(390, 652)) == 350.0, "a phone's paper is left alone")
+	# A tall table's room on a computer: the cap leaves the room alone, and the widest 16 letters still pass it.
+	ending.play("win", "WWWWWWWWWWWWWWWW venceu", Vector2(400, 200), {"room": 350.0, "motion": false})
+	var wide: float = ending._paper_size().x
+	check.call(wide > Ending.WIDEST and wide * ending._paper.scale.x <= Ending.WIDEST + 0.01,
+			"a long name stops at 400 page px: %f at %f" % [wide, ending._paper.scale.x])
 	table.free()
 	return failures

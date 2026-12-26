@@ -28,6 +28,10 @@ const CUES := {"win": [[BLOW, "win"], [0.66, "call"], [STAMPED, "knock"]], "loss
 		"tie": [[BLOW, "tie"], [0.50, "call"]]}
 const PUFFS := 18
 const SEAL := 58.0 # units across, and the room it takes on the winner's paper
+## In page pixels. On a computer the paper stays behind the hub's result window, which is 440 wide at any size.
+const WIDEST := 400.0
+const PHONE := 500.0 # a canvas with a side up to this is a phone, upright or sideways: its paper is left as it was
+const REACH := 100.0 # how far above or below the middle it may lie on a computer: the window is over the middle
 
 var _moment := "" # "" while the match goes
 var _words := ""
@@ -167,14 +171,49 @@ func _pose_paper() -> void:
 	var p := _slows(_part(_age, THROWN[_moment], FLIGHT[_moment]))
 	var from := {"win": Vector2(-60, 190), "loss": Vector2(0, -210), "tie": Vector2.ZERO}
 	_paper.visible = p > 0.0
-	_paper.position = _at + from[_moment] * (1.0 - p)
+	_paper.position = _spot() + from[_moment] * (1.0 - p)
 	_paper.rotation = TILT[_moment] + (1.0 - p) * (-0.35 if _moment == "win" else 0.0)
 	var size := 1.0 + (1.0 - p) * (0.0 if _moment == "loss" else 0.25)
 	if _moment == "win": # the stamp pushes the paper into the wood and lets go
 		size -= 0.035 * sin(PI * _part(_age, STAMPED - 0.01, 0.14))
-	_paper.scale = Vector2.ONE * size
+	_paper.scale = Vector2.ONE * size * _fit()
 	if _moment == "win" and _age >= STAMPED - 0.1:
 		_paper.queue_redraw()
+
+
+static func computer(canvas: Vector2) -> bool:
+	return minf(canvas.x, canvas.y) > PHONE
+
+
+## The widest the paper may be, in design units: what the table gave, and on a computer no more than WIDEST.
+static func capped(room: float, page_per_unit: float, canvas: Vector2) -> float:
+	return minf(room, WIDEST / page_per_unit) if computer(canvas) else room
+
+
+## Where the paper lies: where the table asked, and on a computer within reach of the window over the middle.
+func _spot() -> Vector2:
+	var ratio := DisplayServer.screen_get_scale()
+	var canvas := get_viewport_rect().size
+	if not computer(canvas / ratio):
+		return _at
+	var unit := global_scale.x / ratio # page px in a unit of the table
+	var half := Vector2(maxf(0.0, WIDEST - _paper_size().x * _fit() * unit) / 2.0, REACH) / unit
+	var middle := to_local(canvas / 2.0)
+	return _at.clamp(middle - half, middle + half)
+
+
+func _room() -> float:
+	var ratio := DisplayServer.screen_get_scale()
+	return capped(_options.get("room", 340.0), global_scale.x / ratio, get_viewport_rect().size / ratio)
+
+
+## The letters shrink first, so the line under them keeps its size; words still past WIDEST at the smallest shrink
+## whole on a computer, whatever room the table gave.
+func _fit() -> float:
+	var ratio := DisplayServer.screen_get_scale()
+	if not computer(get_viewport_rect().size / ratio):
+		return 1.0
+	return minf(1.0, WIDEST * ratio / (_paper_size().x * global_scale.x))
 
 
 # --- drawing ------------------------------------------------------------------
@@ -187,7 +226,7 @@ func _draw() -> void:
 	if _rest.has(piece):
 		_dust(_rest[piece]["position"], _options.get("reach", Vector2(46, 64)), _age - BLOW, 1.0)
 	else: # nobody slapped anything: the paper itself comes down
-		_dust(_at, _paper_size() / 2.0, _age - THROWN["win"] - 0.2, 0.7)
+		_dust(_spot(), _paper_size() * _fit() / 2.0, _age - THROWN["win"] - 0.2, 0.7)
 
 
 func _dust(at: Vector2, reach: Vector2, age: float, much: float) -> void:
@@ -209,7 +248,7 @@ func _seal_room() -> float:
 
 
 func _letter_size() -> int:
-	var room: float = _options.get("room", 340.0) - 44.0 - _seal_room()
+	var room := _room() - 44.0 - _seal_room()
 	var wide := Wood.HEAVY.get_string_size(_words, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x
 	return clampi(floori(56.0 * room / maxf(wide, 1.0)), 24, 56)
 
