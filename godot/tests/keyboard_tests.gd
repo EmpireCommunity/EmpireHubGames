@@ -284,6 +284,8 @@ static func _discard(root: SceneTree, check: Callable) -> void:
 	_key(table, KEY_RIGHT)
 	_key(table, KEY_RIGHT)
 	check.call(table._keyboard._focus == -1, "duno: the pile comes after the hand: %s" % str(table._keyboard._focus))
+	var mark_bottom: float = table._keyboard.position.y + table._keyboard._side.y / 2.0 + table.Keyboard.AWAY + 3.0
+	check.call(mark_bottom < table._pile_rect().end.y, "duno: the pile focus brackets clear the count label")
 	_key(table, KEY_ENTER)
 	check.call(sent.back() == {"type": "draw"}, "duno: the pile draws: %s" % str(sent))
 	table.apply_update(root._truco_update(3, root._discard_view({"turn": 1}),

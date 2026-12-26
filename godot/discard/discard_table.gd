@@ -665,7 +665,9 @@ func _key_cards() -> Array:
 				seen.end.x = above.position.x
 		targets.append({"id": index, "rect": seen})
 	if offer["draw"]:
-		targets.append({"id": -1, "rect": _pile_rect()})
+		var pile := _pile_rect()
+		pile.end.y -= 14.0 # clear the paper that overlaps the bottom of the pile
+		targets.append({"id": -1, "rect": pile})
 	return targets
 
 

@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Duno: a marca do teclado no monte deixa a contagem de cartas legível.
+
 - Fim de partida no computador: o papel do resultado não passa de 400 px de largura, fica perto do meio e assim atrás da janela do hub. No celular nada muda.
 
 - Pool: a ball that drops during a long frame is still heard, and a key later than any shot is ignored.
