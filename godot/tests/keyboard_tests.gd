@@ -11,6 +11,7 @@ static func run(runner: SceneTree, check: Callable) -> void:
 	_ludo(runner.root, check)
 	_checkers(runner.root, check)
 	_chess(runner.root, check)
+	_domino(runner.root, check)
 	_nothing_to_focus(runner.root, check)
 
 
@@ -326,4 +327,80 @@ static func _capote(root: SceneTree, check: Callable) -> void:
 	check.call(sent.back() == {"type": "play", "card": expected}, "capote: the card in focus is played: %s" % str(sent))
 	table.apply_update(root._capote_update(3, "play", [0, 1, 2], 1, {"bids": [], "play": []}))
 	check.call(_ids(table).is_empty() and not table._keyboard.visible, "capote: nothing to focus out of turn")
+	table.queue_free()
+
+
+static func _domino_update(seq: int, hand: Array, chain: Array, legal: Array, boneyard := 3) -> Dictionary:
+	return {"v": 1, "type": "update", "seq": seq, "events": [], "animate": false,
+			"view": {"mode": "draw", "round": 1, "chain": chain, "boneyard": boneyard, "teams": [],
+					"players": [{"seat": 0, "tiles": hand.size(), "out": false}, {"seat": 1, "tiles": 7, "out": false}]},
+			"secret": {"seq": seq, "view": {"hand": hand}, "legal": legal}}
+
+
+static func _domino(root: Node, check: Callable) -> void:
+	var sent: Array = []
+	var table := _seated(root, "domino", sent)
+	var ids := func() -> Array:
+		return table._key_targets().map(func(target: Dictionary) -> int: return target["id"])
+	var hand := [[6, 1], [6, 2], [3, 3]]
+	var legal := [{"type": "play", "tile": [6, 1], "end": "left"}, {"type": "play", "tile": [6, 1], "end": "right"},
+			{"type": "play", "tile": [6, 2], "end": "left"}]
+	table.apply_update(_domino_update(1, hand, [[6, 6]], legal))
+	var both: int = table.Model.key([6, 1])
+	var one: int = table.Model.key([6, 2])
+	check.call(ids.call() == [both, one], "only the tiles that have a play: %s" % str(ids.call()))
+
+	# A tile that fits both ends: chosen, then an end; Esc lets it go, a held key does nothing.
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+	check.call(ids.call() == [both, one, table.KEY_LEFT_END, table.KEY_RIGHT_END] and sent.is_empty(),
+			"the two ends are offered, nothing is sent: %s %s" % [ids.call(), sent])
+	_key(table, KEY_UP)
+	_key(table, KEY_ESCAPE)
+	check.call(table._selected == -1 and table._keyboard.visible and table._keyboard._focus == both,
+			"Esc keeps the mark on the tile: %s %s" % [table._selected, table._keyboard._focus])
+	for end: int in [table.KEY_LEFT_END, table.KEY_RIGHT_END]:
+		sent.clear()
+		table.apply_update(_domino_update(2 - end, hand, [[6, 6]], legal))
+		table._keyboard._shown = true
+		table._keyboard._focus = both
+		_key(table, KEY_ENTER)
+		table._keyboard._focus = end
+		var held := InputEventKey.new()
+		held.keycode = KEY_ENTER
+		held.pressed = true
+		held.echo = true
+		table._unhandled_input(held)
+		_key(table, KEY_ENTER)
+		_key(table, KEY_ENTER)
+		var side := "left" if end == table.KEY_LEFT_END else "right"
+		check.call(sent == [{"type": "play", "tile": [6, 1], "end": side}], "one play on the %s end: %s" % [side, sent])
+
+	# Enter and a tap send the same.
+	sent.clear()
+	table.apply_update(_domino_update(5, hand, [[6, 6]], legal))
+	var at: Vector2 = table._hits[one].get_center()
+	table._press_at(at)
+	table._release_at(at, false)
+	table.apply_update(_domino_update(6, hand, [[6, 6]], legal))
+	table._keyboard._shown = true
+	table._keyboard._focus = one
+	_key(table, KEY_ENTER)
+	check.call(sent.size() == 2 and sent[0] == sent[1], "Enter sends what the tap sends: %s" % str(sent))
+
+	# The offer changes under the focus: the pile goes, a tile comes, and the next Enter only shows it.
+	sent.clear()
+	var stuck := [[3, 3], [1, 2]]
+	table.apply_update(_domino_update(7, stuck, [[6, 6]], [{"type": "draw"}]))
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+	check.call(sent == [{"type": "draw"}], "Enter draws from the pile: %s" % str(sent))
+	table.apply_update(_domino_update(8, stuck + [[6, 5]], [[6, 6]], [{"type": "play", "tile": [6, 5], "end": "left"}], 2))
+	check.call(not table._keyboard.visible, "the mark does not move by itself onto the drawn tile")
+	_key(table, KEY_ENTER)
+	check.call(table._keyboard.visible and sent.size() == 1, "the next Enter only shows: %s" % str(sent))
+	table.apply_update(_domino_update(9, stuck, [[6, 6]], [{"type": "pass"}], 0))
+	_key(table, KEY_ENTER)
+	_key(table, KEY_ENTER)
+	check.call(sent.back() == {"type": "pass"}, "Enter passes: %s" % str(sent))
 	table.queue_free()

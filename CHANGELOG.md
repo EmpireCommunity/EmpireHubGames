@@ -4,6 +4,7 @@
 
 ### Added
 
+- Dominó pelo teclado, em partida individual e de duplas: as pedras com jogada, as duas pontas, o monte, "Passar" e a folha do resultado. Enter faz o mesmo que o toque, e a marca do foco nunca salta sozinha para outra jogada.
 - Teclado no truco, no Duno e na capote: setas passam pelas cartas, pelo monte e pelos botões; Enter faz o que o toque faz. Depois de a oferta mudar o primeiro Enter só mostra o foco, e numa pergunta ele espera uma seta.
 
 ### Changed
