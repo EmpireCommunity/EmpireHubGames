@@ -307,11 +307,14 @@ static func _discard(root: SceneTree, check: Callable) -> void:
 static func _capote(root: SceneTree, check: Callable) -> void:
 	var sent: Array = []
 	var table := _seated(root.root, "capote", sent)
+	table._metrics = table.TALL
 	table.apply_update(root._capote_update(1, "bid", [], null, {"bids": [0, 1, 3], "play": []}))
 	check.call(_ids(table) == ["bid0", "bid1", "bid3"], "capote: the targets are the bids offered: %s" % str(_ids(table)))
 	_key(table, KEY_ENTER)
 	_key(table, KEY_ENTER)
 	check.call(sent.is_empty(), "capote: Enter alone bids nothing")
+	var mark_top: float = table._keyboard.position.y - table._keyboard._side.y / 2.0 - table.Keyboard.AWAY - 3.0
+	check.call(mark_top > table._sheet_box().position.y + 36.0, "capote: the bid focus clears the phone instructions")
 	_key(table, KEY_RIGHT)
 	_key(table, KEY_ENTER)
 	check.call(sent == [{"type": "bid", "tricks": 1}], "capote: the bid is sent: %s" % str(sent))

@@ -14,6 +14,7 @@
 ### Fixed
 
 - Duno: a marca do teclado no monte deixa a contagem de cartas legível.
+- Capote: a marca do teclado nos palpites deixa a instrução legível em telas estreitas.
 
 - Fim de partida no computador: o papel do resultado não passa de 400 px de largura, fica perto do meio e assim atrás da janela do hub. No celular nada muda.
 

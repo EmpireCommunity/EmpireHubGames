@@ -614,6 +614,17 @@ func _key_cards() -> Array:
 		return {"id": i, "rect": Rect2(_rests[_hits[i]["card"]] - size / 2.0, size)})
 
 
+## The single row of bids sits close to the sentence on a small table.
+func _key_targets() -> Array:
+	var targets := super()
+	if _metrics != WIDE:
+		for target: Dictionary in targets:
+			if target["id"] is String:
+				var rect: Rect2 = target["rect"]
+				target["rect"] = rect.grow_individual(0.0, -10.0, 0.0, 0.0)
+	return targets
+
+
 ## A bid starts on the lowest the server offers.
 func _key_question() -> String:
 	var offer := _offer()
