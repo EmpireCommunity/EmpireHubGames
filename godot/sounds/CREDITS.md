@@ -6,5 +6,5 @@ Nenhum kit exportado exige atribuicao.
 
 ## Sons próprios (`own/`)
 
-Gravações nossas, feitas com um gerador: ferramenta Sound do Codex (OpenAI), em 26/12/2026. OpenAI, output assigned to
-us. Cortadas, em mono e niveladas por nós.
+Sons gerados por nós com a ferramenta Sound do Codex (OpenAI), em 26/12/2026, e depois cortados, passados para mono e
+nivelados. Pelos termos da OpenAI, o resultado é nosso.

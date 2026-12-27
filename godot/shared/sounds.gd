@@ -43,7 +43,7 @@ const STREAMS := {
 		[preload("res://sounds/impactWood_medium_001.ogg"), -6.5],
 	],
 	"dice": [[preload("res://sounds/dice-throw-1.ogg"), -1.1], [preload("res://sounds/dice-throw-3.ogg"), -3.2]],
-	"strike": [[preload("res://sounds/impactWood_light_000.ogg"), -3.9]],
+	"strike": [[preload("res://sounds/impactWood_light_000.ogg"), -9.9]], # under strike.hard, whose files are quiet
 	"strike.hard": [
 		[preload("res://sounds/own/cue_hard_1.ogg"), 0.0],
 		[preload("res://sounds/own/cue_hard_2.ogg"), 0.0],
