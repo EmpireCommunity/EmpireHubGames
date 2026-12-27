@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Refreshes godot/sounds from EmpireAssets: exports the five kits with the library's own tool and copies,
-# unedited, only the files the tables play (all the sounds stay under 700 KB; the .pck budget is 2 MiB).
+# unedited, only the files the tables play (the .pck budget is 2 MiB).
 set -euo pipefail
 
 library="${1:?usage: tools/sounds.sh <EmpireAssets checkout>}"
@@ -9,7 +9,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 python3 -B "$library/tools/export.py" "$tmp" --formats ogg \
-  --include audio/sfx/kenney/casino-audio --include audio/sfx/kenney/impact-sounds --include audio/sfx/kenney/rpg-audio --include audio/sfx/kenney/rpg-audio \
+  --include audio/sfx/kenney/casino-audio --include audio/sfx/kenney/impact-sounds --include audio/sfx/kenney/rpg-audio \
   --include audio/ui/kenney/interface-sounds --include audio/music/kenney/music-jingles
 
 mkdir -p "$dest"
@@ -31,11 +31,9 @@ for file in \
   sfx/kenney/casino-audio/audio/dice-throw-3.ogg \
   sfx/kenney/impact-sounds/audio/impactGeneric_light_000.ogg \
   sfx/kenney/impact-sounds/audio/impactGeneric_light_001.ogg \
-  sfx/kenney/impact-sounds/audio/impactSoft_medium_000.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_heavy_000.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_heavy_001.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_light_000.ogg \
-  sfx/kenney/impact-sounds/audio/impactWood_light_001.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_medium_000.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_medium_001.ogg \
   sfx/kenney/rpg-audio/audio/bookPlace1.ogg \
@@ -52,3 +50,5 @@ cp "$kits/sfx/kenney/impact-sounds/License.txt" "$dest/License-impact-sounds.txt
 cp "$kits/ui/kenney/interface-sounds/License.txt" "$dest/License-interface-sounds.txt"
 cp "$kits/music/kenney/music-jingles/License.txt" "$dest/License-music-jingles.txt"
 cp "$tmp/CREDITS.md" "$tmp/assets.lock.json" "$dest/"
+# Our own takes (own/) are not in the library: they stay, and keep their credit.
+[ ! -f "$dest/own/CREDITS.md" ] || { echo; cat "$dest/own/CREDITS.md"; } >>"$dest/CREDITS.md"

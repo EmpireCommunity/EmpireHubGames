@@ -37,6 +37,7 @@ const RESPOT_SECONDS := 0.35 # a ball put back fades in where it goes
 # The rules give the next player this much more time (REMOVAL_MS in rules.ts): change both together.
 const MARK_SECONDS := 0.6 # the ring says which ball a foul takes off
 const CARRY_SECONDS := 0.7 # then it is lifted to its strip, or fades with reduced motion
+const ROLL_AFTER := 0.15 # seconds from a pot to the roll
 const KEY_STEP := 10.0 # sim units a press of an arrow moves the cue ball in hand
 const KEY_SPIN := 0.1
 const PULSE_MS := 2000
@@ -539,13 +540,13 @@ func _start_play(shot: Dictionary, mine: bool) -> void:
 	var blow := STRIKE_MS / 1000.0
 	if _play["cue"]:
 		_sounds.play("strike", blow, maxf(_play["power"], 0.3))
-	for entry in ShotSounds.of(tracks):
+	for entry in ShotSounds.of(tracks, _before.get("breaking", false)):
 		if entry["sound"] == "pocket":
 			continue # a dropped ball is a capture, heard with its ring
 		_sounds.play(entry["sound"], blow + entry["at"] / 1000.0, entry["strength"])
 	if tracks.has(0) and tracks[0]["pocket"] >= 0: # no ring rings for the cue ball
 		var keys: PackedVector3Array = tracks[0]["keys"]
-		_sounds.play("pocket", blow + keys[keys.size() - 1].x / 1000.0)
+		_fall(blow + keys[keys.size() - 1].x / 1000.0)
 
 
 func _move_balls(at: float) -> void:
@@ -583,7 +584,13 @@ func _pocket_at(pocket: int) -> Vector2:
 
 ## A dropped ball is heard falling into its pocket.
 func _ring(_n: int, _pocket: int) -> void:
-	_sounds.play("pocket")
+	_fall()
+
+
+## The drop, then the ball rolling away under the table.
+func _fall(delay := 0.0) -> void:
+	_sounds.play("pocket", delay)
+	_sounds.play("pocket_roll", delay + ROLL_AFTER)
 
 
 ## The node of the ball a foul took off, taken out of the table's own; null when there is none to show.

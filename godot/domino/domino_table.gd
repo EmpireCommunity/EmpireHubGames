@@ -258,9 +258,10 @@ func _sound_events(events: Array[Dictionary], landing: float, opening: float, go
 	for event in events:
 		match event["type"]:
 			"play":
-				_sounds.play("tile", landing)
+				var double: bool = event["tile"][0] == event["tile"][1]
+				_sounds.play("double" if double else "tile", landing)
 			"draw":
-				_sounds.play("draw", MOVE * mini(draws, 3))
+				_sounds.play("draw", MOVE * mini(draws, 3), 1.0, "domino")
 				draws += 1
 			"pass":
 				_sounds.play("knock")
@@ -305,7 +306,7 @@ func _deal(round_id: int, view: Dictionary, secret: Dictionary, events: Array[Di
 	var new_hand: bool = not _view.is_empty() and _is_new_hand(view)
 	var deals: bool = live and not _reduced and _is_new_hand(view)
 	if live and _reduced and _is_new_hand(view):
-		_sounds.play("deal")
+		_sounds.play("deal", 0.0, 1.0, "domino")
 	_closing = false
 	_note = ""
 	if new_hand:
@@ -363,7 +364,7 @@ func _deal_in() -> void:
 		tween.tween_callback(node.show)
 		tween.tween_property(node, "position", rest, Wood.DEAL_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		if i % 3 == 0:
-			_sounds.play("deal", each * i)
+			_sounds.play("deal", each * i, 1.0, "domino")
 
 
 ## Without this a long evening keeps a texture for every face, turn and size ever shown. A tile that is about to
