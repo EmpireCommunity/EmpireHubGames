@@ -221,12 +221,13 @@ func _sound_move(move: Dictionary, duration: float, arrived: bool, crowned: bool
 	var step := minf(MOVE, PATH_MAX / steps)
 	var lead := 0.0 if arrived or move["captured"].is_empty() else TAKE_LEAD
 	var moving := duration > 0.0 and not arrived
-	_sounds.play("piece", lead + steps * step if moving else 0.0)
+	_sounds.play("man_move", lead + steps * step if moving else 0.0)
 	for i in move["captured"].size():
-		_sounds.play("capture", (lead + mini(i + 1, steps) * step if moving else 0.0) if duration > 0.0 else 0.0)
+		var landing := lead + mini(i + 1, steps) * step if moving else 0.0
+		_sounds.play("man_take" if i == 0 else "man_chain", landing if duration > 0.0 else 0.0)
 	# The move that ends the match leaves the end to speak alone.
 	if crowned and not _turn_seats.is_empty():
-		_sounds.play("call", duration + 0.05)
+		_sounds.play("crown", duration + 0.05)
 
 
 ## Whether this move turns a man into a king, seen on the board still shown.

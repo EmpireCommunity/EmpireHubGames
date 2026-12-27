@@ -11,7 +11,7 @@ const SPARE_MS := 100.0 # a shot's stated length may pass its last key by this m
 const LONGEST_MS := 20_000.0 # no shot of the server runs longer (maxMs in physics.ts)
 
 
-## {mode, balls: {n: Vector2 in sim units}, ball_in_hand: "" | "anywhere" | "kitchen" | "d",
+## {mode, breaking, balls: {n: Vector2 in sim units}, ball_in_hand: "" | "anywhere" | "kitchen" | "d",
 ##  groups: [{seat, group}], scores: [{seat, value}], fouls: [{seat, value}], ball_on: int or -1} or {}.
 static func view(value: Dictionary) -> Dictionary:
 	var mode: Variant = value.get("mode")
@@ -41,7 +41,8 @@ static func view(value: Dictionary) -> Dictionary:
 			groups.append({"seat": int(entry["seat"]), "group": entry["group"]})
 	var ball_on: Variant = value.get("ballOn")
 	return {
-		"mode": mode, "balls": balls, "ball_in_hand": "" if hand == null else hand, "groups": groups,
+		"mode": mode, "balls": balls, "breaking": value.get("breaking") == true,
+		"ball_in_hand": "" if hand == null else hand, "groups": groups,
 		"scores": _counts(value.get("scores"), "score"), "fouls": _counts(value.get("fouls"), "count"),
 		"ended": value["ended"] if value.get("ended") is String else "",
 		"ball_on": int(ball_on) if _is_ball(ball_on) else -1,

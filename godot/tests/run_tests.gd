@@ -1581,6 +1581,17 @@ func _test_shot_sounds() -> void:
 	_check(heard.map(func(entry: Dictionary) -> String: return entry["sound"]) == ["ball", "pocket", "rail"],
 			"a meeting on a sample's time, a pot and a rail, in time order")
 	_check(heard[0]["at"] == 200 and heard[0]["strength"] > 0.3, "the meeting is as loud as the faster ball")
+	var rack := {
+		0: track.call([[0, 500, 500], [200, 800, 500]]),
+		1: track.call([[200, 876, 500], [300, 1100, 500], [400, 1100, 500]]),
+		2: track.call([[260, 952, 500], [300, 1100, 560], [400, 1100, 560]]),
+		3: track.call([[300, 1176, 500], [500, 1500, 500]]),
+	}
+	var sounds_of := func(entry: Dictionary) -> String: return entry["sound"]
+	var broken := ShotSounds.of(rack, true).map(sounds_of)
+	_check(broken.count("break") == 1 and broken[0] == "break",
+			"a full rack's first contact breaks once: %s" % str(broken))
+	_check(not ShotSounds.of(rack).map(sounds_of).has("break"), "no break once the rack is open")
 	var rolling := ShotSounds.of({
 		4: track.call([[0, 300, 500], [100, 400, 500], [200, 500, 500]]),
 		5: track.call([[0, 376, 500], [100, 476, 500], [200, 576, 500]]),
@@ -1618,6 +1629,23 @@ func _test_sounds() -> void:
 	_check(not sounds._voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "muting stops a clip")
 	played.clear()
 	sounds.queue_free()
+
+	var rack: Node2D = load("res://pool/pool.tscn").instantiate()
+	root.add_child(rack)
+	rack._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	var full := {"mode": "bola-8", "breaking": true, "ballInHand": null, "scores": [], "fouls": [], "groups": [],
+			"balls": [{"n": 0, "x": 500, "y": 500}, {"n": 1, "x": 876, "y": 500}]}
+	var shot := {"v": 1, "type": "update", "seq": 1, "view": full, "events": [], "animate": false, "secret": null}
+	rack.apply_update(Messages.parse(JSON.stringify(shot)))
+	shot.merge({"seq": 2, "animate": true, "view": full.merged({"breaking": false}, true),
+			"events": [{"type": "shot", "seat": 0, "durationMs": 400, "tracks": [
+				{"n": 0, "keys": [[0, 500, 500], [200, 800, 500]], "pocket": null},
+				{"n": 1, "keys": [[200, 876, 500], [400, 1100, 500]], "pocket": null}]}]}, true)
+	rack.apply_update(Messages.parse(JSON.stringify(shot)))
+	await create_timer(1.0).timeout
+	_check(played.count("break") == 1 and not played.has("ball"), "the table breaks a full rack: %s" % str(played))
+	played.clear()
+	rack.queue_free()
 
 	var table: Node2D = load("res://pool/pool.tscn").instantiate()
 	root.add_child(table)
@@ -1659,8 +1687,12 @@ func _test_checkers_sounds() -> void:
 	table.apply_update(Messages.parse(JSON.stringify(update)))
 	_check(played.is_empty(), "nothing is heard while the piece is in the air")
 	await create_timer(1.0).timeout
-	_check(played.size() == 3 and played.has("piece") and played.has("capture") and played.back() == "call",
+	_check(played.size() == 3 and played.has("man_move") and played.has("man_take") and played.back() == "crown",
 			"landing and capture, then the crown: %s" % str(played))
+	played.clear()
+	table._sound_move({"path": [45, 27, 9, 27], "captured": [36, 18, 18]}, 0.0, false, false)
+	_check(played == ["man_move", "man_take", "man_chain", "man_chain"],
+			"a chain from the second jump: %s" % str(played))
 	table.queue_free()
 	await create_timer(0.3).timeout
 
@@ -1683,6 +1715,10 @@ func _test_domino_sounds() -> void:
 	_check(played.is_empty(), "the tile is not heard before it lands")
 	await create_timer(0.5).timeout
 	_check(played == ["tile"], "the tile is heard as it lands: %s" % str(played))
+	played.clear()
+	var double: Array[Dictionary] = [{"type": "play", "seat": 1, "tile": [6, 6], "end": "left"}]
+	table._sound_events(double, 0.0, 0.0, false)
+	_check(played == ["double"], "a double sounds as one: %s" % str(played))
 	table.queue_free()
 	await create_timer(0.3).timeout
 

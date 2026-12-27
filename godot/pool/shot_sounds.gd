@@ -12,10 +12,12 @@ const SLOW := 80.0 # sim units a second; anything slower is not heard
 const FULL := 2500.0 # the speed of a blow at full volume
 const GAP_MS := 40 # the same sound twice within this is one sound
 const MOST := 40
+const RACK_MS := 150 # the break's take already holds the clicks of the rack this long
 
 
-## tracks: ball number -> {keys, pocket}. Returns [{at: ms, sound, strength}] in time order.
-static func of(tracks: Dictionary) -> Array[Dictionary]:
+## tracks: ball number -> {keys, pocket}. Returns [{at: ms, sound, strength}] in time order. From a full rack
+## (breaking) the first meeting of balls is the "break".
+static func of(tracks: Dictionary, breaking := false) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var meetings := {} # ms -> [{at, speed, turned, first}]
 	for n: int in tracks:
@@ -57,6 +59,12 @@ static func of(tracks: Dictionary) -> Array[Dictionary]:
 		if entry["at"] - last.get(entry["sound"], -GAP_MS) >= GAP_MS and heard.size() < MOST:
 			last[entry["sound"]] = entry["at"]
 			heard.append(entry)
+	var first := heard.filter(func(entry: Dictionary) -> bool: return entry["sound"] == "ball")
+	if breaking and not first.is_empty():
+		var at: int = first[0]["at"]
+		first[0]["sound"] = "break"
+		heard = heard.filter(func(entry: Dictionary) -> bool:
+			return entry["sound"] != "ball" or entry["at"] >= at + RACK_MS)
 	return heard
 
 
