@@ -37,7 +37,7 @@ Nome, modos, como jogar, capa e licença vão em `games/<jogo>/game.ini`, com `c
 | `_on_rejected()` | Voltar o que foi movido (`_shake`) |
 
 - Texto e painéis: `_text` e `_panel`. Nome de jogador é entrada de usuário: desenhe como texto, nunca BBCode.
-- Som: `_sounds.play("nome", atraso)`, com os nomes de `shared/sounds.gd`, e só quando `message["animate"]`.
+- Som: `_sounds.play("nome", atraso)`, com os nomes de `shared/sounds.gd`, e só quando `message["animate"]`. Força e variante (tipo de jogada, direção) vão em `_sounds.play("nome", atraso, forca, "variante")`; gravações próprias entram na tabela como `nome.variante` ou `nome.hard`, sem código.
 - O projeto usa `low_processor_mode`: um quadro só é desenhado quando algo muda. Nada pode contar com um quadro por ciclo: anime com `Tween` ou chame `queue_redraw` a cada mudança.
 - O que não se mexe (tabuleiro, mesa) vai por `res://baked.gd`, que desenha uma vez numa textura e redesenha quando o tamanho muda.
 - Respeite `_reduced` (menos movimento) e teste as duas composições: 390×844 e 844×390 na tela.

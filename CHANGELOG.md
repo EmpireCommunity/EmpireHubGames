@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Sons: um som com várias gravações passa a tocar uma ao acaso, sem repetir a anterior, e já aceita gravações por força (fraca, média, forte) e por tipo de jogada ou direção. Os arquivos e volumes de hoje não mudaram.
 - Capote: vidas em corações, feitas e apostadas num sinal (falta, certo e passou se distinguem pela forma), a ordem das cartas numa faixa e a mão ordenada da mais fraca para a mais forte.
 - Capote: cada mudança fica marcada por um instante; com movimento reduzido a última vaza não some antes de ser lida.
 
