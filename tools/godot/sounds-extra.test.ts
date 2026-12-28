@@ -54,6 +54,13 @@ test("the files and their list go beside the pack", () => {
   assert.equal(readFileSync(join(web, "sounds.sha256"), "utf8").split("\n").length, entries.length + 1);
 });
 
+test("a row that cannot be read refuses, even with no file of its own", () => {
+  const good = `["a-0123456789abcdef.ogg", "${"0".repeat(64)}", 1, 0.0],`;
+  const source = (row: string) => `const EXTRA := {\n\t"k": [\n\t\t${good}\n\t\t${row}\n\t],\n}\n`;
+  assert.equal(table(source("# a comment")).length, 1);
+  assert.throws(() => table(source(good.replace("0.0]", "0.0, 1.5]"))), /cannot be read/);
+});
+
 test("no files and no table leaves no list", () => {
   const web = temporary();
   assert.equal(add([], folder, web), 0);

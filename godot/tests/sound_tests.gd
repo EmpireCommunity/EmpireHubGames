@@ -120,6 +120,13 @@ static func _crowding(root: Node, check: Callable) -> void:
 
 ## A take left out of the pack is added only from the very bytes its entry names.
 static func _extras(root: Node, check: Callable) -> void:
+	# The decoder that plays them measures them, the length included.
+	for key: String in Sounds.EXTRA:
+		for row: Array in Sounds.EXTRA[key]:
+			var bytes := FileAccess.get_file_as_bytes(
+					ProjectSettings.globalize_path("res://").path_join("../sounds-extra/" + str(row[0])))
+			check.call(Fetch._decoded(row, HTTPRequest.RESULT_SUCCESS, 200, bytes) != null, "accepted: " + str(row[0]))
+
 	var path := "../sounds-extra/" + str(Sounds.EXTRA["break"][0][0])
 	var good := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join(path))
 	var entry: Array = Sounds.EXTRA["break"][0]
@@ -174,6 +181,14 @@ static func _extras(root: Node, check: Callable) -> void:
 		tired.done(success, 404, PackedByteArray())
 	check.call(tired.asked.size() == Fetch.GIVE_UP_AFTER, "three failures in a row stop it, a bad name is never asked")
 
+	var slow := Fetch.new({"break": [entry, entry]})
+	root.add_child(slow)
+	slow.origin = "https://hub.example"
+	slow._drawn = true
+	slow.volume = 1.0
+	slow.done(HTTPRequest.RESULT_TIMEOUT, 0, PackedByteArray())
+	check.call(slow.asked.size() == 1, "nothing more is asked for after a timeout")
+
 	var here := Fetch.new()
 	root.add_child(here)
 	here._drawn = true
@@ -181,7 +196,7 @@ static func _extras(root: Node, check: Callable) -> void:
 	check.call(here.origin == "" and here.asked.is_empty(), "outside the web nothing is asked for")
 
 	sounds.volume = 0.0
-	for node: Node in [sounds, fetch, tired, here]:
+	for node: Node in [sounds, fetch, tired, slow, here]:
 		node.queue_free()
 	Sounds.live = Sounds.STREAMS.duplicate(true)
 

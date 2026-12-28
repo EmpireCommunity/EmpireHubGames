@@ -15,11 +15,14 @@ const LINE = /\[\s*"([^"]*)",\s*"([0-9a-f]{64})",\s*(\d+),\s*-?[\d.]+(?:,\s*\d+)
 
 export type Entry = { name: string; sha256: string; size: number };
 
-/** The files of EXTRA in shared/sounds.gd. A line that cannot be read leaves its file unlisted, which refuses. */
+/** The files of EXTRA in shared/sounds.gd. Every row must be read: one that cannot refuses the export. */
 export function table(source: string): Entry[] {
   const block = /^const EXTRA := \{\n([\s\S]*?)^\}/m.exec(source);
   if (!block) throw new Error("EXTRA not found in sounds.gd");
-  return [...block[1]!.matchAll(LINE)].map(([, name, sha256, size]) => ({ name: name!, sha256: sha256!, size: Number(size) }));
+  const rows = block[1]!.replace(/#.*$/gm, "");
+  // What is left once the rows are out may only be the keys and the closing of their lists.
+  if (rows.replace(LINE, "").replace(/"[\w.]+":\s*\[|[\s,\]]/g, "")) throw new Error("a row of EXTRA cannot be read");
+  return [...rows.matchAll(LINE)].map(([, name, sha256, size]) => ({ name: name!, sha256: sha256!, size: Number(size) }));
 }
 
 /** Length of an Ogg Vorbis file of one stream, from the last granule position and the rate. */

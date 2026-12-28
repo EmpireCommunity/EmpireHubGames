@@ -9,6 +9,7 @@ const PATH := "/godot/"
 const NAME := "^[a-z0-9_]+-[0-9a-f]{16,64}\\.ogg$"
 const TIMEOUT := 15.0
 const GIVE_UP_AFTER := 3 # failures in a row
+const MOST_SECONDS := 10.0 # the CI's cap, in tools/godot/sounds-extra.ts
 
 var origin := ""
 var volume := 0.0: # the hub's sfxVolume: nothing is asked for at zero
@@ -20,6 +21,7 @@ var _http: HTTPRequest
 var _drawn := false
 var _busy := false
 var _failed := 0
+var _removed := 0 # tables taken off the screen
 
 
 func _init(extra: Dictionary = Sounds.EXTRA) -> void:
@@ -47,11 +49,19 @@ func _ready() -> void:
 func table_drawn() -> void:
 	if _drawn:
 		return
+	var removed := _removed
 	# Two frames, as main.gd does for its sign: drawn in the first, shown by the second.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if removed != _removed:
+		return
 	_drawn = true
 	_next()
+
+
+## The table left before it was on screen: the next one starts the wait again.
+func table_removed() -> void:
+	_removed += 1
 
 
 func _next() -> void:
@@ -78,10 +88,14 @@ func done(result: int, code: int, body: PackedByteArray) -> void:
 		Sounds.add_take(asked[0], asked[1], stream)
 	else:
 		_failed += 1
+	# After a timeout the browser may still be receiving that file: nothing more is asked for.
+	if result == HTTPRequest.RESULT_TIMEOUT:
+		_failed = GIVE_UP_AFTER
 	_next()
 
 
-## null unless these are the very bytes of the entry and they give some sound. The hash comes first: the decoder
+## null unless these are the very bytes of the entry and they give some sound, no longer than the cap (Godot measures
+## the length too). The hash comes first: the decoder
 ## takes a cut or damaged file without complaint and plays silence.
 static func _decoded(entry: Array, result: int, code: int, body: PackedByteArray) -> AudioStream:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or body.size() != entry[2]:
@@ -92,4 +106,6 @@ static func _decoded(entry: Array, result: int, code: int, body: PackedByteArray
 	if hashing.finish().hex_encode() != entry[1]:
 		return null
 	var stream := AudioStreamOggVorbis.load_from_buffer(body)
-	return stream if stream and stream.get_length() > 0.0 else null
+	if stream == null or stream.get_length() <= 0.0 or stream.get_length() > MOST_SECONDS:
+		return null
+	return stream

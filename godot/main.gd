@@ -58,7 +58,7 @@ func _on_message(message: Dictionary) -> void:
 			_set_quality(message["light"])
 			if _game:
 				_game.apply_settings(message)
-				_fetch_sounds()
+			_fetch_sounds()
 		"update", "result": # the table lets a move on screen end before the next one
 			if _game:
 				_game.take(message)
@@ -95,6 +95,8 @@ func _load(game_id: String) -> void:
 		remove_child(_game)
 		_game.queue_free()
 		_game = null
+		if _sound_fetch:
+			_sound_fetch.table_removed()
 	_opening += 1
 	_held.clear()
 	_waiting = false
@@ -137,13 +139,16 @@ func _load(game_id: String) -> void:
 
 ## The takes left out of the pack come once a table has something to draw, and only while there is volume.
 func _fetch_sounds() -> void:
+	var volume: float = _settings.get("sfxVolume", 0.0)
+	if _sound_fetch: # it hears the volume with or without a table: one may be opening
+		_sound_fetch.volume = volume
 	if _game == null or _table.is_empty():
 		return
 	if _sound_fetch == null:
 		# load, not preload: it brings the sounds into memory, which the first screen does without.
 		_sound_fetch = load("res://shared/sound_fetch.gd").new()
 		add_child(_sound_fetch)
-	_sound_fetch.volume = _settings.get("sfxVolume", 0.0)
+		_sound_fetch.volume = volume
 	_sound_fetch.table_drawn()
 
 
