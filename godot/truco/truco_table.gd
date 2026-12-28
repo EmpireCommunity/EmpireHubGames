@@ -7,7 +7,7 @@ const Model := preload("res://truco/model.gd")
 # so nothing of a person is drawn here. The manilha's paper and the pile hold to the edges of the canvas, not of the
 # composition. `sheet` holds the blocks, with the sentence over them when this person is asked something.
 const WIDE := {
-	"size": Vector2(928, 590), "heart": Vector2(464, 228), "card": 104.0, "pairs_card": 88.0,
+	"size": Vector2(928, 590), "heart": Vector2(464, 228), "middle": Vector2(464, 250), "card": 104.0, "pairs_card": 88.0,
 	"pairs": {"bottom": Vector2(464, 322), "right": Vector2(596, 228), "top": Vector2(464, 134), "left": Vector2(332, 228)},
 	"hand": Vector2(464, 484), "hand_card": 116.0,
 	"slots": {"bottom": Vector2(464, 304), "right": Vector2(564, 228), "top": Vector2(464, 152), "left": Vector2(364, 228)},
@@ -15,15 +15,15 @@ const WIDE := {
 	"ask_size": 46.0, "spread": 124.0, "sheet": Rect2(656, 434, 264, 120),
 }
 const TALL := {
-	"size": Vector2(390, 500), "heart": Vector2(195, 82), "card": 72.0, "pairs_card": 56.0,
-	"pairs": {"bottom": Vector2(195, 122), "right": Vector2(258, 82), "top": Vector2(195, 42), "left": Vector2(132, 82)},
+	"size": Vector2(390, 500), "heart": Vector2(195, 84), "middle": Vector2(195, 215), "card": 76.0, "pairs_card": 60.0,
+	"pairs": {"bottom": Vector2(195, 124), "right": Vector2(261, 84), "top": Vector2(195, 44), "left": Vector2(129, 84)},
 	"hand": Vector2(195, 345), "hand_card": 84.0,
-	"slots": {"bottom": Vector2(222, 110), "right": Vector2(250, 82), "top": Vector2(168, 54), "left": Vector2(140, 82)},
+	"slots": {"bottom": Vector2(224, 113), "right": Vector2(254, 84), "top": Vector2(166, 55), "left": Vector2(136, 84)},
 	"panel": Vector2(378, 84), "pile": 40.0, "call": Vector2(195, 86), "call_size": 46.0, "ask": Vector2(195, 86),
 	"ask_size": 42.0, "spread": 100.0, "sheet": Rect2(6, 170, 378, 96),
 }
 const SQUARE := {
-	"size": Vector2(600, 450), "heart": Vector2(300, 72), "card": 62.0, "pairs_card": 48.0,
+	"size": Vector2(600, 450), "heart": Vector2(300, 72), "middle": Vector2(300, 170), "card": 62.0, "pairs_card": 48.0,
 	"pairs": {"bottom": Vector2(300, 108), "right": Vector2(358, 72), "top": Vector2(300, 36), "left": Vector2(242, 72)},
 	"hand": Vector2(300, 300), "hand_card": 80.0,
 	"slots": {"bottom": Vector2(324, 88), "right": Vector2(348, 72), "top": Vector2(276, 50), "left": Vector2(252, 72)},
@@ -367,6 +367,11 @@ func _design_size() -> Vector2:
 	return _metrics["size"]
 
 
+## The trick lies high, under the plates; the pile is shuffled lower, where there is room to see it.
+func _middle() -> Vector2:
+	return _metrics["middle"]
+
+
 ## Pairs put four cards on the table: smaller and set apart, so that the partner's is never under another.
 func _slots() -> Dictionary:
 	return _metrics["pairs" if not _shown.is_empty() and _duplas() else "slots"]
@@ -672,7 +677,7 @@ func _draw_marks(canvas: Node2D) -> void:
 	if _shown["phase"] == "eleven" and not _shown["partner"].is_empty():
 		var middle: Vector2 = _metrics["heart"]
 		var half := CardView.size_of(_trick_width()).y / 2.0
-		_tag(canvas, middle - Vector2(0, half + 16.0), "Cartas do parceiro", PAPER, INK_WOOD)
+		_tag(canvas, middle - Vector2(0, half + 22.0), "Cartas do parceiro", PAPER, INK_WOOD)
 
 
 ## The cards that carry the manilha star now: those of its rank, at rest and told. The vira is the one before it.

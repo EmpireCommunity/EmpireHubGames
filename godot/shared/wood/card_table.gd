@@ -102,6 +102,12 @@ static func plate_spot(place: String, places: Array, area: Rect2, tall: bool) ->
 	return Vector2(x, area.position.y + area.size.y * down)
 
 
+## Where the pile is shuffled and dealt from: the open middle of the canvas, which each table may set apart from
+## where its trick lies.
+func _middle() -> Vector2:
+	return _heart()
+
+
 ## The last of so many cards on the table lands this long after the gathering starts.
 static func _gather_time(cards: int) -> float:
 	return Wood.GATHER + Wood.GATHER_GAP * maxi(cards - 1, 0)
@@ -110,9 +116,9 @@ static func _gather_time(cards: int) -> float:
 ## The pile comes to the middle, takes back the cards of `ids` and the backs at `spots`, and is shuffled there, to
 ## hold `cards`.
 func _shuffle_in(ids: Array, spots: Array, width: float, cards: int) -> void:
-	var took := maxf(_gather(ids, _heart(), width, true), Wood.GATHER) # the others' backs take that at least
-	_deck.slide(_heart(), width, 0.0, took)
-	_collect(spots, _heart(), width)
+	var took := maxf(_gather(ids, _middle(), width, true), Wood.GATHER) # the others' backs take that at least
+	_deck.slide(_middle(), width, 0.0, took)
+	_collect(spots, _middle(), width)
 	_deck.fill(cards, took)
 	_deck.shuffle(took)
 	_sounds.play("shuffle.cards", took) # "shuffle" alone is domino tiles

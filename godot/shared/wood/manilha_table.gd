@@ -42,7 +42,7 @@ func _gather_hand(ids: Array, spots: Array) -> void:
 ## Returns when the last card lands.
 func _deal_from_middle(turns: Array) -> float:
 	_deck.still(DECK) # from the middle, where it was shuffled
-	_deck.position = _heart()
+	_deck.position = _middle()
 	_deck.width = _metrics["hand_card"] * SHUFFLED
 	turns.append({"id": "vira"})
 	var took := _deal(_deck, turns)
@@ -56,7 +56,7 @@ func _lay_pile(left: int) -> void:
 	if _deck.busy():
 		return
 	_deck.still(DECK if _gathered else left)
-	_deck.position = _heart() if _gathered else _pile_at()
+	_deck.position = _middle() if _gathered else _pile_at()
 	_deck.width = _metrics["hand_card"] * SHUFFLED if _gathered else _metrics["pile"]
 
 
