@@ -1,0 +1,36 @@
+name: Changelog
+
+# A pull request that changes code has to say so in CHANGELOG.md. The label "no-changelog" exempts it.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    name: Changelog entry
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          # The checkout of a pull request is its merge commit: the first parent is the base.
+          files=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          [ -n "$files" ] || exit 0
+          if grep -qx CHANGELOG.md <<<"$files"; then exit 0; fi
+          if code=$(grep -vE '(\.md$|(^|/)(docs|tests?|__tests__)/|\.(test|spec)\.[cm]?[jt]sx?$|(^|/)test_[^/]*$|^\.(github|claude|agents|specify|trae|impeccable)/|(^|/)(LICEN[CS]E|[Ll]icen[cs]e-[^/]*\.txt)$)' <<<"$files"); then
+            echo "::error::Code changed without a CHANGELOG.md entry. Add one under [Unreleased], or ask for the no-changelog label."
+            echo "$code"
+            exit 1
+          fi

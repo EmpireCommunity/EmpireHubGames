@@ -9,6 +9,7 @@ const HandLayout := preload("res://domino/hand_layout.gd")
 static func run(root: Node, check: Callable) -> void:
 	_chosen_set(root, check)
 	_new_hand(check)
+	_first_view(root, check)
 	check.call(DominoTable.tall(Vector2(390, 652))["size"].y > 630.0, "a tall canvas is used")
 	check.call(DominoTable.tall(Vector2(380, 420))["size"] == Vector2(380, 500), "never below the drawing's height")
 
@@ -155,6 +156,28 @@ static func _chosen_set(root: Node, check: Callable) -> void:
 		choose.call(other)
 		check.call(key.call([6, 3]) == today, "an unknown or absent set is today's: %s" % str(other))
 	table.queue_free()
+
+
+## The first view of a match that began with this person at the table is dealt in sight, whatever the mode; who
+## arrives late or reconnects (not animated) finds it as it stands, and reduced motion moves nothing.
+static func _first_view(root: Node, check: Callable) -> void:
+	var players := [0, 1, 2, 3].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 6, "out": false})
+	for mode: String in ["draw", "block", "duplas"]:
+		for case: Array in [[true, false, true], [false, false, false], [true, true, false]]: # animate, reduced, deals
+			var table: Node2D = load("res://domino/domino.tscn").instantiate()
+			root.add_child(table)
+			table.apply_settings({"reducedMotion": case[1], "sfxVolume": 0.0})
+			table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": players.map(
+					func(player: Dictionary) -> Dictionary: return {"seat": player["seat"], "name": "P", "connected": true})})
+			var view := {"mode": mode, "round": 1, "chain": [], "boneyard": 4, "players": players}
+			if mode == "duplas":
+				view["teams"] = [{"seats": [0, 2], "score": 0}, {"seats": [1, 3], "score": 0}]
+			table.take({"v": 1, "type": "update", "seq": 1, "events": [], "animate": case[0], "view": view,
+					"secret": {"seq": 1, "view": {"hand": [[1, 2], [6, 6]]}, "legal": null}})
+			var hand: Array = [9, 48].map(func(key: int) -> bool: return table._nodes[key].visible)
+			check.call(table._deal_move.running() == case[2] and hand == [not case[2], not case[2]],
+					"first view, %s: %s" % [mode, case])
+			table.queue_free()
 
 
 ## What a new hand decides: the order of the deal, that it fits the server's hold, and what is left in the boneyard.
