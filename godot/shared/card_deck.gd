@@ -66,6 +66,7 @@ func still(cards: int) -> void:
 		tween.kill()
 	_tweens.clear()
 	_split = 0.0
+	scale = Vector2.ONE
 	left = cards
 
 
@@ -75,10 +76,14 @@ func fill(cards: int, after: float) -> void:
 
 
 ## It goes, with what is in it, to lie at `to` with cards this wide: to the middle to be shuffled and dealt, and back.
+## The way there is scaled: a width of its own on every frame would bake a new back for each.
 func slide(to: Vector2, card_width: float, after: float, time: float) -> void:
 	var tween := _tween(after)
 	tween.tween_property(self, "position", to, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.parallel().tween_property(self, "width", card_width, time)
+	tween.parallel().tween_property(self, "scale", Vector2.ONE * card_width / width, time)
+	tween.tween_callback(func() -> void:
+		width = card_width
+		scale = Vector2.ONE)
 
 
 ## Cut in two, riffled and squared, `after` seconds from now.

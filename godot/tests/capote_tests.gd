@@ -86,6 +86,15 @@ static func dealing(runner: SceneTree) -> void:
 		var last: float = Deck.gap(cards) * (cards - 1)
 		runner._check(Deck.gap(cards) <= Deck.GAP and last <= Deck.SPAN + 0.001, "%d cards: %f s" % [cards, last])
 
+	var deck := Deck.new(null)
+	runner.root.add_child(deck)
+	deck.slide(Vector2(10, 10), 99.0, 0.0, 1.0)
+	deck._tweens[0].custom_step(0.5)
+	runner._check(deck.width == 56.0 and deck.scale.x > 1.0, "a sliding pile is scaled, not baked anew: %f" % deck.width)
+	deck._tweens[0].custom_step(1.0)
+	runner._check(deck.width == 99.0 and deck.scale == Vector2.ONE, "and lies at its own width: %f" % deck.width)
+	deck.queue_free()
+
 	var names := range(6).map(func(seat: int) -> Dictionary: return {"seat": seat, "name": "P%d" % seat, "connected": true})
 	for gone: int in [-1, 5]:
 		var table: Node2D = load("res://capote/capote.tscn").instantiate()
