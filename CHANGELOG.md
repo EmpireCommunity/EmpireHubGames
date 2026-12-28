@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- Nomes que apareciam como quadrados nas mesas: letras estilizadas (matemáticas, de largura inteira, circuladas, versaletes e sobrescritas) viram letras comuns, nomes em grego, cirílico e hebraico são desenhados, e o que nenhuma fonte desenha (emoji, chinês, árabe) sai. Sem nada legível, o nome é "Jogador N"; dois nomes iguais ganham o número do lugar. Os jogos da comunidade continuam recebendo o nome como o hub envia.
 - Ao trocar de jogo, a mesa removida e seus efeitos deixam de responder ao redimensionamento da janela.
 
 - Dominó: Esc volta à pedra selecionada por toque ou clique. Depois de comprar uma pedra que não encaixa, Enter mostra o foco e o próximo Enter compra de novo.

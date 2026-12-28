@@ -11,6 +11,7 @@ const Palette := preload("res://shared/palette.gd")
 const Sounds := preload("res://shared/sounds.gd")
 const Effects := preload("res://shared/effects.gd")
 const Keyboard := preload("res://shared/keyboard.gd")
+const Names := preload("res://shared/names.gd")
 
 const CLOCK := Vector2(92, 34)
 const LOW_MS := 20_000 # a clock below this warns
@@ -26,7 +27,8 @@ var _seq := 0
 var _your_seat: Variant = null
 var _match_seat: Variant = null # this person's seat in the match on screen
 var _seats := {} # seat -> {name, connected}
-var _names := {} # seat -> who played there in the match on screen, kept when they leave
+var _names := {} # seat -> who played there in the match on screen, kept when they leave; as drawn (names.gd)
+var _sent_names := {} # seat -> the same as the hub sent it, to know when a chair changes hands
 var _result := {} # how the match on screen ended, as the hub said it; {} while it goes
 var _result_seq := -1
 var _turn_seats: Array = []
@@ -282,12 +284,14 @@ func apply_table(message: Dictionary) -> void:
 	var played := _seq > 0 and _turn_seats.is_empty()
 	if not played:
 		_match_seat = _your_seat
+	var shown := Names.of_seats(message["seats"])
 	for entry: Dictionary in message["seats"]:
 		var seat: int = entry["seat"]
 		_seats[seat] = entry
 		if not played:
-			_names[seat] = entry["name"]
-		elif held.has(seat) and entry["name"] != _names.get(seat):
+			_sent_names[seat] = entry["name"]
+			_names[seat] = shown[seat]
+		elif held.has(seat) and entry["name"] != _sent_names.get(seat):
 			# The chair went to the next in line: the clock under the name that played keeps that player's time.
 			_seats[seat] = held[seat].duplicate()
 			if acting.has(seat):
