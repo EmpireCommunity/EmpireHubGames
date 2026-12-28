@@ -51,9 +51,9 @@ static func turns(seats: Array, first: int, per: int) -> Array:
 	return out
 
 
-## Where its top card lies, which is where a dealt card comes from.
-func top() -> Vector2:
-	return position + STEP * _layers()
+## Where its top card lies, which is where a dealt card comes from; `cards` to ask of a pile not yet that high.
+func top(cards := -1) -> Vector2:
+	return position + STEP * _layers(left if cards < 0 else cards)
 
 
 func busy() -> bool:
@@ -72,6 +72,13 @@ func still(cards: int) -> void:
 ## `after` seconds from now it holds so many: the cards gathered have arrived.
 func fill(cards: int, after: float) -> void:
 	_tween(after).tween_callback(func() -> void: left = cards)
+
+
+## It goes, with what is in it, to lie at `to` with cards this wide: to the middle to be shuffled and dealt, and back.
+func slide(to: Vector2, card_width: float, after: float, time: float) -> void:
+	var tween := _tween(after)
+	tween.tween_property(self, "position", to, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(self, "width", card_width, time)
 
 
 ## Cut in two, riffled and squared, `after` seconds from now.
@@ -96,8 +103,8 @@ func _tween(after: float) -> Tween:
 	return tween
 
 
-func _layers() -> int:
-	return ceili(left / float(PER_LAYER))
+static func _layers(cards: int) -> int:
+	return ceili(cards / float(PER_LAYER))
 
 
 func _draw() -> void:
@@ -109,9 +116,9 @@ func _draw() -> void:
 		_draw_riffle(back["texture"], size)
 		return
 	art.shadow(self, Rect2(-size / 2.0, size), 0.4, 0.0)
-	for i in _layers():
+	for i in _layers(left):
 		draw_texture_rect(back["texture"], Rect2(STEP * i - size / 2.0, size), false)
-	art.smooth(self, Rect2(STEP * _layers() - size / 2.0, size), Color.WHITE)
+	art.smooth(self, Rect2(STEP * _layers(left) - size / 2.0, size), Color.WHITE)
 
 
 ## The two halves draw apart, their cards fall into the middle turn about, and the pile is squared.

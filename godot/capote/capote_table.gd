@@ -34,7 +34,8 @@ const PLACES := {
 	5: ["right_low", "right_high", "top", "left_high", "left_low"],
 }
 const OFF := 70.0 # past the edge of the canvas, where a card to or from a plate starts and ends
-# A new hand: the cards go back into the pile, which is then shuffled.
+# A new hand: the cards go back into the pile, which is then shuffled, in the middle and large enough to be seen.
+const SHUFFLED := 0.85 # of a card of your hand
 const GATHER_TIME := Wood.GATHER + Wood.GATHER_GAP * 3.0
 # How long each moment of an update stays before the next (games.md: 1.5 s after a trick, 4 s after a hand).
 const PLAY_HOLD := 0.3
@@ -73,6 +74,13 @@ func _ready() -> void:
 	_deck = Deck.new(_art)
 	add_child(_deck)
 	move_child(_deck, _cards_root.get_index()) # over the wood's papers, under every card
+
+
+## A canvas of another size puts the pile where the new composition has it, whatever it was doing.
+func _resize() -> void:
+	if _deck: # not yet there on the first one
+		_deck.still(0)
+	super()
 
 
 # --- messages -----------------------------------------------------------------
@@ -308,7 +316,8 @@ func _show_hand_end(errors: Dictionary, last: bool) -> void:
 	var sub := _count_errors(errors)
 	if not last:
 		_show_call("Fim da mão", sub, GOLD_SOFT, _call_spot(), 34.0, not _reduced)
-		_later(SEEN_HOLD - 0.05 if _new_hand and not _reduced else _hand_hold - 0.05, _hide_call)
+		if _reduced or not _new_hand: # with a deal to come, the word stays over the gathering until it starts
+			_later(_hand_hold - 0.05, _hide_call)
 		_sounds.play("round")
 	_refresh(false)
 
@@ -327,10 +336,10 @@ func _count_errors(errors: Dictionary) -> String:
 	return sub
 
 
-## Calls stand in the open middle; with the last trick held there for the end, over the spent hand.
+## Calls stand over the spent hand, clear of the middle, where the cards are shuffled or the last trick stays for the
+## end; with a hand still held, in the open middle.
 func _call_spot() -> Vector2:
-	var held: bool = not _shown["trick"].is_empty() and _shown["cards"].is_empty()
-	return _metrics["hand"] if held else _metrics["heart"]
+	return _metrics["hand"] if _shown["cards"].is_empty() else _metrics["heart"]
 
 
 ## Out by the errors, or gone from the match with errors to spare.
@@ -361,13 +370,17 @@ func _fell(title: String, sub: String, color: Color, hold: float) -> void:
 	_refresh(false)
 
 
-## Every card goes back into the pile, which is shuffled: the last trick, the vira and what the others held.
+## The pile comes to the open middle and every card goes back into it, to be shuffled there: the last trick, the vira
+## and what the others held.
 func _show_gather() -> void:
 	var ids: Array = _shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"])
-	_gather(ids + ["vira"], _deck.top(), _deck.width, true)
+	var width: float = _metrics["hand_card"] * SHUFFLED
+	_deck.slide(_metrics["heart"], width, 0.0, GATHER_TIME)
+	var to: Vector2 = _metrics["heart"]
+	_gather(ids + ["vira"], to, width, true)
 	_collect(_shown["players"].filter(func(player: Dictionary) -> bool:
 		return not player["out"] and not _is_you(player["seat"])).map(func(player: Dictionary) -> Vector2:
-		return _seat_spot(player["seat"])), _deck.top(), _deck.width)
+		return _seat_spot(player["seat"])), to, width)
 	_shown["trick"] = []
 	_won = -1
 	_tied = false
@@ -395,7 +408,9 @@ func _show_deal(after: Dictionary, motion: bool) -> void:
 		_refresh(false)
 		return
 	_refresh(false) # the cards at their places, from which they are then dealt
-	_deck.still(Model.DECK)
+	_deck.still(Model.DECK) # from the middle, where it was shuffled
+	_deck.position = _metrics["heart"]
+	_deck.width = _metrics["hand_card"] * SHUFFLED
 	var seats: Array = _shown["players"].filter(func(player: Dictionary) -> bool: return not player["out"]) \
 			.map(func(player: Dictionary) -> int: return player["seat"])
 	var mine: Array = _sorted_hand()
@@ -404,7 +419,7 @@ func _show_deal(after: Dictionary, motion: bool) -> void:
 			return {"id": mine.pop_front()}
 		return {"to": _seat_spot(seat)})
 	turns.append({"id": "vira"})
-	_deal(_deck, turns)
+	_deck.slide(_pile_at(), _metrics["pile"], _deal(_deck, turns), MOVE)
 
 
 ## What stays in the pile once everyone standing has a hand and the vira is up.
@@ -590,10 +605,10 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 	var width := _trick_card()
 	if not _gathered:
 		goals["vira"] = {"card": _shown["vira"], "position": _vira_spot(), "width": 44.0}
-	_deck.position = _pile_at()
-	_deck.width = _metrics["pile"]
 	if not _deck.busy():
 		_deck.still(Model.DECK if _gathered else _left_after_deal())
+		_deck.position = _metrics["heart"] if _gathered else _pile_at()
+		_deck.width = _metrics["hand_card"] * SHUFFLED if _gathered else _metrics["pile"]
 
 	for entry: Dictionary in _shown["trick"]:
 		var card: String = entry["card"]
@@ -698,11 +713,6 @@ func _draw_under(canvas: Node2D) -> void:
 			_shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"]))
 
 
-## The match is over and its last moment is on the table.
-func _ended() -> bool:
-	return not _result.is_empty() and _shown.get("phase") == "over"
-
-
 func _draw_over(canvas: Node2D) -> void:
 	if _shown.is_empty():
 		return
@@ -726,6 +736,8 @@ func _draw_question(canvas: Node2D) -> void:
 	if said.is_empty() or _ending_due or not _paper_words.is_empty():
 		return
 	var box: Rect2 = _metrics["ask"]
+	if _question().is_empty(): # the keyboard's words go just over the hand, out of the open middle
+		box.position.y = _metrics["hand"].y - CardView.size_of(_metrics["hand_card"]).y / 2.0 - box.size.y - 18.0
 	Wood.slip(canvas, box)
 	var clock := _sheet_clock() if not _question().is_empty() else ""
 	var room := box.size.x - 20.0 - (_text_width(clock, 19.0) + 14.0 if clock != "" else 0.0)
