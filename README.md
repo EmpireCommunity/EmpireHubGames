@@ -26,6 +26,7 @@ Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo, capote e Dun
 mkdir -p build/web
 godot --headless --path godot --import
 godot --headless --path godot --export-release Web ../build/web/index.html
+node tools/godot/sounds-extra.ts godot/shared/sounds.gd sounds-extra build/web
 ```
 
 O build precisa ser servido por HTTP (abrir o arquivo direto não funciona).
