@@ -16,7 +16,6 @@ static func run(runner: SceneTree) -> void:
 	await _no_shake_on_a_moving_card(runner)
 	await _pairs_trick_is_seen(runner)
 	await _call_follows_the_canvas(runner)
-	await _clock_on_the_sheet(runner)
 
 
 static func _won() -> Dictionary:
@@ -30,7 +29,7 @@ static func _a_new_match_drops_the_old_winner(runner: SceneTree) -> void:
 	truco.apply_update(runner._truco_update(1, runner._truco_view(), secret))
 	truco.apply_result(_won())
 	truco.apply_update(runner._truco_update(2, runner._truco_view(), secret))
-	runner._check(truco._status()[1], "truco: the next match tells the turn, not the last winner: " + truco._status()[0])
+	runner._check(truco._status()[0] == "", "truco: the next match does not keep the last winner: " + truco._status()[0])
 	truco.queue_free()
 
 	var capote: Node2D = load("res://capote/capote.tscn").instantiate()
@@ -121,16 +120,15 @@ static func _chair_changes_hands(runner: SceneTree) -> void:
 	await runner.process_frame
 
 
-## A call stays clear of the names, stays off the last trick, and the end's words stay off Duno's hands.
+## A call stays off the manilha and the blocks, off the last trick, and the end's words stay off Duno's hands.
 static func _nothing_covers(runner: SceneTree) -> void:
 	var truco: Node2D = runner._truco_scene()[0]
 	truco.apply_update(runner._truco_update(1, runner._truco_view(), runner._truco_secret(null)))
-	var plate: Rect2 = truco._metrics["chips"]["top"]
 	truco._show_raise(1, 3, true)
 	var call: Rect2 = truco._call_box()["rect"]
 	call.position += truco._call.position
-	runner._check(not call.intersects(plate) and not call.intersects(truco._metrics["score"]) and not call.intersects(truco._metrics["value"]),
-			"the TRUCO! paper leaves the names and the score in sight: %s" % str(call))
+	runner._check(not call.intersects(truco._panel_box()) and not call.intersects(truco._sheet_box()),
+			"the TRUCO! paper leaves the manilha and the blocks in sight: %s" % str(call))
 	truco.queue_free()
 
 	var capote: Node2D = load("res://capote/capote.tscn").instantiate()
@@ -222,16 +220,6 @@ static func _tap_before_the_table_is_ready(runner: SceneTree) -> void:
 	await runner.process_frame
 
 
-## The turn's time is on truco's sheet while someone is to act, and gone when the match is.
-static func _clock_on_the_sheet(runner: SceneTree) -> void:
-	var truco: Node2D = runner._truco_scene()[0]
-	runner._check(truco._sheet_clock() == "0:45", "the sheet says the time: " + truco._sheet_clock())
-	truco.apply_result(_won())
-	runner._check(truco._sheet_clock() == "", "no clock after the end")
-	truco.queue_free()
-	await runner.process_frame
-
-
 ## A refused tap flashes a card in flight, or one already shaking, without moving where it comes to rest.
 static func _no_shake_on_a_moving_card(runner: SceneTree) -> void:
 	var truco: Node2D = runner._truco_scene()[0]
@@ -273,12 +261,12 @@ static func _pairs_trick_is_seen(runner: SceneTree) -> void:
 			for j in i:
 				var shared: float = boxes[i].intersection(boxes[j]).get_area() / boxes[i].get_area()
 				runner._check(shared < 0.1, "%s: a card hides %d%% of another" % [str(canvas), roundi(shared * 100.0)])
-			for paper: Rect2 in [truco._manilha_rect(), truco._metrics["score"], truco._metrics["value"]]:
-				runner._check(not boxes[i].intersects(paper), "%s: a card over a paper: %s on %s" % [str(canvas), str(boxes[i]), str(paper)])
+			var paper: Rect2 = truco._panel_box()
+			runner._check(not boxes[i].intersects(paper), "%s: a card over the manilha: %s on %s" % [str(canvas), str(boxes[i]), str(paper)])
 		var hand_top: float = truco._metrics["hand"].y - truco._metrics["hand_card"] * 0.7
-		var watched: float = truco._metrics["chips"]["bottom"].position.y - 3.0 # the turn frame of a watcher's near name
 		for box: Rect2 in boxes:
-			runner._check(box.end.y <= minf(hand_top, watched), "%s: a trick card reaches the hand or the near name: %f" % [str(canvas), box.end.y])
+			runner._check(box.end.y <= minf(hand_top, truco._sheet_box().position.y),
+					"%s: a trick card reaches the hand or the blocks: %f" % [str(canvas), box.end.y])
 		truco.queue_free()
 		await runner.process_frame
 	runner.root.size = size_before

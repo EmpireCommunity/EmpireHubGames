@@ -21,7 +21,7 @@ type Step = Transition<TrucoState, TrucoEvent>;
 const TARGET = 12;
 const ELEVEN = TARGET - 1;
 const TRICK_MS = 1_500;
-const HAND_MS = 4_000;
+const HAND_MS = 5_000;
 const TURN = { kind: "turn", turnMs: 45_000 } as const;
 
 const modes: readonly (ModeSpec & { id: Mode })[] = [
