@@ -156,6 +156,13 @@ describe("tricks", () => {
     expect(rules.publicView(last.state)).toMatchObject({ trick: [], tricks: [1] });
   });
 
+  it("holds the table 5 s after a hand, for the deck to be gathered, shuffled and dealt", () => {
+    const asked = act(position(HANDS), [0, raise]).state;
+    const ran = rules.apply(asked, 1, run, ctx);
+    if (!ran.ok) throw new Error(ran.error);
+    expect(ran.newTurn).toEqual({ delayMs: 5_000 });
+  });
+
   it("gives two partners with the same best rank the trick", () => {
     const hands = [["3s", "4s", "6s"], ["2h", "4h", "6h"], ["3c", "4c", "6c"], ["2d", "4d", "6d"]];
     const { events } = act(position(hands), [0, play(0)], [1, play(0)], [2, play(0)], [3, play(0)]);
