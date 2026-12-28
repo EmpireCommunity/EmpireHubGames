@@ -41,7 +41,7 @@ static func _a_new_match_drops_the_old_winner(runner: SceneTree) -> void:
 	capote.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, legal))
 	capote.apply_result(_won())
 	capote.apply_update(runner._capote_update(2, "play", [0, 1, 2], 1, legal))
-	runner._check(capote._status()[1], "capote: the next match tells the turn, not the last winner: " + capote._status()[0])
+	runner._check(capote._result.is_empty(), "capote: the next match forgets the last winner")
 	capote.queue_free()
 	await runner.process_frame
 

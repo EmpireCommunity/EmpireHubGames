@@ -5,6 +5,7 @@ extends "res://shared/card_table.gd"
 const Wood := preload("res://shared/wood/wood.gd")
 const Ending := preload("res://shared/wood/ending.gd")
 const WoodCards := preload("res://shared/wood/cards.gd")
+const Deck := preload("res://shared/card_deck.gd")
 const PAINT := {"go": "violet", "call": "brick", "stop": "tan", "quiet": "tan"} # a button's style to its block
 const INK_WOOD := Wood.INK
 const PAPER := Wood.PAPER
@@ -18,7 +19,8 @@ var _ending := Ending.new() # how the match ends on screen
 var _paper_words := {} # {title, why} the end has said; {} while the match goes
 var _heavy := FontVariation.new()
 var _ending_due := false # the result is in and the paper not yet down: nothing else says it first
-var _leaving: Array[Node2D] = [] # cards on their way back into the deck
+var _leaving: Array[Node2D] = [] # cards on their way to the deck, or from it off the table
+var _dealt: Array[Node2D] = [] # cards of this table still on their way from the deck
 var _key_offer := [] # the step, the question and the targets the keys last saw
 var _key_armed := false # Enter acts: the mark was seen on this offer
 
@@ -124,6 +126,77 @@ func _drop_leaving() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	_leaving.clear()
+	for node in _dealt: # a deal cut short: the card is there, face up
+		if is_instance_valid(node):
+			node.show()
+			node.face_up = 1.0
+	_dealt.clear()
+
+
+## A hand dealt from the pile, one card at a time: each of `turns` is {id} for a card already laid on the table, which
+## flies from the pile face down and turns as it lands, or {to} for a back that crosses the table to someone else and
+## is gone. The pile gets lower as each leaves. Returns how long it takes.
+func _deal(deck: Deck, turns: Array, sound := "deal") -> float:
+	var every := Deck.gap(turns.size())
+	for i in turns.size():
+		var turn: Dictionary = turns[i]
+		var wait := maxf(i * every, 0.001)
+		var node: Node2D
+		var rest: Vector2
+		var angle := (i % 5 - 2) * 0.05 # not all the same way
+		var size := Vector2.ONE
+		if turn.has("id"):
+			node = _nodes.get(turn["id"])
+			if node == null:
+				continue
+			rest = node.position
+			angle = node.rotation
+			_dealt.append(node)
+			node.face_up = -1.0
+			node.scale = Vector2.ONE * deck.width / node.width
+		else:
+			node = CardView.new(_art)
+			node.width = deck.width
+			node.face_up = -1.0
+			node.z_index = 6
+			_cards_root.add_child(node)
+			_leaving.append(node)
+			rest = turn["to"]
+		node.position = deck.top()
+		node.rotation = 0.0
+		node.hide()
+		var tween := node.create_tween()
+		tween.tween_interval(wait)
+		tween.tween_callback(node.show)
+		tween.tween_property(node, "position", rest, Deck.FLIGHT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_property(node, "rotation", angle, Deck.FLIGHT)
+		tween.parallel().tween_property(node, "scale", size, Deck.FLIGHT)
+		if turn.has("id"):
+			tween.tween_property(node, "face_up", 1.0, Wood.TURN_TIME).set_trans(Tween.TRANS_CUBIC)
+			tween.finished.connect(_over.queue_redraw) # the manilha's star waits for the face
+			if _motion.has(turn["id"]):
+				_motion[turn["id"]].kill()
+			_motion[turn["id"]] = tween
+		else:
+			tween.parallel().tween_property(node, "modulate:a", 0.0, Deck.FLIGHT * 0.4).set_delay(Deck.FLIGHT * 0.6)
+			tween.tween_callback(node.queue_free)
+		_sounds.play(sound, wait)
+	deck.leave(turns.size(), 0.0, every)
+	return Deck.deal_time(turns.size())
+
+
+## The backs others hold come from where they are into the pile at `to`, as the hand is gathered.
+func _collect(spots: Array, to: Vector2, width: float) -> void:
+	for spot: Vector2 in spots:
+		var node := CardView.new(_art)
+		node.width = width
+		node.position = spot
+		node.face_up = -1.0
+		_cards_root.add_child(node)
+		_leaving.append(node)
+		var back := node.create_tween()
+		back.tween_property(node, "position", to, Wood.GATHER).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		back.tween_callback(node.queue_free)
 
 
 ## The result may be marked on the table once the end has struck its blow; at once when it is laid still.
@@ -184,8 +257,8 @@ func _throw_paper(motion: bool, heard := true) -> void:
 		get_tree().create_timer(Ending.BLOW + 0.02).timeout.connect(_mark_end)
 
 
-## The finished trick turns over on its way back into the deck at `to`, shrinking to the deck's `width`; with reduced
-## motion it is just gone. Returns how long it takes.
+## Cards turn over on their way back into the deck at `to`, shrinking to the deck's `width`; with reduced
+## motion they are just gone. Returns how long it takes.
 func _gather(ids: Array, to: Vector2, width: float, motion: bool) -> float:
 	var sent := 0
 	for id: String in ids:
@@ -245,7 +318,7 @@ func _held_at(at: Vector2) -> Node2D:
 	for i in range(_cards_root.get_child_count() - 1, -1, -1):
 		var node: Node2D = _cards_root.get_child(i)
 		var size := CardView.size_of(node.width)
-		if held.has(node) and Rect2(node.position - size / 2.0, size).has_point(at):
+		if node.visible and held.has(node) and Rect2(node.position - size / 2.0, size).has_point(at):
 			return node
 	return null
 

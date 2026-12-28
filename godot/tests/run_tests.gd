@@ -119,9 +119,10 @@ func _run() -> void:
 	DiscardTests.plate_clear_of_pile(self)
 	await CapoteTests.run(self)
 	await CapoteTests.hand_then_bids(self)
-	await CapoteTests.rims(self)
 	await CapoteTests.raised_hand(self)
-	await CapoteTests.compact_row(self)
+	await CapoteTests.dealing(self)
+	await CapoteTests.places(self)
+	await CapoteTests.question(self)
 	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.
 	await create_timer(0.5).timeout
 	print("FAILED: %d" % _failures if _failures else "OK")
@@ -169,28 +170,34 @@ func _test_capote_table() -> void:
 	table.apply_update(_capote_update(5, "over", [0, 1, 2], 1, null))
 	table.apply_result(Messages.parse(JSON.stringify({"v": 1, "type": "result", "result": {"reason": "draw",
 		"seats": [{"seat": 0, "outcome": "draw"}, {"seat": 1, "outcome": "draw"}, {"seat": 2, "outcome": "loss"}]}})))
-	var marked: Array = table._shown["players"].map(func(player: Dictionary) -> String: return table._note(player))
-	_check(table._status()[0] == "Empate" and marked.slice(0, 2) == ["", ""],
-			"a shared win is said and marked: %s %s" % [table._status()[0], str(marked)])
+	_check(table._paper_words.get("title") == "Empate", "a shared win is said: %s" % table._paper_words)
 	table.queue_free()
 
 	var script: GDScript = load("res://capote/capote_table.gd")
 	var constants: Dictionary = script.get_script_constant_map()
 	for shape: String in ["WIDE", "TALL", "SQUARE"]:
 		var layout: Dictionary = constants[shape]
+		var frame := Rect2(Vector2.ZERO, layout["size"])
+		var panel: Vector2 = layout["panel"]
+		var paper := Rect2(Vector2(10, 8) if shape == "WIDE" else Vector2((frame.size.x - panel.x) / 2.0,
+				frame.size.y - panel.y - 6.0), panel)
+		var mine: Vector2 = CardView.size_of(layout["hand_card"])
+		var held := Rect2(layout["hand"] - Vector2(layout["spread"] + mine.x / 2.0, mine.y / 2.0 + 14.0),
+				Vector2(layout["spread"] * 2.0 + mine.x, mine.y + 14.0))
 		for others: int in constants["PLACES"]:
-			var places: Array = constants["PLACES"][others]
 			var trick: Dictionary = script.trick(layout, others + 1)
 			var card: Vector2 = CardView.size_of(trick["card"])
-			var boxes: Array = [layout["mine"], layout["vira"], layout["info"]] + layout["bids"]
-			boxes.append_array(places.map(func(place: String) -> Rect2: return layout["chips"][place]))
-			for place: String in places + ["bottom"]:
+			var boxes: Array = [paper, held]
+			for place: String in constants["PLACES"][others] + ["bottom"]:
 				boxes.append(Rect2(trick["slots"][place] - card / 2.0, card))
 			for i in boxes.size():
-				_check(Rect2(Vector2.ZERO, layout["size"]).encloses(boxes[i]), "%s: inside the frame %s" % [shape, boxes[i]])
+				_check(frame.encloses(boxes[i]), "%s: inside the frame %s" % [shape, boxes[i]])
 				for j in i:
-					# This person's plate and the bids never share the frame with each other's place when watching.
 					_check(not boxes[i].intersects(boxes[j]), "%s, %d others: %s over %s" % [shape, others, boxes[i], boxes[j]])
+		# The bids are asked with no card on the table.
+		for box: Rect2 in layout["bids"] + [layout["ask"]]:
+			_check(frame.encloses(box) and not box.intersects(held) and not box.intersects(paper),
+					"%s: the question keeps clear of the hand and the manilha %s" % [shape, box])
 	await process_frame
 
 

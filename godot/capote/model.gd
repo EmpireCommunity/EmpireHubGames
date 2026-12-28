@@ -9,6 +9,7 @@ const PHASES := ["bid", "play", "over"]
 const BIDDING := ["together", "spoken"]
 const SEATS := 6
 const HAND := 3
+const DECK := 40 # all gathered and shuffled at every hand (owner, 28 December)
 
 
 static func _is_card(value: Variant) -> bool:
