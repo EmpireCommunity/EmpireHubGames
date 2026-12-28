@@ -19,8 +19,8 @@ import type {
 type Step = Transition<DominoState, DominoEvent>;
 
 const TURN_MS = 60_000;
-/** How long the table shows a finished hand before the clock of the next one starts. */
-const NEXT_HAND_MS = 2_000;
+/** How long the table takes to show a finished hand, then shuffle and deal the next, before its clock starts. */
+const NEXT_HAND_MS = 5_000;
 const TEAM_TARGET = 6;
 const KNOCK_POINTS: Readonly<Record<Knock, number>> = { simples: 1, carroca: 2, la_e_lo: 3, cruzada: 4 };
 
@@ -68,7 +68,7 @@ function deal(mode: Mode, seats: readonly Seat[], ctx: RulesContext, number: num
     chain: [],
     turn: starter ?? seats[0]!,
     ...(mode === "duplas" && { last: [null, null] }),
-    ...(mode === "block" && { passed: [] }),
+    passed: [],
   };
   if (starter === null) round.turn = opener(round);
   else round.free = true;
@@ -216,7 +216,7 @@ function perform(previous: DominoState, seat: Seat, intent: DominoIntent, ctx: R
     events.push({ type: "draw", seat });
   } else {
     events.push({ type: "pass", seat });
-    if (state.mode === "block") round.passed = [...(round.passed ?? []).filter((other) => other !== seat), seat];
+    round.passed = [...(round.passed ?? []).filter((other) => other !== seat), seat];
     round.turn = nextSeat(round, seat);
   }
 
@@ -274,7 +274,7 @@ export const rules: GameRules<DominoState, DominoPublicView, DominoSeatView, Dom
       players: round.players.map(({ seat, hand, out }) => ({ seat, tiles: hand.length, out })),
       boneyard: round.boneyard.length,
       scores: copy(scores),
-      ...(mode === "block" && { passed: [...(round.passed ?? [])] }),
+      passed: [...(round.passed ?? [])],
       ...(mode === "duplas" && {
         teams: [0, 1].map((team) => {
           const members = scores.filter((entry) => teamOf(entry.seat) === team);

@@ -2,7 +2,7 @@
 
 Dominó para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.md` do EmpireHub). Modos `draw` (Compra) e `block` (Bloqueio), de 2 a 4 lugares, uma mão por partida; `duplas`, 4 lugares, até 6 pontos.
 
-Compra e Bloqueio seguem as decisões da seção 9 do contrato: 7 peças (6 na Compra com 3 ou 4), a maior carroça abre, no jogo travado vence quem tem menos pontos na mão, e quem sai é eliminado enquanto os outros continuam. No Bloqueio a visão pública traz `passed`: quem passou e ainda não voltou a jogar.
+Compra e Bloqueio seguem as decisões da seção 9 do contrato: 7 peças (6 na Compra com 3 ou 4), a maior carroça abre, no jogo travado vence quem tem menos pontos na mão, e quem sai é eliminado enquanto os outros continuam. Em todos os modos a visão pública traz `passed`: quem passou e ainda não voltou a jogar.
 
 ## Turno, tempo e abandono
 
@@ -12,7 +12,7 @@ Compra e Bloqueio seguem as decisões da seção 9 do contrato: 7 peças (6 na C
 - Sem nenhuma carroça distribuída, abre a peça de maior soma e, no empate da soma, a de maior número.
 - Na Compra e no Bloqueio, as peças de quem sai ficam separadas, viradas para baixo, e não voltam ao monte. Se sobrar um só jogador, ele vence sem que as mãos sejam mostradas.
 - Empate na contagem em Compra ou Bloqueio: os lugares empatados empatam, os outros perdem.
-- Em Duplas, a mão seguinte começa depois de 2 s, com o relógio cheio, mesmo que abra quem fechou a anterior.
+- Em Duplas, a mão seguinte começa depois de 5 s (o tempo de ver as mãos, embaralhar e distribuir), com o relógio cheio, mesmo que abra quem fechou a anterior.
 
 ## Duplas
 
