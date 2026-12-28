@@ -9,6 +9,7 @@ static func run(root: Node, check: Callable) -> void:
 		check.call(Sounds.STREAMS[key].all(func(take: Array) -> bool: return take[1] <= 0.0), "no take is boosted: " + key)
 		check.call(Sounds.STREAMS.has(key.get_slice(".", 0)), "a plain key to fall back to: " + key)
 	_choice(check)
+	_round2(root, check)
 
 	var sounds := Sounds.new()
 	var played: Array[String] = []
@@ -60,6 +61,33 @@ static func _choice(check: Callable) -> void:
 	check.call(Sounds.key_for(table, "a", 0.1, "left") == "a.left", "a variant without that band")
 	check.call(Sounds.key_for(table, "a", 0.1, "right") == "a.soft", "an unknown variant falls back to the band")
 	check.call(Sounds.key_for(table, "b", 0.1, "left") == "b", "nothing of its own falls back to the plain key")
+
+
+## The soft and hard blows are apart at half strength, a hand is shuffled once, and the two knocks are domino's.
+static func _round2(root: Node, check: Callable) -> void:
+	for sound: String in ["ball", "strike"]:
+		check.call(Sounds.key_for(Sounds.STREAMS, sound, Sounds.HARD_FROM - 0.01) == sound, "a soft " + sound)
+		check.call(Sounds.key_for(Sounds.STREAMS, sound, Sounds.HARD_FROM) == sound + ".hard", "a hard " + sound)
+	check.call(Sounds.key_for(Sounds.STREAMS, "knock", 1.0) == "knock", "the other tables keep their knock")
+
+	var table: Node2D = load("res://domino/domino.tscn").instantiate()
+	root.add_child(table)
+	var played: Array[String] = []
+	table._sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	var view := {"mode": "block", "round": 1, "chain": [], "boneyard": 14,
+			"players": [0, 1].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 7, "out": false})}
+	var update := {"v": 1, "type": "update", "seq": 1, "events": [], "animate": true, "view": view, "secret": null}
+	table.apply_update(update)
+	check.call(played.count("shuffle") == 1, "a new hand is shuffled: %s" % str(played))
+	update.merge({"seq": 2, "events": [{"type": "pass", "seat": 0}]}, true)
+	table.apply_update(update)
+	check.call(played.count("shuffle") == 1, "once a hand")
+	check.call(table._sounds._last.has("knock.domino"), "a domino pass is the tile's two knocks")
+	update.merge({"seq": 3, "events": [], "view": view.merged({"round": 2}, true)}, true)
+	table.apply_update(update)
+	check.call(played.count("shuffle") == 2, "and again for the next hand")
+	table._sounds.volume = 0.0
+	table.queue_free()
 
 
 ## The break keeps its voice through a shot's worth of blows, a chain of captures is all heard, and one roll

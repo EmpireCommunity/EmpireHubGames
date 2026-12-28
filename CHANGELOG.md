@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Segunda rodada de sons escolhidos: tacada fraca, bolas se tocando (leve e forte) e mais duas caçapas na sinuca; embaralhar a cada mão, mais três pedras na distribuição e as duas batidas de quem passa a vez no dominó. Os de fora são CC0, com o crédito em `godot/sounds/CREDITS.md`.
 - Sons: um som com várias gravações passa a tocar uma ao acaso, sem repetir a anterior, e já aceita gravações por força (fraca, média, forte) e por tipo de jogada ou direção.
 - Sons escolhidos para as mesas: tacada forte, tabela, caçapa, bola rolando na caçapa e saída na sinuca; distribuir, comprar, jogar pedra e carroça no dominó; mover, capturar, captura em sequência e coroar nas damas. São gravações próprias.
 - Capote: vidas em corações, feitas e apostadas num sinal (falta, certo e passou se distinguem pela forma), a ordem das cartas numa faixa e a mão ordenada da mais fraca para a mais forte.

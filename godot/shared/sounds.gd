@@ -13,7 +13,16 @@ signal played(sound: String)
 const STREAMS := {
 	"button": [[preload("res://sounds/click_001.ogg"), -4.5]],
 	"deal": [[preload("res://sounds/card-slide-2.ogg"), -11.4], [preload("res://sounds/card-slide-3.ogg"), -10.6]],
-	"deal.domino": [[preload("res://sounds/own/deal_3.ogg"), -1.8]],
+	"deal.domino": [
+		[preload("res://sounds/own/deal_3.ogg"), -1.8],
+		[preload("res://sounds/own/deal_4.ogg"), -5.3],
+		[preload("res://sounds/own/deal_5.ogg"), -4.2],
+		[preload("res://sounds/own/deal_7.ogg"), -5.7],
+	],
+	"shuffle": [
+		[preload("res://sounds/own/shuffle_4.ogg"), -5.8],
+		[preload("res://sounds/own/shuffle_5.ogg"), -8.4],
+	],
 	"draw": [[preload("res://sounds/card-slide-2.ogg"), -9.4], [preload("res://sounds/card-slide-3.ogg"), -8.6]],
 	"draw.domino": [[preload("res://sounds/own/draw_1.ogg"), 0.0], [preload("res://sounds/own/draw_2.ogg"), 0.0]],
 	"card": [[preload("res://sounds/bookPlace1.ogg"), -10.8], [preload("res://sounds/bookPlace2.ogg"), -11.5]],
@@ -36,19 +45,33 @@ const STREAMS := {
 		[preload("res://sounds/own/man_move_2.ogg"), -6.8],
 		[preload("res://sounds/own/man_move_3.ogg"), -7.6],
 	],
-	"ball": [[preload("res://sounds/chips-collide-1.ogg"), -2.0], [preload("res://sounds/chips-collide-2.ogg"), -3.0]],
+	"ball": [
+		[preload("res://sounds/own/ball_soft_5.ogg"), 0.0],
+		[preload("res://sounds/own/ball_soft_7.ogg"), 0.0],
+	],
+	"ball.hard": [
+		[preload("res://sounds/own/ball_hard_4.ogg"), -2.6],
+	],
 	"rail": [[preload("res://sounds/own/rail_2.ogg"), -6.7], [preload("res://sounds/own/rail_3.ogg"), -5.4]],
 	"knock": [
 		[preload("res://sounds/impactWood_medium_000.ogg"), -6.5],
 		[preload("res://sounds/impactWood_medium_001.ogg"), -6.5],
 	],
+	"knock.domino": [[preload("res://sounds/own/pass_5.ogg"), 0.0]],
 	"dice": [[preload("res://sounds/dice-throw-1.ogg"), -1.1], [preload("res://sounds/dice-throw-3.ogg"), -3.2]],
-	"strike": [[preload("res://sounds/impactWood_light_000.ogg"), -9.9]], # under strike.hard, whose files are quiet
+	"strike": [
+		[preload("res://sounds/own/cue_soft_4.ogg"), -9.7],
+		[preload("res://sounds/own/cue_soft_5.ogg"), -6.6],
+	],
 	"strike.hard": [
 		[preload("res://sounds/own/cue_hard_1.ogg"), 0.0],
 		[preload("res://sounds/own/cue_hard_2.ogg"), 0.0],
 	],
-	"pocket": [[preload("res://sounds/own/pocket_2.ogg"), -3.2]],
+	"pocket": [
+		[preload("res://sounds/own/pocket_2.ogg"), -3.2],
+		[preload("res://sounds/own/pocket_4.ogg"), -0.5],
+		[preload("res://sounds/own/pocket_8.ogg"), 0.0],
+	],
 	"pocket_roll": [
 		[preload("res://sounds/own/pocket_roll_1.ogg"), -4.4],
 		[preload("res://sounds/own/pocket_roll_2.ogg"), -5.1],
