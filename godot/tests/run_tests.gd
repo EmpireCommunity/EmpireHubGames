@@ -121,6 +121,7 @@ func _run() -> void:
 	await CapoteTests.hand_then_bids(self)
 	await CapoteTests.raised_hand(self)
 	await CapoteTests.dealing(self)
+	await CapoteTests.manilha_told(self)
 	await CapoteTests.places(self)
 	await CapoteTests.question(self)
 	# The last sounds are let go by the audio server a few mixes later; leaving before that is an engine error.

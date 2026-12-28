@@ -4,10 +4,10 @@ extends Node2D
 
 const CardView := preload("res://shared/card_view.gd")
 
-const SHUFFLE := 0.45
+const SHUFFLE := 0.9 # two riffles, long enough to be seen
 const FLIGHT := 0.3 # one dealt card, from the pile to its place
 const GAP := 0.1 # the most between two cards of a deal
-const SPAN := 0.85 # from the first card to the last, however many are dealt: the server holds 4 s after a hand
+const SPAN := 0.85 # from the first card to the last, however many are dealt: the server holds 5 s after a hand
 const PER_LAYER := 3 # cards to one edge seen on the side of the stack
 const STEP := Vector2(-0.7, -1.1) # one edge to the next: up and left, the window is upper left
 
@@ -86,10 +86,11 @@ func slide(to: Vector2, card_width: float, after: float, time: float) -> void:
 		scale = Vector2.ONE)
 
 
-## Cut in two, riffled and squared, `after` seconds from now.
+## Cut in two, riffled and squared, twice, `after` seconds from now.
 func shuffle(after: float) -> void:
 	var tween := _tween(after)
-	tween.tween_property(self, "_split", 1.0, SHUFFLE).from(0.0)
+	for riffle in 2:
+		tween.tween_property(self, "_split", 1.0, SHUFFLE / 2.0).from(0.0)
 	tween.tween_callback(func() -> void: _split = 0.0)
 
 

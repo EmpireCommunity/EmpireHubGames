@@ -77,8 +77,7 @@ As cores são de tinta e de papel, já iluminadas pela janela.
 - **Palavras** (`words`): todo texto no papel; `soft-words` para o que é secundário.
 - **Violeta** (`choice`): a ação principal, o que se pode escolher, de quem é a vez e a sua vitória.
 - **Tijolo** (`brick`): o aumento, o aviso e o carimbo da coroa. **Areia** (`sand`): a saída.
-- **Laranja** (`last-move`): só a última jogada e, no Capote, o número ou as vidas que acabaram de mudar: 1,4 s com contorno laranja de
-  2,5 e o mesmo laranja a 16% por dentro, com movimento ou sem.
+- **Laranja** (`last-move`): só a última jogada.
 - **Tinta e claro** (`ink`, `text`): o par da marca do foco do teclado.
 
 **A Regra dos Dois Sinais.** A cor nunca vem sozinha. A manilha está escrita e tem estrela; o que se pode escolher tem anel ou
@@ -97,6 +96,11 @@ largura e de 500 a 640 de altura, conforme o espaço.
 
 A vez e o relógio ficam no papel do seu lado; o nome, no bilhete junto das cartas ou das peças de cada um. Cada coisa é dita uma
 vez só.
+
+**Capote, mesa aberta.** O que é de cada pessoa (nome, palpite, vazas, vidas, vez e relógio) está nas placas do hub. A mesa tem só
+as cartas, o papel da manilha (a vira, o nome dela e a ordem de fraco a forte), o monte e, na hora do palpite, a pergunta com o
+relógio sobre os blocos. O meio fica livre; cada carta jogada fica do lado de quem jogou. O papel da manilha fica no canto de cima
+à esquerda, embaixo numa janela larga e baixa, e atravessado embaixo no celular; o monte, do outro lado.
 
 ## Elevation & Depth
 
@@ -150,6 +154,7 @@ Peso, nunca efeito. Tudo desliza e assenta; nada salta.
 | Aumento | O bilhete é jogado na mesa | 200 ms | `call` |
 | Passar | A palavra, num papel (dominó) | 800 ms | `knock` |
 | Mão nova | A vaza volta para o baralho e vira no caminho | 280 ms por carta, 50 entre elas | nenhum; depois, `deal` |
+| Capote: mão nova | O monte vem ao meio e as 40 cartas voltam para ele; é cortado e riflado duas vezes; sai uma carta de cada vez para cada pessoa (quem não é você recebe o verso, que sai da mesa em direção à placa), a vira por último; o monte volta ao canto, mais baixo. O papel da manilha fica em branco até a vira mostrar a face | junta 430 ms; riflar 900 ms; cada carta voa 300 ms, no máximo 100 entre elas e 850 da primeira à última | `shuffle.cards`, depois um `deal` por carta |
 | Últimos 5 s | O número do relógio pulsa até 112%, uma vez por segundo, só na sua vez | 300 ms | `tick` |
 | Jogada recusada | A peça volta e balança | 160 ms | `refused` |
 
@@ -196,8 +201,8 @@ celular de verdade.
 
 Num jogo o movimento é a informação: o que se moveu, de onde para onde, continua visível. Na Sinuca a tacada rola do golpe até o
 repouso, e a branca posta por outra pessoa viaja até o lugar; só sai o que enfeita (tremidas, pulsos, o voo do papel, a mesa que
-desliza). No Capote nada voa, mas cada momento fica parado na mesa o tempo de ser lido: a carta jogada, a vaza inteira, o palpite, a
-vida perdida, quem saiu. Nas outras mesas, por enquanto, aparece o último quadro de uma vez, com as mesmas palavras, marcas e sons.
+desliza). No Capote nada voa, mas cada momento fica parado na mesa o tempo de ser lido: a carta jogada, a vaza inteira, a palavra
+do fim da mão, quem saiu. A mão nova, a manilha e o monte aparecem de uma vez. Nas outras mesas, por enquanto, aparece o último quadro de uma vez, com as mesmas palavras, marcas e sons.
 O mudo cala tudo e não muda a imagem: nenhuma informação está só no som.
 
 ### Keyboard

@@ -37,15 +37,16 @@ const OFF := 70.0 # past the edge of the canvas, where a card to or from a plate
 # A new hand: the cards go back into the pile, which is then shuffled, in the middle and large enough to be seen.
 const SHUFFLED := 0.85 # of a card of your hand
 const GATHER_TIME := Wood.GATHER + Wood.GATHER_GAP * 3.0
-# How long each moment of an update stays before the next (games.md: 1.5 s after a trick, 4 s after a hand).
+# How long each moment of an update stays before the next (1.5 s after a trick, 5 s after a hand).
 const PLAY_HOLD := 0.3
 const SEE_HOLD := 0.3
 const TRICK_HOLD := 0.65
 const BIDS_HOLD := 0.8
-const HAND_HOLD := 0.9 # reduced motion, and the last hand's calls: the server holds 4 s after a hand
+const HAND_HOLD := 0.9 # reduced motion, and the last hand's calls: the server holds 5 s after a hand
 const LAST_HOLD := 0.6 # the last hand, before the end effect
 const OUT_HOLD := 1.2
 const SEEN_HOLD := 0.5 # the least a call of the hand is on screen; with motion the gathering and shuffle go on under it
+const CALLS_MOST := 1.5 # all the calls of a hand, with motion: with more of them each is shorter, the shuffle never
 
 var _metrics: Dictionary = WIDE
 var _view := {} # the latest the server said
@@ -64,6 +65,8 @@ var _decider := -1 # the seat whose card took the last trick of the match
 var _animated := false # the last update came to be watched, not to restore a table
 var _new_hand := false # the update deals one: the trick goes back into the deck, not to who took it
 var _gathered := false # the cards are in the pile and the next hand is not yet dealt
+var _untold := false # the next hand is being dealt and its vira has not turned: the manilha is not said yet
+var _call_hold := SEEN_HOLD # one call of the hand, with motion
 var _ready_at := 0.0 # seconds into the update at which the pile is shuffled
 var _deck: Deck
 var _second := -1 # the last second the bid's clock was drawn with
@@ -80,6 +83,7 @@ func _ready() -> void:
 func _resize() -> void:
 	if _deck: # not yet there on the first one
 		_deck.still(0)
+		_untold = false # a deal cut short shows its vira
 	super()
 
 
@@ -113,6 +117,7 @@ func apply_update(message: Dictionary) -> void:
 	_tied = false
 	_view = view
 	_hide_call()
+	_untold = false
 	_sounds.hush()
 	if not message["animate"] or _shown.is_empty():
 		_deck.still(_deck.left)
@@ -164,11 +169,12 @@ func _all_fall(events: Array[Dictionary]) -> bool:
 	return standing.size() > 1 and outs.size() == standing.size()
 
 
-## What says who went out takes its time from the hand's hold: the server gives 4 s after a hand, and what goes
+## What says who went out takes its time from the hand's hold: the server gives 5 s after a hand, and what goes
 ## past them is bid time. The last hand has no bid after it.
 func _share_hold(calls: int, last: bool) -> void:
 	_out_hold = OUT_HOLD if calls == 0 or last else minf(OUT_HOLD, (HAND_HOLD - SEEN_HOLD) / calls)
 	_hand_hold = HAND_HOLD if last else HAND_HOLD - _out_hold * calls
+	_call_hold = minf(SEEN_HOLD, CALLS_MOST / (calls + 1))
 
 
 ## Whether the update is one more bid of the round already on the table.
@@ -199,6 +205,7 @@ func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
 		_decider = _won
 	_shown = state
 	_gathered = false
+	_untold = false
 	_won = -1
 	_tied = false
 	_legal = [legal] if not legal.is_empty() and not (legal["bids"].is_empty() and legal["play"].is_empty()) else []
@@ -231,11 +238,11 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 				_later(at, _show_gather)
 				_ready_at = at + GATHER_TIME + Deck.SHUFFLE
 			_later(at, _show_hand_end.bind(event["errors"], last))
-			return at + (LAST_HOLD if last else SEEN_HOLD if moving else _hand_hold)
+			return at + (LAST_HOLD if last else _call_hold if moving else _hand_hold)
 		"out":
 			var moving := _new_hand and not _reduced
-			_later(at, _show_out.bind(event["seat"], SEEN_HOLD if moving else _out_hold))
-			return at + (SEEN_HOLD if moving else _out_hold)
+			_later(at, _show_out.bind(event["seat"], _call_hold if moving else _out_hold))
+			return at + (_call_hold if moving else _out_hold)
 		"deal":
 			if _reduced:
 				_later(at, _show_deal.bind(after, false))
@@ -387,6 +394,7 @@ func _show_gather() -> void:
 	_gathered = true
 	_deck.fill(Model.DECK, GATHER_TIME)
 	_deck.shuffle(GATHER_TIME)
+	_sounds.play("shuffle.cards", GATHER_TIME) # silent until that take exists: "shuffle" alone is domino tiles
 	_refresh(false)
 
 
@@ -407,6 +415,7 @@ func _show_deal(after: Dictionary, motion: bool) -> void:
 		_deck.still(_left_after_deal())
 		_refresh(false)
 		return
+	_untold = true
 	_refresh(false) # the cards at their places, from which they are then dealt
 	_deck.still(Model.DECK) # from the middle, where it was shuffled
 	_deck.position = _metrics["heart"]
@@ -419,7 +428,19 @@ func _show_deal(after: Dictionary, motion: bool) -> void:
 			return {"id": mine.pop_front()}
 		return {"to": _seat_spot(seat)})
 	turns.append({"id": "vira"})
-	_deck.slide(_pile_at(), _metrics["pile"], _deal(_deck, turns), MOVE)
+	var took := _deal(_deck, turns)
+	_deck.slide(_pile_at(), _metrics["pile"], took, MOVE)
+	_later(took + Wood.TURN_TIME / 2.0, _tell_manilha) # as the vira shows its face
+
+
+func _tell_manilha() -> void:
+	_untold = false
+	_on_table_changed()
+
+
+## The manilha as the table may say it: "" from the gathering of a hand until the next vira turns.
+func _manilha() -> String:
+	return "" if _gathered or _untold else _shown["manilha"]
 
 
 ## What stays in the pile once everyone standing has a hand and the vira is up.
@@ -709,7 +730,7 @@ func _key_question() -> String:
 func _draw_under(canvas: Node2D) -> void:
 	if _shown.is_empty():
 		return
-	Readout.panel(canvas, self, _panel_box(), _shown["manilha"], _shown["cards"],
+	Readout.panel(canvas, self, _panel_box(), _manilha(), _shown["cards"],
 			_shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"]))
 
 
@@ -719,7 +740,7 @@ func _draw_over(canvas: Node2D) -> void:
 	for id: String in _at_rest():
 		var node: Node2D = _nodes[id]
 		var card: String = node.card
-		if id != "vira" and node.visible and node.face_up == 1.0 and card.left(card.length() - 1) == _shown["manilha"]:
+		if id != "vira" and node.visible and node.face_up == 1.0 and card.left(card.length() - 1) == _manilha():
 			_star_on(canvas, node, 9.0)
 	for entry: Dictionary in _shown["trick"]:
 		if entry["seat"] == _won:

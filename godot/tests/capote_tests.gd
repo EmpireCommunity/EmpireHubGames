@@ -78,7 +78,7 @@ static func hand_then_bids(runner: SceneTree) -> void:
 
 
 ## The deal goes one card at a time around the table from who opens, and a full table's still ends inside the
-## server's 4 s after a hand.
+## server's 5 s after a hand.
 static func dealing(runner: SceneTree) -> void:
 	runner._check(Deck.turns([0, 2, 3], 2, 2) == [2, 3, 0, 2, 3, 0], "one card each around the table, from the opener")
 	runner._check(Deck.turns([1, 3], -1, 1) == [1, 3], "with no opener, from the first")
@@ -96,21 +96,39 @@ static func dealing(runner: SceneTree) -> void:
 	deck.queue_free()
 
 	var names := range(6).map(func(seat: int) -> Dictionary: return {"seat": seat, "name": "P%d" % seat, "connected": true})
-	for gone: int in [-1, 5]:
+	for gone: Array in [[], [5], [4, 5], [3, 4, 5], [2, 3, 4, 5]]:
 		var table: Node2D = load("res://capote/capote.tscn").instantiate()
 		runner.root.add_child(table)
 		table.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
 		table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": names})
 		var events := [{"type": "play", "seat": 0, "card": "2h"}, {"type": "trick", "winner": 0},
 				{"type": "hand_end", "players": []}]
-		if gone >= 0:
-			events.append({"type": "out", "seat": gone})
+		events.append_array(gone.map(func(seat: int) -> Dictionary: return {"type": "out", "seat": seat}))
 		events.append({"type": "deal"})
 		table.apply_update(_six(runner, 1, "play", []))
 		table.apply_update(_six(runner, 2, "bid", events))
 		var took: int = table._rest_at - Time.get_ticks_msec()
-		runner._check(took <= 4000, "six at the table, %d out: the new hand is up in %d ms" % [0 if gone < 0 else 1, took])
+		runner._check(took <= 5000, "six at the table, %d out: the new hand is up in %d ms" % [gone.size(), took])
 		table.queue_free()
+	await runner.process_frame
+
+
+## Gathering, shuffling and dealing say nothing of the new manilha; the vira does. Without motion, at once.
+static func manilha_told(runner: SceneTree) -> void:
+	var table: Node2D = load("res://capote/capote.tscn").instantiate()
+	runner.root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	table.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, null))
+	var after: Dictionary = table._shown.duplicate(true)
+	table._show_gather()
+	runner._check(table._manilha() == "", "not while the cards are gathered")
+	table._show_deal(after, true)
+	runner._check(table._manilha() == "", "nor while they are dealt")
+	table._tell_manilha()
+	runner._check(table._manilha() == "7", "the vira says it")
+	table._show_deal(after, false)
+	runner._check(table._manilha() == "7", "without motion, at once")
+	table.queue_free()
 	await runner.process_frame
 
 

@@ -19,11 +19,15 @@ static func strength(card: String, manilha: String) -> int:
 
 ## The paper of the manilha: the card that names it on the left (the table lays it), its rank in words, and the
 ## order of the cards weak to strong, the ranks and then the four manilhas. Filled: in this person's own hand; framed:
-## on the table. It reads nothing else, so it cannot tell what anyone holds.
+## on the table. It reads nothing else, so it cannot tell what anyone holds. With no manilha yet (a new hand being
+## dealt) the paper says nothing of it.
 static func panel(canvas: CanvasItem, table: Node2D, box: Rect2, manilha: String, mine: Array, played: Array) -> void:
 	Wood.slip(canvas, box, 0.004)
 	var x := box.position.x + VIRA_ROOM
 	var right := box.end.x - 8.0
+	if manilha == "":
+		table._text(canvas, Vector2(x, box.position.y + 16.0), "Manilha", 18.0, Wood.INK, -1)
+		return
 	table._text(canvas, Vector2(x, box.position.y + 16.0), "Manilha é o " + manilha, 18.0, Wood.INK, -1)
 	table._text(canvas, Vector2(x, box.position.y + 36.0), "fraco", 14.0, Wood.INK, -1)
 	table._text(canvas, Vector2(right, box.position.y + 36.0), "forte", 14.0, Wood.BRICK, 1)
