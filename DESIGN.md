@@ -92,7 +92,7 @@ Só Alegreya Sans, 800 e 900, com algarismos alinhados. Tamanhos 17, 22 e 34; a 
 ## Layout
 
 As composições são as da tabela "Composições das mesas" do `DESIGN.md` do hub, com uma diferença: o dominó em pé tem 380 de
-largura e de 500 a 640 de altura, conforme o espaço.
+largura e de 500 a 640 de altura, conforme o espaço, e o deitado tem 510 de altura e de 800 a 1150 de largura.
 
 A vez e o relógio ficam no papel do seu lado; o nome, no bilhete junto das cartas ou das peças de cada um. Cada coisa é dita uma
 vez só.
@@ -101,6 +101,12 @@ vez só.
 as cartas, o papel da manilha (a vira, o nome dela e a ordem de fraco a forte), o monte e, na hora do palpite, a pergunta com o
 relógio sobre os blocos. O meio fica livre; cada carta jogada fica do lado de quem jogou. O papel da manilha fica no canto de cima
 à esquerda, embaixo numa janela larga e baixa, e atravessado embaixo no celular; o monte, do outro lado.
+
+**Dominó, mesa aberta.** Nome, número de pedras, "passou", vez, relógio e os pontos das duplas estão nas placas do hub. A mesa
+tem a corrente, que fica com o meio todo, a sua mão, na Compra o monte e o que se pede a você ("Compre do monte", "Sem jogada:
+passe" com o bloco "Passar", a pedra que não encaixa). O monte mostra uma pedra por pedra que sobrou, para contar no olho: duas
+colunas deitadas ao lado da mesa larga, uma fileira em pé no alto da mesa em pé; vazio, some, e a corrente ganha o lugar. Quem
+assiste não vê pedras de ninguém na mão: elas saem e chegam pela borda, na direção da placa.
 
 ## Elevation & Depth
 
@@ -144,7 +150,7 @@ Peso, nunca efeito. Tudo desliza e assenta; nada salta.
 | Momento | O que se vê | Tempo | Som |
 |---|---|---|---|
 | Distribuir cartas | Cada carta sai do baralho; no truco, a vira vira aos 0,72 s e a sua mão a 1,0 s, 260 ms cada | 360 ms por carta, 100 entre elas | `deal` |
-| Distribuir pedras | A mão do dominó entra, uma pedra depois da outra | 900 ms ao todo | `deal` |
+| Dominó: mão nova | As pedras da mão anterior viram e se juntam no meio; as 28 são mexidas com duas mãos, de face para baixo, e saem uma de cada vez: a sua vira ao pousar, as dos outros saem pela borda em direção à placa, o que sobra vai para o monte (no Bloqueio, é posto de lado e some). Nada é oferecido até as mãos estarem completas. Em Duplas, antes de juntar, as mãos que sobraram ficam 1,75 s à vista sobre a corrente fechada | junta 350 ms; mexer 900 ms; cada pedra voa 300 ms, no máximo 70 entre elas e 800 da primeira à última | `shuffle`, depois um `deal` a cada quatro pedras |
 | Jogar carta ou pedra | Desliza e pousa; o som é no pouso | 240 ms a carta, 220 a pedra | `card`, `tile` |
 | Mover no xadrez e nas damas | Um arco até a casa | 420 ms por passo; nas damas, 1,2 s no máximo | `piece` |
 | Andar no ludo | De casa em casa | 150 ms por casa, 1,2 s no máximo | `piece` |
@@ -152,7 +158,7 @@ Peso, nunca efeito. Tudo desliza e assenta; nada salta.
 | Dado do ludo | Uma jogada de verdade, gravada de uma simulação: cai, rola sobre as arestas, balança e para na face do servidor | 0,93 s | `dice` |
 | Tacada | O taco bate e as bolas seguem a física; a que cai afunda na caçapa | 250 ms e 200 ms | `strike`, `pocket` |
 | Aumento | O bilhete é jogado na mesa | 200 ms | `call` |
-| Passar | A palavra, num papel (dominó) | 800 ms | `knock` |
+| Passar | A placa de quem passou diz (hub); a mesa só bate | — | `knock` |
 | Mão nova | A vaza volta para o baralho e vira no caminho | 280 ms por carta, 50 entre elas | nenhum; depois, `deal` |
 | Capote: mão nova | O monte vem ao meio e as 40 cartas voltam para ele; é cortado e riflado duas vezes; sai uma carta de cada vez para cada pessoa (quem não é você recebe o verso, que sai da mesa em direção à placa), a vira por último; o monte volta ao canto, mais baixo. O papel da manilha fica em branco até a vira mostrar a face | junta 430 ms; riflar 900 ms; cada carta voa 300 ms, no máximo 100 entre elas e 850 da primeira à última | `shuffle.cards`, depois um `deal` por carta |
 | Últimos 5 s | O número do relógio pulsa até 112%, uma vez por segundo, só na sua vez | 300 ms | `tick` |

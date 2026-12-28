@@ -2,19 +2,7 @@ extends RefCounted
 ## Where each seat goes around the table (ux.md section 5): yours at the bottom, then the playing order goes
 ## right, top, left. With four that puts the partner across. Pure.
 
-# Every chip carries its player's name, so a place never depends on how the hub orders its own list.
-const WIDE_PLACES := {
-	1: [Vector2(360, 28)],
-	2: [Vector2(754, 210), Vector2(46, 210)],
-	3: [Vector2(754, 210), Vector2(360, 28), Vector2(46, 210)],
-}
-const TALL_PLACES := {
-	1: [Vector2(190, 26)],
-	2: [Vector2(200, 26), Vector2(70, 26)],
-	3: [Vector2(224, 26), Vector2(134, 26), Vector2(44, 26)],
-}
-# Upright with no pile to draw from (pairs), the three spread over the whole width.
-const TALL_SPREAD := [Vector2(316, 26), Vector2(190, 26), Vector2(64, 26)]
+const OFF := 70.0 # past the edge of the canvas, where a tile to or from a plate starts and ends
 
 
 ## Players from the bottom one (this person's, or the first for spectators), in turn order.
@@ -25,13 +13,23 @@ static func order(players: Array, your_seat: Variant) -> Array:
 	return players
 
 
-## [{center, upright}] for the seats after the bottom one, in turn order. Upright chips stand at the sides.
-static func places(others: int, wide: bool, spread := false) -> Array[Dictionary]:
-	var count := clampi(others, 1, 3)
-	var points: Array = (WIDE_PLACES if wide else TALL_PLACES)[count]
-	if spread and not wide and count == 3:
-		points = TALL_SPREAD
-	var found: Array[Dictionary] = []
-	for i in mini(others, points.size()):
-		found.append({"center": points[i], "upright": wide and points[i].y > 100.0})
-	return found
+## Just off the canvas, towards the hub's plate of the `index`th of `others` seats after the bottom one; -1 is the
+## bottom seat when only watching. As sheet B of HUB-84: a phone has the plates in a row over the canvas, the next to
+## play last; a wide low window in two columns, the left one shared with yours; else one at each side and one above.
+## shortcut: the same places as plate_spot of shared/wood/card_table.gd (feat/open-truco-duno); call it once on main.
+static func spot(index: int, others: int, area: Rect2, tall: bool) -> Vector2:
+	if index < 0:
+		return Vector2(area.get_center().x, area.end.y + OFF)
+	var place: String = [["top"], ["right", "left"], ["right", "top", "left"]][clampi(others, 1, 3) - 1][mini(index, 2)]
+	if tall:
+		var row: Array = [["top"], ["left", "right"], ["left", "top", "right"]][clampi(others, 1, 3) - 1]
+		return Vector2(area.position.x + area.size.x * (row.find(place) + 0.5) / row.size(), area.position.y - OFF)
+	var low := area.size.x >= area.size.y * 2.0
+	if place == "left":
+		return Vector2(area.position.x - OFF, area.position.y + area.size.y * (0.25 if low else 0.45))
+	if low:
+		var share := 0.5 if others == 1 else (0.25 if place == "top" else 0.75)
+		return Vector2(area.end.x + OFF, area.position.y + area.size.y * share)
+	if place == "top":
+		return Vector2(area.get_center().x, area.position.y - OFF)
+	return Vector2(area.end.x + OFF, area.position.y + area.size.y * 0.45)

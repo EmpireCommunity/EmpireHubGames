@@ -1155,10 +1155,9 @@ func _test_chain_layout() -> void:
 		for b in range(a, 7):
 			tiles.append([a, b])
 	# The chain areas of the two compositions. The shorter ones sit behind a two-row hand (9 tiles or more),
-	# which leaves at most 18 of the 28 tiles for the chain.
-	var areas := [[DominoTable.WIDE["chain"], 40.0, 28], [Rect2(96, 64, 564, 238), 40.0, 18],
-			[Rect2(8, 56, 364, 296), 32.0, 28], [Rect2(8, 56, 364, 240), 32.0, 18],
-			[DominoTable.TALL_PAIRS_CHAIN, 32.0, 28]]
+	# which leaves at most 14 of the 28 tiles for the chain of a wide table and 19 of a tall one.
+	var areas := [[Rect2(12, 12, 776, 286), 48.0, 28], [Rect2(104, 12, 592, 286), 48.0, 24], [Rect2(104, 12, 592, 210), 48.0, 14],
+			[Rect2(8, 52, 364, 236), 38.0, 24], [Rect2(8, 52, 364, 164), 38.0, 19], [Rect2(8, 8, 364, 280), 38.0, 28]]
 	for run in 60:
 		for i in range(tiles.size() - 1, 0, -1):
 			var j := random.randi_range(0, i)
@@ -1175,7 +1174,7 @@ func _test_chain_layout() -> void:
 			for piece: Dictionary in layout["tiles"]:
 				rects.append(ChainLayout.rect_of(piece["center"], piece["axis"], piece["width"]))
 			var context := "run %d, %d tiles, anchor %d, area %s" % [run, chain.size(), anchor, area.size]
-			_check(layout["scale"] >= 0.6, "scale stays at 60%% or more (%s)" % context)
+			_check(layout["scale"] >= 0.5, "scale stays at half or more (%s)" % context)
 			for i in rects.size():
 				_check(area.grow(0.5).encloses(rects[i]), "inside the area (%s)" % context)
 				for j in i:
@@ -1322,12 +1321,14 @@ func _test_seats() -> void:
 	var players := [{"seat": 0}, {"seat": 1}, {"seat": 2}, {"seat": 3}]
 	var order := Seats.order(players, 1).map(func(player: Dictionary) -> int: return player["seat"])
 	_check(order == [1, 2, 3, 0], "own seat first, then the playing order")
-	for wide: bool in [true, false]:
-		var places := Seats.places(3, wide)
-		var right: Vector2 = places[0]["center"]
-		var across: Vector2 = places[1]["center"]
-		var left: Vector2 = places[2]["center"]
+	var area := Rect2(0, 0, 800, 510)
+	for tall: bool in [true, false]:
+		var right := Seats.spot(0, 3, area, tall)
+		var across := Seats.spot(1, 3, area, tall)
+		var left := Seats.spot(2, 3, area, tall)
 		_check(left.x < across.x and across.x < right.x, "next player right, partner across, previous left")
+		_check(not area.has_point(right) and not area.has_point(across) and not area.has_point(left), "off the canvas")
+	_check(Seats.spot(-1, 3, area, false).y > area.end.y, "a watched bottom seat is below the canvas")
 
 
 func _test_duplas() -> void:
@@ -1386,12 +1387,6 @@ func _test_hand_ending(view: Dictionary) -> void:
 			func(seat: int) -> Dictionary: return {"seat": seat, "name": "P%d" % seat, "connected": true})})
 	var update := {"v": 1, "type": "update", "seq": 1, "view": view, "events": [], "animate": false, "secret": null}
 	table.apply_update(Messages.parse(JSON.stringify(update)))
-	for wide: bool in [true, false]:
-		table._wide = wide
-		var chips: Dictionary = table._chips()
-		_check(chips.keys() == [2, 3, 0], "chips follow the playing order from the bottom seat")
-		_check(chips[0]["center"].x < chips[3]["center"].x and chips[3]["center"].x < chips[2]["center"].x,
-				"next on the right, partner across")
 	update.merge({"seq": 2, "animate": true, "view": view.merged({"round": 2, "chain": []}, true), "events": [
 		{"type": "play", "seat": 2, "tile": [6, 1], "end": "right"},
 		{"type": "round_end", "reason": "out", "winners": [2, 0], "points": 1, "knock": "simples",
@@ -1401,13 +1396,13 @@ func _test_hand_ending(view: Dictionary) -> void:
 	_check(table._view["chain"] == [[6, 6], [6, 1]] and not table._reveal_shown,
 			"the finished chain stays, with the closing tile")
 	await create_timer(table.MOVE + table.CLOSE_HOLD + 0.1).timeout
-	_check(table._view["round"] == 2 and table._reveal_shown, "then the next hand, under the result")
-	update.merge({"seq": 3, "view": view.merged({"round": 2, "chain": [[5, 5]]}, true),
-			"events": [{"type": "play", "seat": 0, "tile": [5, 5], "end": "right"}]}, true)
-	table.apply_update(Messages.parse(JSON.stringify(update)))
-	_check(table._reveal_shown and not table._reveal.is_empty(), "the opener's play does not close the result")
-	table._close_reveal(table._reveal_id)
-	_check(table._reveal.is_empty(), "its time does")
+	_check(table._view["round"] == 1 and table._reveal_shown, "the hands left over are seen over the finished chain")
+	await create_timer(table.REVEAL_READ).timeout
+	_check(table._view["round"] == 2 and table._reveal.is_empty() and table._deal_move.running(),
+			"then gathered, shuffled and dealt, with nothing over them")
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	_check(not table._deal_move.running() and table._nodes.values().all(func(node: Node2D) -> bool: return node.visible),
+			"reduced motion turned on in the middle: the hands are simply there")
 	_check(table._name_fit(0, 15.0, 4000.0) == "P0", "a short name is whole")
 	table._names[0] = "x".repeat(40)
 	_check(table._name_fit(0, 15.0, 4000.0) == "x".repeat(32) + "…", "a cut name says so")

@@ -6,7 +6,7 @@ const SHORT := 40.0
 const LONG := 80.0
 const GAP := 1.0
 const ROW := 3.0 * SHORT
-const SCALES: Array[float] = [1.0, 0.9, 0.8, 0.7, 0.6]
+const SCALES: Array[float] = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5] # the last is a long chain's, as small as one gets
 const PLACEHOLDER := [0, 1] # any non-double: the shape of an open end
 
 
