@@ -1,6 +1,6 @@
 extends RefCounted
-## What capote says on the table without being asked: the manilha and the order of the cards. Names, bids, tricks
-## and lives are on the hub's plates.
+## What a table with a vira says without being asked: the manilha and the order of the cards. Whose turn, the score
+## and what each one holds are on the hub's plates.
 ## The table lends its pen (`_text`, `_text_width`); colours and paper are the wood table's.
 
 const Wood := preload("res://shared/wood/wood.gd")

@@ -1,9 +1,8 @@
-extends "res://shared/wood/card_table.gd"
+extends "res://shared/wood/manilha_table.gd"
 ## The capote table, 2 to 6 seats. It decides no rule: it draws view, events and secret, and offers only the
 ## legal intents.
 
 const Model := preload("res://capote/model.gd")
-const Readout := preload("res://capote/readout.gd")
 
 # The three compositions (`_shape`), in table units: the canvas is what the hub's plates leave (sheet B of HUB-84),
 # so nothing of a person is drawn here. `trick` says, for up to so many seats, how wide a card of the trick is and how
@@ -27,16 +26,6 @@ const SQUARE := {
 	"ask": Rect2(145, 126, 310, 34),
 	"bids": [Rect2(108, 172, 90, 48), Rect2(206, 172, 90, 48), Rect2(304, 172, 90, 48), Rect2(402, 172, 90, 48)],
 }
-# Where the others sit, by how many they are: the next to play first, on the right.
-const PLACES := {
-	1: ["top"], 2: ["right", "left"], 3: ["right", "top", "left"],
-	4: ["right_low", "right_high", "left_high", "left_low"],
-	5: ["right_low", "right_high", "top", "left_high", "left_low"],
-}
-const OFF := 70.0 # past the edge of the canvas, where a card to or from a plate starts and ends
-# A new hand: the cards go back into the pile, which is then shuffled, in the middle and large enough to be seen.
-const SHUFFLED := 0.85 # of a card of your hand
-const GATHER_TIME := Wood.GATHER + Wood.GATHER_GAP * 3.0
 # How long each moment of an update stays before the next (1.5 s after a trick, 5 s after a hand).
 const PLAY_HOLD := 0.3
 const SEE_HOLD := 0.3
@@ -48,9 +37,7 @@ const OUT_HOLD := 1.2
 const SEEN_HOLD := 0.5 # the least a call of the hand is on screen; with motion the gathering and shuffle go on under it
 const CALLS_MOST := 1.5 # all the calls of a hand, with motion: with more of them each is shorter, the shuffle never
 
-var _metrics: Dictionary = WIDE
 var _view := {} # the latest the server said
-var _shown := {} # what is on the table: the view, mid way through its moments
 var _hits: Array[Dictionary] = [] # {rect, card}
 var _rests := {} # card -> where it sits in the hand
 var _pending_card := ""
@@ -64,27 +51,9 @@ var _out_hold := OUT_HOLD
 var _decider := -1 # the seat whose card took the last trick of the match
 var _animated := false # the last update came to be watched, not to restore a table
 var _new_hand := false # the update deals one: the trick goes back into the deck, not to who took it
-var _gathered := false # the cards are in the pile and the next hand is not yet dealt
-var _untold := false # the next hand is being dealt and its vira has not turned: the manilha is not said yet
 var _call_hold := SEEN_HOLD # one call of the hand, with motion
 var _ready_at := 0.0 # seconds into the update at which the pile is shuffled
-var _deck: Deck
 var _second := -1 # the last second the bid's clock was drawn with
-
-
-func _ready() -> void:
-	super()
-	_deck = Deck.new(_art)
-	add_child(_deck)
-	move_child(_deck, _cards_root.get_index()) # over the wood's papers, under every card
-
-
-## A canvas of another size puts the pile where the new composition has it, whatever it was doing.
-func _resize() -> void:
-	if _deck: # not yet there on the first one
-		_deck.still(0)
-		_untold = false # a deal cut short shows its vira
-	super()
 
 
 # --- messages -----------------------------------------------------------------
@@ -377,24 +346,15 @@ func _fell(title: String, sub: String, color: Color, hold: float) -> void:
 	_refresh(false)
 
 
-## The pile comes to the open middle and every card goes back into it, to be shuffled there: the last trick, the vira
-## and what the others held.
+## Every card goes back into the pile: the last trick, the vira and what the others held.
 func _show_gather() -> void:
-	var ids: Array = _shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"])
-	var width: float = _metrics["hand_card"] * SHUFFLED
-	_deck.slide(_metrics["heart"], width, 0.0, GATHER_TIME)
-	var to: Vector2 = _metrics["heart"]
-	_gather(ids + ["vira"], to, width, true)
-	_collect(_shown["players"].filter(func(player: Dictionary) -> bool:
-		return not player["out"] and not _is_you(player["seat"])).map(func(player: Dictionary) -> Vector2:
-		return _seat_spot(player["seat"])), to, width)
+	_gather_hand(_shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"]),
+			_shown["players"].filter(func(player: Dictionary) -> bool:
+				return not player["out"] and not _is_you(player["seat"])).map(func(player: Dictionary) -> Vector2:
+				return _seat_spot(player["seat"])))
 	_shown["trick"] = []
 	_won = -1
 	_tied = false
-	_gathered = true
-	_deck.fill(Model.DECK, GATHER_TIME)
-	_deck.shuffle(GATHER_TIME)
-	_sounds.play("shuffle.cards", GATHER_TIME) # silent until that take exists: "shuffle" alone is domino tiles
 	_refresh(false)
 
 
@@ -417,92 +377,32 @@ func _show_deal(after: Dictionary, motion: bool) -> void:
 		return
 	_untold = true
 	_refresh(false) # the cards at their places, from which they are then dealt
-	_deck.still(Model.DECK) # from the middle, where it was shuffled
-	_deck.position = _metrics["heart"]
-	_deck.width = _metrics["hand_card"] * SHUFFLED
 	var seats: Array = _shown["players"].filter(func(player: Dictionary) -> bool: return not player["out"]) \
 			.map(func(player: Dictionary) -> int: return player["seat"])
 	var mine: Array = _sorted_hand()
-	var turns := Deck.turns(seats, _shown["opener"], Model.HAND).map(func(seat: int) -> Dictionary:
+	_deal_from_middle(Deck.turns(seats, _shown["opener"], Model.HAND).map(func(seat: int) -> Dictionary:
 		if _is_you(seat) and not mine.is_empty():
 			return {"id": mine.pop_front()}
-		return {"to": _seat_spot(seat)})
-	turns.append({"id": "vira"})
-	var took := _deal(_deck, turns)
-	_deck.slide(_pile_at(), _metrics["pile"], took, MOVE)
-	_later(took + Wood.TURN_TIME / 2.0, _tell_manilha) # as the vira shows its face
-
-
-func _tell_manilha() -> void:
-	_untold = false
-	_on_table_changed()
-
-
-## The manilha as the table may say it: "" from the gathering of a hand until the next vira turns.
-func _manilha() -> String:
-	return "" if _gathered or _untold else _shown["manilha"]
+		return {"to": _seat_spot(seat)}))
 
 
 ## What stays in the pile once everyone standing has a hand and the vira is up.
 func _left_after_deal() -> int:
 	var standing: int = _shown["players"].filter(func(player: Dictionary) -> bool: return not player["out"]).size()
-	return Model.DECK - standing * Model.HAND - 1
+	return DECK - standing * Model.HAND - 1
 
 
 # --- layout -------------------------------------------------------------------
-
-## The composition goes by the canvas the hub leaves: a short one is drawn at its own, smaller, measures.
-func _shape() -> String:
-	var canvas := get_viewport_rect().size
-	var aspect := canvas.x / maxf(canvas.y, 1.0)
-	if aspect <= 0.9:
-		return "tall"
-	return "wide" if aspect >= 1.3 and canvas.y / _density >= 420.0 else "square"
-
 
 func _design_size() -> Vector2:
 	_metrics = {"wide": WIDE, "square": SQUARE, "tall": TALL}[_shape()]
 	return _metrics["size"]
 
 
-func _heart() -> Vector2:
-	return _metrics["heart"]
-
-
 ## The paper of the question and the blocks under it.
 func _sheet_box() -> Rect2:
 	var blocks: Array = _metrics["bids"]
 	return (_metrics["ask"] as Rect2).merge(blocks[0]).merge(blocks[-1])
-
-
-## The manilha's paper: at the top left of the canvas, at its bottom where the canvas is wide and low, and across
-## the bottom on a phone or a small frame.
-func _panel_box() -> Rect2:
-	var size: Vector2 = _metrics["panel"]
-	var area := _area()
-	if _metrics != WIDE:
-		return Rect2(Vector2(area.get_center().x - size.x / 2.0, area.end.y - size.y - 6.0), size)
-	var y := area.end.y - size.y - 8.0 if _low(area) else area.position.y + 8.0
-	return Rect2(Vector2(area.position.x + 10.0, y), size)
-
-
-## The pile: across the canvas from the manilha's paper, at the top, or at the bottom where the paper is there.
-func _pile_at() -> Vector2:
-	var area := _area()
-	var half := CardView.size_of(_metrics["pile"]) / 2.0
-	var x := area.end.x - half.x - 10.0
-	if _metrics == WIDE and _low(area):
-		return Vector2(x, area.end.y - half.y - 8.0)
-	return Vector2(x, area.position.y + half.y + (26.0 if _metrics == WIDE else 14.0))
-
-
-## The canvas in table units.
-func _area() -> Rect2:
-	return _visible if _visible.has_area() else Rect2(Vector2.ZERO, _metrics["size"])
-
-
-static func _low(area: Rect2) -> bool:
-	return area.size.x >= area.size.y * 2.0
 
 
 ## Over the lower part of the last trick; with no card on the table, where the spent hand was, clear of the plates.
@@ -575,37 +475,11 @@ func _seat_spot(seat: int) -> Vector2:
 	return plate_spot(place, PLACES[_shown["players"].size() - 1], _area(), _metrics == TALL)
 
 
-## Where the hub's plate of a place is (sheet B of HUB-84). A phone has them in a row over the canvas, the next to
-## play last; a wide low window has them in two columns, yours at the foot of the left one; else two plates stand at
-## each side and one above.
-static func plate_spot(place: String, places: Array, area: Rect2, tall: bool) -> Vector2:
-	if tall:
-		var row := ["left_low", "left_high", "left", "top", "right", "right_high", "right_low"].filter(
-				func(other: String) -> bool: return places.has(other))
-		return Vector2(area.position.x + area.size.x * (row.find(place) + 0.5) / row.size(), area.position.y - OFF)
-	var at_left := place.begins_with("left")
-	var x := area.position.x - OFF if at_left else area.end.x + OFF
-	if _low(area):
-		var column := ["left_high", "left", "left_low"] if at_left else ["top", "right_high", "right", "right_low"]
-		column = column.filter(func(other: String) -> bool: return places.has(other))
-		var rows := column.size() + (1 if at_left else 0)
-		return Vector2(x, area.position.y + area.size.y * (column.find(place) + 0.5) / rows)
-	if place == "top":
-		return Vector2(area.get_center().x, area.position.y - OFF)
-	var down := 0.3 if place.ends_with("high") else 0.65 if place.ends_with("low") else 0.45
-	return Vector2(x, area.position.y + area.size.y * down)
-
-
-func _vira_spot() -> Vector2:
-	var box := _panel_box()
-	return Vector2(box.position.x + Readout.VIRA_ROOM / 2.0 + 1.0, box.get_center().y)
-
-
 ## This person's cards, weak to strong: left to right.
 func _sorted_hand() -> Array:
 	var cards: Array = _shown["cards"].duplicate()
 	cards.sort_custom(func(a: String, b: String) -> bool:
-		return Readout.strength(a, _shown["manilha"]) < Readout.strength(b, _shown["manilha"]))
+		return ManilhaPaper.strength(a, _shown["manilha"]) < ManilhaPaper.strength(b, _shown["manilha"]))
 	return cards
 
 
@@ -626,10 +500,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 	var width := _trick_card()
 	if not _gathered:
 		goals["vira"] = {"card": _shown["vira"], "position": _vira_spot(), "width": 44.0}
-	if not _deck.busy():
-		_deck.still(Model.DECK if _gathered else _left_after_deal())
-		_deck.position = _metrics["heart"] if _gathered else _pile_at()
-		_deck.width = _metrics["hand_card"] * SHUFFLED if _gathered else _metrics["pile"]
+	_lay_pile(_left_after_deal())
 
 	for entry: Dictionary in _shown["trick"]:
 		var card: String = entry["card"]
@@ -730,7 +601,7 @@ func _key_question() -> String:
 func _draw_under(canvas: Node2D) -> void:
 	if _shown.is_empty():
 		return
-	Readout.panel(canvas, self, _panel_box(), _manilha(), _shown["cards"],
+	ManilhaPaper.panel(canvas, self, _panel_box(), _manilha(), _shown["cards"],
 			_shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"]))
 
 

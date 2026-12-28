@@ -185,11 +185,11 @@ func _test_capote_table() -> void:
 		var mine: Vector2 = CardView.size_of(layout["hand_card"])
 		var held := Rect2(layout["hand"] - Vector2(layout["spread"] + mine.x / 2.0, mine.y / 2.0 + 14.0),
 				Vector2(layout["spread"] * 2.0 + mine.x, mine.y + 14.0))
-		for others: int in constants["PLACES"]:
+		for others: int in script.PLACES:
 			var trick: Dictionary = script.trick(layout, others + 1)
 			var card: Vector2 = CardView.size_of(trick["card"])
 			var boxes: Array = [paper, held]
-			for place: String in constants["PLACES"][others] + ["bottom"]:
+			for place: String in script.PLACES[others] + ["bottom"]:
 				boxes.append(Rect2(trick["slots"][place] - card / 2.0, card))
 			for i in boxes.size():
 				_check(frame.encloses(boxes[i]), "%s: inside the frame %s" % [shape, boxes[i]])
