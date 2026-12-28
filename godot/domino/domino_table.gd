@@ -264,7 +264,7 @@ func _sound_events(events: Array[Dictionary], landing: float, opening: float, go
 				_sounds.play("draw", MOVE * mini(draws, 3), 1.0, "domino")
 				draws += 1
 			"pass":
-				_sounds.play("knock")
+				_sounds.play("knock", 0.0, 1.0, "domino")
 			"round_end":
 				if goes_on and event["points"] <= 0: # points are heard with their "+N"
 					_sounds.play("round", opening)
@@ -305,6 +305,8 @@ func _deal(round_id: int, view: Dictionary, secret: Dictionary, events: Array[Di
 		return
 	var new_hand: bool = not _view.is_empty() and _is_new_hand(view)
 	var deals: bool = live and not _reduced and _is_new_hand(view)
+	if live and _is_new_hand(view):
+		_sounds.play("shuffle") # under the deal: no wait, the turn's clock is already running
 	if live and _reduced and _is_new_hand(view):
 		_sounds.play("deal", 0.0, 1.0, "domino")
 	_closing = false

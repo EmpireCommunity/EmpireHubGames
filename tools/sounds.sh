@@ -25,15 +25,12 @@ for file in \
   music/kenney/music-jingles/audio-pizzicato/jingles-pizzicato_14.ogg \
   sfx/kenney/casino-audio/audio/card-slide-2.ogg \
   sfx/kenney/casino-audio/audio/card-slide-3.ogg \
-  sfx/kenney/casino-audio/audio/chips-collide-1.ogg \
-  sfx/kenney/casino-audio/audio/chips-collide-2.ogg \
   sfx/kenney/casino-audio/audio/dice-throw-1.ogg \
   sfx/kenney/casino-audio/audio/dice-throw-3.ogg \
   sfx/kenney/impact-sounds/audio/impactGeneric_light_000.ogg \
   sfx/kenney/impact-sounds/audio/impactGeneric_light_001.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_heavy_000.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_heavy_001.ogg \
-  sfx/kenney/impact-sounds/audio/impactWood_light_000.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_medium_000.ogg \
   sfx/kenney/impact-sounds/audio/impactWood_medium_001.ogg \
   sfx/kenney/rpg-audio/audio/bookPlace1.ogg \
