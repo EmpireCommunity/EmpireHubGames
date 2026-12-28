@@ -28,7 +28,7 @@ type Step = Transition<CapoteState, CapoteEvent>;
 
 const BIDS_MS = 1_500;
 const TRICK_MS = 1_500;
-const HAND_MS = 4_000;
+const HAND_MS = 5_000; // the table shows the last trick, then gathers, shuffles and deals
 
 // State is plain JSON by contract, so this is a full copy.
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;

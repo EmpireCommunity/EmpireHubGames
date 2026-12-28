@@ -1,6 +1,6 @@
 # @empirehub/rules-capote
 
-Capote para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.md` e `games.md`, seção 6, do EmpireHub). Cada pessoa diz quantas vazas vai fazer e paga pela diferença, com o baralho do truco. Modo `capote`, de 2 a 6 lugares, 30 s por vez.
+Capote para o contrato `GameRules` (`docs/specs/002-playable-activity/contracts.md` e `games.md`, seção 6, do EmpireHub). Cada pessoa diz quantas vazas vai fazer e paga pela diferença, com o baralho do truco. Modo `capote`, de 2 a 6 lugares, 30 s por vez. Depois de uma vaza a mesa tem 1,5 s; depois de uma mão, 5 s, para juntar, embaralhar e distribuir.
 
 - 3 cartas por pessoa em toda mão, mais a vira. Baralho de 40 cartas, ordem e manilha do truco (código de `games/truco/rules/`). O resto do baralho não é guardado.
 - Palpite de 0 a 3, ao mesmo tempo e em segredo; os números aparecem quando todos tiverem dito. A soma é livre.

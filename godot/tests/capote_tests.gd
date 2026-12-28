@@ -2,6 +2,8 @@ extends RefCounted
 ## Tests of the capote table; `runner` is run_tests.gd, for its checks and recorded shapes.
 
 const CardView := preload("res://shared/card_view.gd")
+const Deck := preload("res://shared/card_deck.gd")
+const Table := preload("res://capote/capote_table.gd")
 const Readout := preload("res://capote/readout.gd")
 
 
@@ -12,9 +14,6 @@ static func run(runner: SceneTree) -> void:
 	sorted.reverse()
 	sorted.sort_custom(func(a: String, b: String) -> bool: return Readout.strength(a, "5") < Readout.strength(b, "5"))
 	runner._check(sorted == order, "capote order: %s" % str(sorted))
-	runner._check([Readout.words(2, 0), Readout.words(1, 1), Readout.words(0, 1)] == ["faltam 2", "certo", "passou 1"],
-			"missing, made and over in words")
-
 	var table: Node2D = load("res://capote/capote.tscn").instantiate()
 	runner.root.add_child(table)
 	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
@@ -22,14 +21,9 @@ static func run(runner: SceneTree) -> void:
 			{"seat": 1, "name": "Bia", "connected": true}, {"seat": 2, "name": "Caio", "connected": true}]})
 	table.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h"]}))
 
-	# The result arrives with the last update, while its last card still flies.
-	table.apply_result({"result": {"reason": "normal", "seats": [{"seat": 0, "outcome": "win"},
-			{"seat": 1, "outcome": "loss"}, {"seat": 2, "outcome": "loss"}]}})
-	runner._check(not table._status()[0].contains("venceu"), "no winner while the card flies: " + table._status()[0])
-
 	# Someone who left has errors to spare: the same event as a capote, but not the same word.
 	table._show_out(1, 1.2)
-	runner._check(table._note(table._player(1)) == "saiu" and table._call_text["title"] == "Bia saiu",
+	runner._check(table._call_text["title"] == "Bia saiu",
 			"leaving is not a capote: %s" % table._call_text["title"])
 	table._player(2)["errors"] = 4
 	table._show_out(2, 1.2)
@@ -83,38 +77,116 @@ static func hand_then_bids(runner: SceneTree) -> void:
 	await runner.process_frame
 
 
-## The compact row: a secret bid is told without its number, and a hand's end says what it cost.
-static func compact_row(runner: SceneTree) -> void:
+## The deal goes one card at a time around the table from who opens, and a full table's still ends inside the
+## server's 5 s after a hand.
+static func dealing(runner: SceneTree) -> void:
+	runner._check(Deck.turns([0, 2, 3], 2, 2) == [2, 3, 0, 2, 3, 0], "one card each around the table, from the opener")
+	runner._check(Deck.turns([1, 3], -1, 1) == [1, 3], "with no opener, from the first")
+	for cards: int in [7, 19]:
+		var last: float = Deck.gap(cards) * (cards - 1)
+		runner._check(Deck.gap(cards) <= Deck.GAP and last <= Deck.SPAN + 0.001, "%d cards: %f s" % [cards, last])
+
+	var deck := Deck.new(null)
+	runner.root.add_child(deck)
+	deck.slide(Vector2(10, 10), 99.0, 0.0, 1.0)
+	deck._tweens[0].custom_step(0.5)
+	runner._check(deck.width == 56.0 and deck.scale.x > 1.0, "a sliding pile is scaled, not baked anew: %f" % deck.width)
+	deck._tweens[0].custom_step(1.0)
+	runner._check(deck.width == 99.0 and deck.scale == Vector2.ONE, "and lies at its own width: %f" % deck.width)
+	deck.queue_free()
+
+	var names := range(6).map(func(seat: int) -> Dictionary: return {"seat": seat, "name": "P%d" % seat, "connected": true})
+	for gone: Array in [[], [5], [4, 5], [3, 4, 5], [2, 3, 4, 5]]:
+		var table: Node2D = load("res://capote/capote.tscn").instantiate()
+		runner.root.add_child(table)
+		table.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+		table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": names})
+		var events := [{"type": "play", "seat": 0, "card": "2h"}, {"type": "trick", "winner": 0},
+				{"type": "hand_end", "players": []}]
+		events.append_array(gone.map(func(seat: int) -> Dictionary: return {"type": "out", "seat": seat}))
+		events.append({"type": "deal"})
+		table.apply_update(_six(runner, 1, "play", []))
+		table.apply_update(_six(runner, 2, "bid", events))
+		var took: int = table._rest_at - Time.get_ticks_msec()
+		runner._check(took <= 5000, "six at the table, %d out: the new hand is up in %d ms" % [gone.size(), took])
+		table.queue_free()
+	await runner.process_frame
+
+
+## Gathering, shuffling and dealing say nothing of the new manilha; the vira does. Without motion, at once.
+static func manilha_told(runner: SceneTree) -> void:
 	var table: Node2D = load("res://capote/capote.tscn").instantiate()
 	runner.root.add_child(table)
-	table.apply_table({"yourSeat": null, "turnSeats": [1], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
-	table.apply_update(runner._capote_update(1, "bid", [0], null, null))
-	var row: Dictionary = table._player(0)
-	row["bidIn"] = true
-	table._shown["opener"] = 1
-	runner._check(table._mine_words(row, -1)[0] == "já disse", "a watcher sees that the bid is in")
-	table._shown["phase"] = "play"
-	table._count_errors({0: 2})
-	runner._check(table._mine_words(row, 2)[0] == "perdeu 2", "the hand's result, not what was still missing")
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	table.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, null))
+	var after: Dictionary = table._shown.duplicate(true)
+	table._show_gather()
+	runner._check(table._manilha() == "", "not while the cards are gathered")
+	table._show_deal(after, true)
+	runner._check(table._manilha() == "", "nor while they are dealt")
+	table._tell_manilha()
+	runner._check(table._manilha() == "7", "the vira says it")
+	table._show_deal(after, false)
+	runner._check(table._manilha() == "7", "without motion, at once")
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	table._show_gather()
+	runner._check(not table._gathered, "reduced motion turned on since the update: nothing is gathered")
+	table._show_deal(after, true)
+	runner._check(table._manilha() == "7" and not table._deck.busy(), "and the deal is there at once")
 	table.queue_free()
 	await runner.process_frame
 
 
-## While everyone bids at once no plate is framed; in turn, the one to act is.
-static func rims(runner: SceneTree) -> void:
+static func _six(runner: SceneTree, seq: int, phase: String, events: Array) -> Dictionary:
+	var message: Dictionary = _dealt_update(runner, seq, phase, null, events)
+	message["animate"] = not events.is_empty()
+	for seat in [3, 4, 5]:
+		message["view"]["players"].append(message["view"]["players"][0].merged({"seat": seat}, true))
+	return message
+
+
+## The pile holds what the hands and the vira left of the 40, and a plate's place is just off the canvas: in the
+## phone's row left to right, in the wide low window's columns, else around the table.
+static func places(runner: SceneTree) -> void:
 	var table: Node2D = load("res://capote/capote.tscn").instantiate()
 	runner.root.add_child(table)
-	table.apply_table({"yourSeat": 0, "turnSeats": [0, 1, 2], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
-	table.apply_update(runner._capote_update(1, "bid", [], null, {"bids": [0, 1], "play": []}))
-	var framed: Array = table._shown["players"].filter(func(player: Dictionary) -> bool: return table._rim(player).a > 0.0)
-	runner._check(framed.is_empty(), "no frame on those who all bid at once: %d" % framed.size())
-	table.apply_update(runner._capote_update(2, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h"]}))
-	runner._check(table._rim(table._player(0)).a > 0.0 and table._rim(table._player(1)).a == 0.0, "in play, the one on turn")
+	table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	table.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, null))
+	runner._check(table._deck.left == 30, "40 less three hands and the vira: %d" % table._deck.left)
+	table.queue_free()
+
+	var area := Rect2(0, 0, 390, 520)
+	var five: Array = Table.PLACES[5]
+	var row := ["left_low", "left_high", "top", "right_high", "right_low"].map(
+			func(place: String) -> float: return Table.plate_spot(place, five, area, true).x)
+	runner._check(row == [39.0, 117.0, 195.0, 273.0, 351.0], "the phone's row, next to play last: %s" % str(row))
+	var low := Rect2(0, 0, 1192, 530)
+	var top: Vector2 = Table.plate_spot("top", five, low, false)
+	var below: Vector2 = Table.plate_spot("left_low", five, low, false)
+	runner._check(top.x > low.end.x and top.y < Table.plate_spot("right_high", five, low, false).y,
+			"wide and low, the plate above goes to the head of the right column: %s" % top)
+	runner._check(below.x < 0.0 and below.y < low.size.y * 2.0 / 3.0, "and yours takes the foot of the left one: %s" % below)
+	var wide := Rect2(0, 0, 928, 590)
+	runner._check(Table.plate_spot("top", five, wide, false).y < 0.0, "above, on a computer")
+	await runner.process_frame
+
+
+## While everyone bids, the question is this person's only; once their bid is in, no clock and no sentence.
+static func question(runner: SceneTree) -> void:
+	var table: Node2D = load("res://capote/capote.tscn").instantiate()
+	runner.root.add_child(table)
+	table.apply_table({"yourSeat": 0, "turnSeats": [0, 1, 2], "turnMsLeft": 21000,
+			"seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+	table.apply_update(runner._capote_update(1, "bid", [], null, {"bids": [0, 1, 3], "play": []}))
+	runner._check([table._question(), table._sheet_clock()] == ["Seu palpite (2 não vale)", "0:21"],
+			"the bid is asked with its clock: %s %s" % [table._question(), table._sheet_clock()])
+	table.apply_update(runner._capote_update(2, "bid", [0], 1, null))
+	runner._check([table._question(), table._sheet_clock()] == ["", ""], "nothing more once it is said")
 	table.queue_free()
 	await runner.process_frame
 
 
-## In the square composition the raised hand stays under the words of your own line.
+## In the square composition the raised hand stays under the bids' blocks.
 static func raised_hand(runner: SceneTree) -> void:
 	var size_before: Vector2i = runner.root.size
 	runner.root.size = Vector2i(500, 500)
@@ -124,8 +196,8 @@ static func raised_hand(runner: SceneTree) -> void:
 	table.apply_update(runner._capote_update(1, "play", [0, 1, 2], 1, {"bids": [], "play": ["2h", "5h", "6c"]}))
 	var card: Node2D = table._nodes["2h"]
 	var top: float = card.position.y - CardView.size_of(card.width).y / 2.0
-	var words: float = table._metrics["mine"].get_center().y + 8.0
-	runner._check(top >= words, "the raised card starts under the words: %f, %f" % [top, words])
+	var blocks: float = table._metrics["bids"][0].end.y
+	runner._check(top >= blocks, "the raised card starts under the blocks: %f, %f" % [top, blocks])
 	table.queue_free()
 	runner.root.size = size_before
 	await runner.process_frame

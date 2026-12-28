@@ -9,6 +9,10 @@
 
 ### Changed
 
+- Capote: o baralho ganhou o som das duas cortadas ao ser embaralhado, em três gravações (Kenney, CC0).
+- Capote: a mesa ficou aberta, só com as cartas, o papel da manilha e os blocos do palpite; nomes, palpites, vazas, vidas e a vez passaram para as placas do hub (pede o hub que as desenha).
+- Capote: há um monte na mesa. A cada mão as 40 cartas voltam para ele, são embaralhadas no meio e distribuídas uma a uma para todos, antes de virar a vira; o monte baixa conforme as cartas saem. Com movimento reduzido nada voa e o monte já aparece como ficou. O embaralhar dura 0,9 s, e o papel da manilha só diz a nova quando a vira mostra a face. A mesa passa a ter 5 s depois de uma mão (eram 4).
+
 - Sons: parte das gravações de bola rolando, saída, coroar, embaralhar, carroça e capturas nas damas saiu do pacote para `sounds-extra/` e chega depois que a mesa aparece; até lá toca a que ficou no pacote. O `index.pck` ficou 106 KB menor.
 - Segunda rodada de sons escolhidos: tacada fraca, bolas se tocando (leve e forte) e mais duas caçapas na sinuca; embaralhar a cada mão, mais três pedras na distribuição e as duas batidas de quem passa a vez no dominó. Os de fora são CC0, com o crédito em `godot/sounds/CREDITS.md`.
 - Sons: um som com várias gravações passa a tocar uma ao acaso, sem repetir a anterior, e já aceita gravações por força (fraca, média, forte) e por tipo de jogada ou direção.

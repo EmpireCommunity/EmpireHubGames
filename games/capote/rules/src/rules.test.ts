@@ -207,7 +207,7 @@ describe("errors", () => {
       ],
     });
     expect([state.hand, state.opener, state.phase]).toEqual([2, 1, "bid"]);
-    expect(newTurn).toEqual({ delayMs: 4_000 });
+    expect(newTurn).toEqual({ delayMs: 5_000 });
   });
 
   it("puts out whoever reaches the limit, and the last one standing wins with the fewest errors as score", () => {
@@ -289,7 +289,7 @@ describe("where the turn goes after someone leaves or capotes", () => {
     expect(after.events.map((event) => event.type)).toEqual(["out", "trick", "hand_end", "deal"]);
     expect(after.events[2]).toMatchObject({ players: [{ seat: 0, errors: 1 }, { seat: 1, errors: 0 }] });
     expect(after.state.players[2]!.cards).toEqual([]);
-    expect(after.newTurn).toEqual({ delayMs: 4_000 });
+    expect(after.newTurn).toEqual({ delayMs: 5_000 });
   });
 
   it("hands the lead to who had played when the leader leaves, and a tie keeps it there", () => {
