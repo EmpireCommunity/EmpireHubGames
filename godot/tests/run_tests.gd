@@ -185,11 +185,11 @@ func _test_capote_table() -> void:
 		var mine: Vector2 = CardView.size_of(layout["hand_card"])
 		var held := Rect2(layout["hand"] - Vector2(layout["spread"] + mine.x / 2.0, mine.y / 2.0 + 14.0),
 				Vector2(layout["spread"] * 2.0 + mine.x, mine.y + 14.0))
-		for others: int in constants["PLACES"]:
+		for others: int in script.PLACES:
 			var trick: Dictionary = script.trick(layout, others + 1)
 			var card: Vector2 = CardView.size_of(trick["card"])
 			var boxes: Array = [paper, held]
-			for place: String in constants["PLACES"][others] + ["bottom"]:
+			for place: String in script.PLACES[others] + ["bottom"]:
 				boxes.append(Rect2(trick["slots"][place] - card / 2.0, card))
 			for i in boxes.size():
 				_check(frame.encloses(boxes[i]), "%s: inside the frame %s" % [shape, boxes[i]])
@@ -379,7 +379,7 @@ func _test_truco_table() -> void:
 	_tap_at(table, table._rests[2])
 	_check(sent == [{"type": "play", "index": 1}], "a tap plays that card, once: %s" % str(sent))
 	table.apply_rejected({"seq": 1, "code": "illegal_move"})
-	_check(table._can_act() and table._status()[1], "a refused card comes back")
+	_check(table._can_act() and table._hits.size() == 3, "a refused card comes back")
 
 	sent.clear()
 	table.apply_update(_truco_update(2, _truco_view(), _truco_secret(_truco_legal({"play": [0, 1, 2], "cover": true}))))
@@ -415,7 +415,7 @@ func _test_truco_table() -> void:
 
 	sent.clear()
 	table.apply_update(_truco_update(7, _truco_view({"turn": 1}), _truco_secret(null)))
-	_check(table._status() == ["Vez de Bia", false], "whose turn it is: %s" % str(table._status()))
+	_check(table._status() == ["", false], "whose turn it is, the hub's plates say: %s" % str(table._status()))
 	_tap_at(table, table._hits[0]["rect"].get_center() if not table._hits.is_empty() else table._rests[0])
 	_check(sent.is_empty(), "nothing to send out of turn")
 	table.apply_update(_truco_update(8, _truco_view(), null))
@@ -444,20 +444,21 @@ func _test_truco_moments() -> void:
 	await create_timer(0.1).timeout
 	_check(table._shown["trick"].size() == 2 and table._shown["vira"] == "Jd", "first the card is played")
 	await create_timer(0.7).timeout
-	_check(table._won == 0 and table._shown["tricks"] == [0, 0], "then the trick is judged")
+	_check(table._won == 0, "then the trick is judged")
 	await create_timer(1.0).timeout
-	_check(table._shown["points"] == [1, 0] and table._call_text.get("title") == "Você +1",
-			"then the hand is counted: %s" % str(table._call_text.get("title")))
-	await create_timer(2.2).timeout
+	_check(table._call_text.get("title") == "Você +1" and table._gathered and table._shown["hand"].is_empty(),
+			"then the hand is said, its cards back in the pile: %s" % str(table._call_text.get("title")))
+	await create_timer(3.0).timeout
 	_check(table._shown["vira"] == "5c" and table._nodes.has("Kh") and not table._nodes.has("Ah"), "then dealt")
-	_check(seen == [2], "and reported animated once, within 4 s: %s" % str(seen))
+	_check(table._deck.left == 33, "40 less two hands and the vira: %d" % table._deck.left)
+	_check(seen == [2], "and reported animated once, within 5 s: %s" % str(seen))
 
 	# A newer update drops what was still to be shown.
 	table.apply_update(_truco_update(3, before, _truco_secret(_truco_legal(), ["Ah", "6h"])))
 	table.apply_update(_truco_update(4, after, _truco_secret(_truco_legal(), ["Kh", "6h", "Jh"]), events, true))
 	table.apply_update(_truco_update(5, before, _truco_secret(_truco_legal(), ["Ah", "6h"])))
 	await create_timer(1.5).timeout
-	_check(table._shown["vira"] == "Jd" and table._shown["tricks"] == [0] and table._call_text.is_empty(),
+	_check(table._shown["vira"] == "Jd" and table._manilha() == "K" and table._call_text.is_empty(),
 			"a snapshot is not overwritten by older moments")
 	table.queue_free()
 	await create_timer(0.2).timeout
@@ -475,13 +476,10 @@ func _test_truco_review() -> void:
 	var dealt := _truco_view({"hand": 2, "vira": "5c", "manilha": "6"})
 	table.apply_update(_truco_update(2, dealt, _truco_secret(offer, ["Kh", "6h", "Jh"]),
 			[{"type": "deal", "hand": 2, "vira": "5c", "first": 0}], true))
-	await create_timer(1.8).timeout
+	await create_timer(0.3).timeout
+	_check(table._manilha() == "", "the manilha is not told before the vira turns: " + table._manilha())
+	await create_timer(2.6).timeout
 	_check(starred == ["6h"], "a dealt manilha is marked once it lands and turns: %s" % str(starred))
-
-	table.apply_update(_truco_update(3, _truco_view({"sides": [{"side": 0, "seats": [0], "points": 11},
-		{"side": 1, "seats": [1], "points": 4}]}), _truco_secret(offer)))
-	table._show_points(0, 3, true)
-	_check(table._shown["points"] == [12, 4], "the match ends at 12: %s" % str(table._shown["points"]))
 
 	table.apply_update(_truco_update(4, _truco_view(), _truco_secret(offer)))
 	var at: Vector2 = table._rests[0]
@@ -752,8 +750,7 @@ func _test_truco_call_room() -> void:
 		rect.position += table._call.position
 		var vira: Node2D = table._nodes["vira"]
 		var vira_size: Vector2 = Vector2(vira.width, vira.width * 1.4)
-		var needed: Array = [Rect2(table._metrics["deck"] + Vector2(8, 0) - vira_size / 2.0, vira_size),
-				table._manilha_rect(), table._metrics["score"], table._metrics["value"]]
+		var needed: Array = [Rect2(vira.position - vira_size / 2.0, vira_size), table._panel_box(), table._sheet_box()]
 		needed.append_array(table._hits.map(func(hit: Dictionary) -> Rect2: return hit["rect"]))
 		for i in 3:
 			var at: Vector2 = table._rests[i]

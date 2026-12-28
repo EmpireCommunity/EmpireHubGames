@@ -102,6 +102,10 @@ as cartas, o papel da manilha (a vira, o nome dela e a ordem de fraco a forte), 
 relógio sobre os blocos. O meio fica livre; cada carta jogada fica do lado de quem jogou. O papel da manilha fica no canto de cima
 à esquerda, embaixo numa janela larga e baixa, e atravessado embaixo no celular; o monte, do outro lado.
 
+**Truco, mesa aberta.** Igual: nomes, pontos, quanto a mão vale, as três vazas, a vez e o relógio estão nas placas do hub. A mesa tem
+as cartas, o papel da manilha, o monte e os blocos do truco e da carta coberta; a frase só aparece sobre eles quando se pede algo a
+esta pessoa (responder a um aumento, a mão de onze, a mão de ferro, cobrir a carta).
+
 **Dominó, mesa aberta.** Nome, número de pedras, "passou", vez, relógio e os pontos das duplas estão nas placas do hub. A mesa
 tem a corrente, que fica com o meio todo, a sua mão, na Compra o monte e o que se pede a você ("Compre do monte", "Sem jogada:
 passe" com o bloco "Passar", a pedra que não encaixa). O monte mostra uma pedra por pedra que sobrou, para contar no olho: duas
@@ -149,7 +153,7 @@ Peso, nunca efeito. Tudo desliza e assenta; nada salta.
 
 | Momento | O que se vê | Tempo | Som |
 |---|---|---|---|
-| Distribuir cartas | Cada carta sai do baralho; no truco, a vira vira aos 0,72 s e a sua mão a 1,0 s, 260 ms cada | 360 ms por carta, 100 entre elas | `deal` |
+| Distribuir cartas | Cada carta sai do baralho | 360 ms por carta, 100 entre elas | `deal` |
 | Dominó: mão nova | As pedras da mão anterior viram e se juntam no meio; as 28 são mexidas com duas mãos, de face para baixo, e saem uma de cada vez: a sua vira ao pousar, as dos outros saem pela borda em direção à placa, o que sobra vai para o monte (no Bloqueio, é posto de lado e some). Nada é oferecido até as mãos estarem completas. Em Duplas, antes de juntar, as mãos que sobraram ficam 1,75 s à vista sobre a corrente fechada | junta 350 ms; mexer 900 ms; cada pedra voa 300 ms, no máximo 70 entre elas e 800 da primeira à última | `shuffle`, depois um `deal` a cada quatro pedras |
 | Jogar carta ou pedra | Desliza e pousa; o som é no pouso | 240 ms a carta, 220 a pedra | `card`, `tile` |
 | Mover no xadrez e nas damas | Um arco até a casa | 420 ms por passo; nas damas, 1,2 s no máximo | `piece` |
@@ -160,7 +164,7 @@ Peso, nunca efeito. Tudo desliza e assenta; nada salta.
 | Aumento | O bilhete é jogado na mesa | 200 ms | `call` |
 | Passar | A placa de quem passou diz (hub); a mesa só bate | — | `knock` |
 | Mão nova | A vaza volta para o baralho e vira no caminho | 280 ms por carta, 50 entre elas | nenhum; depois, `deal` |
-| Capote: mão nova | O monte vem ao meio e as 40 cartas voltam para ele; é cortado e riflado duas vezes; sai uma carta de cada vez para cada pessoa (quem não é você recebe o verso, que sai da mesa em direção à placa), a vira por último; o monte volta ao canto, mais baixo. O papel da manilha fica em branco até a vira mostrar a face | junta 430 ms; riflar 900 ms; cada carta voa 300 ms, no máximo 100 entre elas e 850 da primeira à última | `shuffle.cards`, depois um `deal` por carta |
+| Capote e truco: mão nova | O monte vem ao meio e as 40 cartas voltam para ele; é cortado e riflado duas vezes; sai uma carta de cada vez para cada pessoa (quem não é você recebe o verso, que sai da mesa em direção à placa), a vira por último; o monte volta ao canto, mais baixo. O papel da manilha fica em branco até a vira mostrar a face | junta o tempo da última carta chegar (280 ms e 50 por carta); riflar 900 ms; cada carta voa 300 ms, no máximo 100 entre elas e 850 da primeira à última | `shuffle.cards`, depois um `deal` por carta |
 | Últimos 5 s | O número do relógio pulsa até 112%, uma vez por segundo, só na sua vez | 300 ms | `tick` |
 | Jogada recusada | A peça volta e balança | 160 ms | `refused` |
 

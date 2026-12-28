@@ -4,7 +4,7 @@ extends RefCounted
 const CardView := preload("res://shared/card_view.gd")
 const Deck := preload("res://shared/card_deck.gd")
 const Table := preload("res://capote/capote_table.gd")
-const Readout := preload("res://capote/readout.gd")
+const Paper := preload("res://shared/wood/manilha_paper.gd")
 
 
 static func run(runner: SceneTree) -> void:
@@ -12,7 +12,7 @@ static func run(runner: SceneTree) -> void:
 	var order := ["4c", "3c", "5d", "5s", "5h", "5c"]
 	var sorted := order.duplicate()
 	sorted.reverse()
-	sorted.sort_custom(func(a: String, b: String) -> bool: return Readout.strength(a, "5") < Readout.strength(b, "5"))
+	sorted.sort_custom(func(a: String, b: String) -> bool: return Paper.strength(a, "5") < Paper.strength(b, "5"))
 	runner._check(sorted == order, "capote order: %s" % str(sorted))
 	var table: Node2D = load("res://capote/capote.tscn").instantiate()
 	runner.root.add_child(table)

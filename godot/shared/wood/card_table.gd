@@ -14,6 +14,15 @@ const CHOICE := Wood.CHOICE
 const BRICK := Wood.BRICK
 const SOFT_INK := Wood.SOFT_INK
 const SHEET_STRIP := 46.0 # the sheet with a sentence and no button
+# An open table: the hub draws each person's plate around the canvas (sheet B of HUB-84). Where the others sit, by how
+# many they are, the next to play first, on the right; a card to or from a plate starts or ends OFF past the edge.
+const PLACES := {
+	1: ["top"], 2: ["right", "left"], 3: ["right", "top", "left"],
+	4: ["right_low", "right_high", "left_high", "left_low"],
+	5: ["right_low", "right_high", "top", "left_high", "left_low"],
+}
+const OFF := 70.0
+const SHUFFLED := 0.85 # the pile being shuffled, to a card of your hand: large enough to be seen
 
 var _ending := Ending.new() # how the match ends on screen
 var _paper_words := {} # {title, why} the end has said; {} while the match goes
@@ -23,6 +32,7 @@ var _leaving: Array[Node2D] = [] # cards on their way to the deck, or from it of
 var _dealt: Array[Node2D] = [] # cards of this table still on their way from the deck
 var _key_offer := [] # the step, the question and the targets the keys last saw
 var _key_armed := false # Enter acts: the mark was seen on this offer
+var _deck: Deck
 
 
 ## Left and right go by the list (the hand, the pile, the blocks), wherever each stands on the table.
@@ -48,6 +58,70 @@ func _ready() -> void:
 	_bold.variation_embolden = 0.0
 	_heavy.base_font = Wood.HEAVY
 	add_child(_ending)
+	_deck = Deck.new(_art)
+	add_child(_deck)
+	move_child(_deck, _cards_root.get_index()) # over the wood's papers, under every card
+
+
+## The composition goes by the canvas the hub leaves: a short one is drawn at its own, smaller, measures.
+func _shape() -> String:
+	var canvas := get_viewport_rect().size
+	var aspect := canvas.x / maxf(canvas.y, 1.0)
+	if aspect <= 0.9:
+		return "tall"
+	return "wide" if aspect >= 1.3 and canvas.y / _density >= 420.0 else "square"
+
+
+## The canvas in table units.
+func _area() -> Rect2:
+	return _visible if _visible.has_area() else Rect2(Vector2.ZERO, _design_size())
+
+
+static func _low(area: Rect2) -> bool:
+	return area.size.x >= area.size.y * 2.0
+
+
+## Where the hub's plate of a place is (sheet B of HUB-84). A phone has them in a row over the canvas, the next to
+## play last; a wide low window has them in two columns, yours at the foot of the left one; else two plates stand at
+## each side and one above.
+static func plate_spot(place: String, places: Array, area: Rect2, tall: bool) -> Vector2:
+	if tall:
+		var row := ["left_low", "left_high", "left", "top", "right", "right_high", "right_low"].filter(
+				func(other: String) -> bool: return places.has(other))
+		return Vector2(area.position.x + area.size.x * (row.find(place) + 0.5) / row.size(), area.position.y - OFF)
+	var at_left := place.begins_with("left")
+	var x := area.position.x - OFF if at_left else area.end.x + OFF
+	if _low(area):
+		var column := ["left_high", "left", "left_low"] if at_left else ["top", "right_high", "right", "right_low"]
+		column = column.filter(func(other: String) -> bool: return places.has(other))
+		var rows := column.size() + (1 if at_left else 0)
+		return Vector2(x, area.position.y + area.size.y * (column.find(place) + 0.5) / rows)
+	if place == "top":
+		return Vector2(area.get_center().x, area.position.y - OFF)
+	var down := 0.3 if place.ends_with("high") else 0.65 if place.ends_with("low") else 0.45
+	return Vector2(x, area.position.y + area.size.y * down)
+
+
+## Where the pile is shuffled and dealt from: the open middle of the canvas, which each table may set apart from
+## where its trick lies.
+func _middle() -> Vector2:
+	return _heart()
+
+
+## The last of so many cards on the table lands this long after the gathering starts.
+static func _gather_time(cards: int) -> float:
+	return Wood.GATHER + Wood.GATHER_GAP * maxi(cards - 1, 0)
+
+
+## The pile comes to the middle, takes back the cards of `ids` and the backs at `spots`, and is shuffled there, to
+## hold `cards`.
+func _shuffle_in(ids: Array, spots: Array, width: float, cards: int) -> void:
+	var took := maxf(_gather(ids, _middle(), width, true), Wood.GATHER) # the others' backs take that at least
+	_deck.slide(_middle(), width, 0.0, took)
+	_collect(spots, _middle(), width)
+	_deck.fill(cards, took)
+	_deck.shuffle(took)
+	_sounds.play("shuffle.cards", took) # "shuffle" alone is domino tiles
 
 
 ## A sentence on one line, or broken near its middle when it does not fit.
@@ -101,6 +175,8 @@ func _resize() -> void:
 	var words := _call_text.duplicate()
 	var scale_of_call: float = words.get("size", 0.0) / _call_size()
 	_drop_leaving()
+	if _deck: # not yet there on the first one
+		_deck.still(0)
 	super()
 	if not words.is_empty(): # a call that is up goes to its place in the new composition
 		_show_call(words["title"], words["sub"], words["color"], _call_spot(), scale_of_call * _call_size(), false)

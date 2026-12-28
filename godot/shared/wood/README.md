@@ -4,6 +4,8 @@ For any table: `const Wood := preload("res://shared/wood/wood.gd")`, then `Wood.
 `Wood.slip` for paper, `Wood.block(canvas, rect, "violet"|"brick"|"tan", down)` for choices, `Wood.FACE` and `Wood.HEAVY`
 for type, `Wood.shadow(canvas, rect, high)` under what stands on it. A card table only has to
 `extends "res://shared/wood/card_table.gd"`, give `_sheet_box()` and draw its own rules.
+A table with a vira (truco, capote) extends `manilha_table.gd` instead: the pile, the deal and the manilha's paper
+(`manilha_paper.gd`). Card tables are open: the hub draws the people around the canvas, at `card_table.plate_spot`.
 
 ## The pictures
 
