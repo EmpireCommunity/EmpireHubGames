@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.1] - 2026-12-28
+
 ### Added
 
 - Dominó pelo teclado, em partida individual e de duplas: as pedras com jogada, as duas pontas, o monte, "Passar" e a folha do resultado. Enter faz o mesmo que o toque, e a marca do foco nunca salta sozinha para outra jogada.
