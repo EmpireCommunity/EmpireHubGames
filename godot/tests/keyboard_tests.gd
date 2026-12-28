@@ -283,8 +283,7 @@ static func _discard(root: SceneTree, check: Callable) -> void:
 	_key(table, KEY_ENTER)
 	check.call(sent == [{"type": "play", "card": "wild", "colour": 1}], "duno: the colour is chosen: %s" % str(sent))
 	table.apply_update(root._truco_update(2, root._discard_view(), secret))
-	_key(table, KEY_RIGHT)
-	_key(table, KEY_RIGHT)
+	_key(table, KEY_RIGHT) # shows the mark, on the second card: the nearest to the colour chosen
 	_key(table, KEY_RIGHT)
 	check.call(table._keyboard._focus == -1, "duno: the pile comes after the hand: %s" % str(table._keyboard._focus))
 	var mark_bottom: float = table._keyboard.position.y + table._keyboard._side.y / 2.0 + table.Keyboard.AWAY + 3.0

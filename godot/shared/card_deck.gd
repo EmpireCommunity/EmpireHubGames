@@ -12,6 +12,7 @@ const PER_LAYER := 3 # cards to one edge seen on the side of the stack
 const STEP := Vector2(-0.7, -1.1) # one edge to the next: up and left, the window is upper left
 
 var art: Node # cards.gd of the table
+var per_layer := PER_LAYER # a bigger deck packs more to an edge, or its stack stands too high
 var width := 56.0:
 	set(value):
 		width = value
@@ -109,8 +110,8 @@ func _tween(after: float) -> Tween:
 	return tween
 
 
-static func _layers(cards: int) -> int:
-	return ceili(cards / float(PER_LAYER))
+func _layers(cards: int) -> int:
+	return ceili(cards / float(per_layer))
 
 
 func _draw() -> void:

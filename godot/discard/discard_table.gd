@@ -6,36 +6,33 @@ const Model := preload("res://discard/model.gd")
 const HandLayout := preload("res://discard/hand_layout.gd")
 const DunoCards := preload("res://discard/wood_cards.gd")
 
-# Safe areas of the three compositions (card_table.gd, `_shape`). All in table units.
+# The three compositions (`_shape`), in table units: the canvas is what the hub's plates leave (sheet B of HUB-84),
+# so nothing of a person is drawn here. `sheet` holds the blocks, with the sentence over them when one is needed.
 const WIDE := {
-	"size": Vector2(800, 500), "heart": Vector2(400, 172), "pile": Vector2(336, 166), "top": Vector2(462, 166),
-	"pile_card": 72.0, "top_card": 82.0, "colour": Vector2(580, 260), "status": Vector2(400, 298),
-	"hand": Rect2(14, 318, 596, 176), "hand_card": 76.0, "call": Vector2(385, 267), "call_size": 32.0,
-	"chips": {"top": Rect2(318, 8, 164, 66), "left": Rect2(14, 140, 140, 78), "right": Rect2(646, 140, 140, 78),
-			"bottom": Rect2(318, 372, 164, 66)},
-	"sheet": Rect2(620, 350, 172, 144),
+	"size": Vector2(928, 590), "heart": Vector2(464, 196), "pile": Vector2(400, 196), "top": Vector2(534, 196),
+	"pile_card": 84.0, "top_card": 96.0, "colour": Vector2(534, 298), "status": Vector2(464, 312),
+	"hand": Rect2(60, 356, 808, 222), "hand_card": 96.0, "call": Vector2(196, 196), "call_size": 36.0,
+	"sheet": Rect2(656, 214, 262, 110),
 }
 const SQUARE := {
-	"size": Vector2(500, 500), "heart": Vector2(250, 150), "pile": Vector2(200, 146), "top": Vector2(302, 146),
-	"pile_card": 60.0, "top_card": 70.0, "colour": Vector2(250, 230), "status": Vector2(250, 266),
-	"hand": Rect2(6, 282, 488, 116), "hand_card": 64.0, "call": Vector2(250, 449), "call_size": 32.0,
-	"chips": {"top": Rect2(177, 6, 146, 66), "left": Rect2(6, 108, 100, 96), "right": Rect2(394, 108, 100, 96),
-			"bottom": Rect2(177, 326, 146, 66)},
-	"sheet": Rect2(6, 400, 488, 96),
+	"size": Vector2(600, 450), "heart": Vector2(300, 92), "pile": Vector2(244, 92), "top": Vector2(356, 92),
+	"pile_card": 58.0, "top_card": 68.0, "colour": Vector2(356, 160), "status": Vector2(300, 160),
+	"hand": Rect2(10, 278, 580, 166), "hand_card": 70.0, "call": Vector2(300, 214), "call_size": 30.0,
+	"sheet": Rect2(110, 182, 380, 92),
 }
 const TALL := {
-	"size": Vector2(390, 640), "heart": Vector2(195, 214), "pile": Vector2(146, 208), "top": Vector2(248, 208),
-	"pile_card": 66.0, "top_card": 80.0, "colour": Vector2(195, 300), "status": Vector2(195, 340),
-	"hand": Rect2(6, 322, 378, 208), "hand_card": 72.0, "call": Vector2(195, 567), "call_size": 42.0,
-	"chips": {"top": Rect2(122, 8, 146, 74), "left": Rect2(4, 110, 100, 96), "right": Rect2(294, 110, 92, 96),
-			"bottom": Rect2(122, 434, 146, 74)},
-	"sheet": Rect2(6, 540, 378, 96),
+	"size": Vector2(390, 500), "heart": Vector2(195, 96), "pile": Vector2(132, 96), "top": Vector2(256, 96),
+	"pile_card": 64.0, "top_card": 76.0, "colour": Vector2(256, 176), "status": Vector2(195, 176),
+	"hand": Rect2(6, 298, 378, 198), "hand_card": 70.0, "call": Vector2(195, 240), "call_size": 38.0,
+	"sheet": Rect2(6, 196, 378, 96),
 }
+const HAND := 7 # dealt to each at the start (the rules)
 const PLAY_HOLD := 0.3
 const DRAW_STEP := 0.12
 const GATHER_MAX := 12
 const FINAL_STAY := 0.48 # leave room for the 1.25 s paper inside the hub’s 2 s wait
 const SAY_HOLD := 0.75
+const RESHUFFLE_HOLD := Wood.GATHER + Deck.SHUFFLE + 0.05 # inside the server's wait for it (SHUFFLE_MS)
 const STRIP_TO_TAP := 40.0 # a card showing less than this is chosen by a first tap and played by a second
 
 var _metrics: Dictionary = WIDE
@@ -47,15 +44,20 @@ var _selected := -1
 var _picking := "" # the wild waiting for its colour
 var _plays := 0 # cards put on the pile since the table opened: the newest has its own node, so that it flies in
 var _under_top := "" # the card below the top one
-var _gather_delay := 0.0
 var _end := {} # {seq, reveal} of the match that ended on this board
 var _arrival := {} # last authoritative view and offer while events are in flight
 var _resting := true # the last moment of the update is on the table
+var _untold := false # a new match is being shuffled and dealt: the colour in force is not said yet
 
 
 func _init() -> void:
 	_art.free()
 	_art = DunoCards.new()
+
+
+func _ready() -> void:
+	super()
+	_deck.per_layer = 8 # 108 cards
 
 
 # --- messages -----------------------------------------------------------------
@@ -99,9 +101,11 @@ func apply_update(message: Dictionary) -> void:
 	_pending = false
 	_selected = -1
 	_picking = ""
+	_untold = false
 	_hide_call()
 	_sounds.hush()
 	_stop_feedback()
+	_deck.still(_deck.left)
 	_drop_leaving()
 	for node: Node2D in _nodes.values():
 		node.face_up = 1.0
@@ -154,6 +158,9 @@ func apply_result(message: Dictionary) -> void:
 func apply_settings(message: Dictionary) -> void:
 	var snap: bool = message["reducedMotion"] and not _reduced
 	super(message)
+	if snap:
+		_deck.still(_deck.left)
+		_untold = false
 	if not snap or (_arrival.is_empty() and not (_ending_due and not _end_told()) and not _ending.is_running()):
 		return
 	var hear_result := _ending_due and not _end_told()
@@ -189,8 +196,11 @@ func _reduced_cues(events: Array[Dictionary], after: Dictionary) -> void:
 		if ended and event["type"] != "play":
 			continue
 		match event["type"]:
-			"deal", "shuffle":
+			"deal":
 				_sounds.play("deal", wait)
+			"shuffle":
+				_sounds.play("shuffle.cards", wait)
+				_later(wait, _say.bind("Embaralhou", "o descarte voltou ao monte", MUTED, "deal"))
 			"play":
 				_sounds.play("card", wait)
 			"draw":
@@ -219,6 +229,7 @@ func _arrive(state: Dictionary, legal: Dictionary, motion: bool) -> void:
 		_put_on_top(state["top"])
 	_shown = state
 	_resting = true
+	_untold = false
 	var offers: bool = not legal.is_empty() and (not legal["play"].is_empty() or legal["draw"] or legal["pass"])
 	_legal = [legal] if offers else []
 	_refresh(motion)
@@ -233,11 +244,10 @@ func _put_on_top(card: String) -> void:
 func _stage(event: Dictionary, at: float, after: Dictionary, after_forced: bool) -> float:
 	match event["type"]:
 		"deal":
-			var gathering := _gather_seconds()
-			var last: float = Wood.VIRA_TURNS if after["hand"].is_empty() \
-					else Wood.HAND_TURNS + Wood.DEAL_GAP * (after["hand"].size() - 1)
-			_later(at, _show_deal.bind(after))
-			return at + gathering + last + Wood.TURN_TIME
+			var ready := at + _gather_time(mini(_nodes.size(), GATHER_MAX)) + Deck.SHUFFLE
+			_later(at, _show_shuffle.bind(after))
+			_later(ready, _show_deal.bind(after, event["first"]))
+			return ready + Deck.deal_time(_active(after) * HAND + 1) + Wood.TURN_TIME
 		"play":
 			_later(at, _show_play.bind(event["seat"], event["card"], event["colour"]))
 			return at + PLAY_HOLD
@@ -261,8 +271,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary, after_forced: bool)
 			_later(at, _say.bind("Passou", _who(event["seat"], "passa a vez"), MUTED, "knock"))
 			return at + SAY_HOLD * 0.6
 		"shuffle":
-			_later(at, _say.bind("Embaralhou", "o monte foi refeito", MUTED, "deal"))
-			return at + SAY_HOLD
+			_later(at, _show_reshuffle.bind(event["pile"]))
+			return at + RESHUFFLE_HOLD
 		"last_card":
 			_later(at, _show_last.bind(event["seat"]))
 			return at + SAY_HOLD
@@ -280,35 +290,73 @@ func _who(seat: int, what: String) -> String:
 	return "%s %s" % ["Você" if _is_you(seat) else _name_of(seat, 20.0, 150.0), what]
 
 
-func _gather_seconds() -> float:
-	var count := mini(_nodes.size(), GATHER_MAX)
-	return Wood.GATHER + Wood.GATHER_GAP * (count - 1) if count > 0 else 0.0
-
-
-func _show_deal(after: Dictionary) -> void:
+## A new match: what is on the table goes back into the pile, and all 108 are shuffled where it lies.
+func _show_shuffle(after: Dictionary) -> void:
 	_hide_call()
 	var old_cards := _nodes.keys().slice(0, GATHER_MAX)
-	_gather_delay = _gather(old_cards, _metrics["pile"], _metrics["pile_card"], not _reduced)
+	var took := _gather(old_cards, _metrics["pile"], _metrics["pile_card"], not _reduced)
 	_clear_cards()
 	_under_top = ""
-	_plays += 1
 	_shown = after.duplicate(true)
 	_shown["turn"] = -1
-	var top := "t%d" % _plays
-	var from := {top: _metrics["pile"]}
-	for i in _shown["hand"].size():
-		from[_hand_id(i)] = _metrics["pile"]
-	_sounds.play("deal", _gather_delay)
-	_refresh(not _reduced, from)
-	if not _reduced:
-		_turn_over(top, _gather_delay + Wood.VIRA_TURNS)
-		var order := HandLayout.order(_shown["hand"])
-		for i in order.size():
-			_turn_over(_hand_id(order[i]), _gather_delay + Wood.HAND_TURNS + Wood.DEAL_GAP * i)
-		for player: Dictionary in _shown["players"]:
-			if not _is_you(player["seat"]):
-				_deal_backs(player["seat"], player["cards"], _gather_delay, Wood.DEAL_GAP)
-	_gather_delay = 0.0
+	_shown["hand"] = [] # not dealt yet
+	_shown["top"] = ""
+	_untold = true
+	_lay_deck()
+	_deck.still(0)
+	_deck.fill(Model.MOST, took)
+	_deck.shuffle(took)
+	_sounds.play("shuffle.cards", took)
+	_refresh(false)
+
+
+## One card at a time around the table to everyone, then the first of the discards.
+func _show_deal(after: Dictionary, first: int) -> void:
+	_plays += 1
+	_shown["top"] = after["top"]
+	_shown["hand"] = after["hand"].duplicate()
+	_refresh(false) # the cards at their places, from which they are then dealt
+	var mine: Array = HandLayout.order(_shown["hand"]).map(_hand_id)
+	var seats: Array = _shown["players"].filter(func(player: Dictionary) -> bool: return not player["out"]) \
+			.map(func(player: Dictionary) -> int: return player["seat"])
+	var turns := Deck.turns(seats, first, HAND).map(func(seat: int) -> Dictionary:
+		if _match_seat != null and _is_you(seat) and not mine.is_empty():
+			return {"id": mine.pop_front()}
+		return {"to": _seat_spot(seat)})
+	turns.append({"id": "t%d" % _plays})
+	_deck.still(Model.MOST)
+	var took := _deal(_deck, turns)
+	_later(took + Wood.TURN_TIME, _tell_colour)
+
+
+func _tell_colour() -> void:
+	_untold = false
+	_on_table_changed()
+
+
+## The pile ran out: the discards but the top one go back into it and are shuffled there.
+func _show_reshuffle(count: int) -> void:
+	var under := "t%d" % (_plays - 1)
+	_gather([under], _metrics["pile"], _metrics["pile_card"], true)
+	_under_top = ""
+	var spots := []
+	for i in 5: # backs of the others under it
+		spots.append(_metrics["top"] + Vector2(i - 2, i - 2) * 5.0)
+	_collect(spots, _metrics["pile"], _metrics["pile_card"])
+	_shown["pile"] = count
+	_lay_deck()
+	_deck.still(0)
+	_deck.fill(count, Wood.GATHER)
+	_deck.shuffle(Wood.GATHER)
+	_sounds.play("shuffle.cards", Wood.GATHER)
+	_show_call("Embaralhou", "o descarte voltou ao monte", MUTED, _metrics["call"], _metrics["call_size"] * 0.7, true)
+	_later(RESHUFFLE_HOLD - 0.05, _hide_call)
+	_refresh(false)
+
+
+func _lay_deck() -> void:
+	_deck.position = _metrics["pile"]
+	_deck.width = _metrics["pile_card"]
 
 
 ## At most a few backs are in flight at once. Shared placement discards them when the table changes.
@@ -318,6 +366,7 @@ func _deal_backs(seat: int, count: int, after: float, step: float) -> void:
 		_fly("", _metrics["pile"], _seat_spot(seat), _metrics["pile_card"], after + i * step)
 	for i in range(first, _over.get_child_count()):
 		_leaving.append(_over.get_child(i))
+
 
 func _show_play(seat: int, card: String, colour: int) -> void:
 	_hide_call()
@@ -448,15 +497,14 @@ func _seat_list() -> Array:
 	return _shown["players"].map(func(player: Dictionary) -> int: return player["seat"])
 
 
-## Where a seat's cards come from and go back to.
+## Just off the canvas, towards the seat's plate, which the hub draws; your own hand is on the table.
 func _seat_spot(seat: int) -> Vector2:
 	if _shown.is_empty():
 		return _heart()
 	var side := _side_of(seat, _seat_list())
-	if side == "bottom" and _match_seat != null:
-		return _metrics["hand"].get_center()
-	var chip: Rect2 = _metrics["chips"][side]
-	return chip.get_center()
+	if side == "bottom":
+		return _metrics["hand"].get_center() if _match_seat != null else Vector2(_heart().x, _area().end.y + OFF)
+	return plate_spot(side, PLACES[_shown["players"].size() - 1], _area(), _shape() == "tall")
 
 
 ## A node of its own for each card held, also for two equal ones.
@@ -488,8 +536,12 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 	if not _under_top.is_empty():
 		goals["t%d" % (_plays - 1)] = {"card": _under_top, "position": top, "width": _metrics["top_card"],
 				"rotation": -0.14, "z": 1}
-	goals["t%d" % _plays] = {"card": _shown["top"], "position": top, "width": _metrics["top_card"],
-			"rotation": 0.05 if _plays % 2 == 0 else -0.04, "z": 2, "delay": _gather_delay}
+	if not _shown["top"].is_empty(): # not while a new match is shuffled
+		goals["t%d" % _plays] = {"card": _shown["top"], "position": top, "width": _metrics["top_card"],
+				"rotation": 0.05 if _plays % 2 == 0 else -0.04, "z": 2}
+	if not _deck.busy():
+		_deck.still(_shown["pile"])
+		_lay_deck()
 
 	# At the end this person's hand is shown with the others', where it was.
 	var hand: Array = _shown["hand"] if _shown["reveal"].is_empty() else []
@@ -513,9 +565,7 @@ func _refresh(animate: bool, from: Dictionary = {}) -> void:
 				# In a full hand a few units of lift are lost between the rows: what does not fit is dimmed.
 				"dim": not offer.is_empty() and not playable.has(card)}
 		if from.has(_hand_id(index)):
-			var deal := from.has("t%d" % _plays)
-			goals[_hand_id(index)]["delay"] = _gather_delay + dealt * (Wood.DEAL_GAP if deal else DRAW_STEP)
-			goals[_hand_id(index)]["time"] = Wood.DEAL_TIME if deal else MOVE
+			goals[_hand_id(index)]["delay"] = dealt * DRAW_STEP
 			dealt += 1
 		var size := CardView.size_of(width)
 		_hits.append({"rect": Rect2(at - size / 2.0, size), "index": index})
@@ -693,25 +743,16 @@ func _draw_under(canvas: Node2D) -> void:
 	if _shown["reveal"].is_empty():
 		_draw_direction(canvas)
 	_draw_pile(canvas)
-	var seats := _seat_list()
-	for player: Dictionary in _shown["players"]:
-		var side := _side_of(player["seat"], seats)
-		if side == "bottom" and _match_seat != null:
-			continue
-		_draw_chip(canvas, player, _metrics["chips"][side])
-	if _shown["reveal"].is_empty():
+	if _shown["reveal"].is_empty() and not _untold:
 		_draw_colour(canvas)
 
 
+## The pile itself is `_deck`; this says how many it holds, once it lies still.
 func _draw_pile(canvas: Node2D) -> void:
-	var at: Vector2 = _metrics["pile"]
-	var width: float = _metrics["pile_card"]
-	var size := CardView.size_of(width)
-	var left: int = _shown["pile"]
-	for i in clampi(ceili(left / 20.0), 0, 4):
-		_lay_back(canvas, at - Vector2.ONE * (i * 2.0), width, -0.04)
-	if _shown["reveal"].is_empty():
-		_tag(canvas, at + Vector2(0, size.y / 2.0 + 10.0), "Monte %d" % left, PAPER, INK_WOOD)
+	var size := CardView.size_of(_metrics["pile_card"])
+	if _shown["reveal"].is_empty() and not _untold and not _deck.busy():
+		_tag(canvas, _metrics["pile"] + Vector2(0, size.y / 2.0 + 18.0), "Monte %d" % _shown["pile"], PAPER, INK_WOOD)
+
 
 ## The colour in force, by its symbol and its name: it is not always the colour of the card on top.
 func _draw_colour(canvas: Node2D) -> void:
@@ -735,40 +776,6 @@ func _draw_direction(canvas: Node2D) -> void:
 	var at: Vector2 = _metrics["heart"] + Vector2(0, -_metrics["top_card"] * 0.9)
 	_tag(canvas, at, "Sentido horário" if clockwise else "Sentido anti-horário", PAPER, INK_WOOD)
 
-## The seat whose plate is framed: it is theirs to play.
-func _to_play(seat: int) -> bool:
-	return _result.is_empty() and _shown.get("turn") == seat
-
-
-func _draw_chip(canvas: Node2D, player: Dictionary, box: Rect2) -> void:
-	var seat: int = player["seat"]
-	var alpha := 1.0 if _connected(seat) and not player["out"] else 0.72
-	Wood.slip(canvas, box, -0.02 if box.get_center().x < _metrics["heart"].x else 0.02)
-	if _to_play(seat):
-		canvas.draw_rect(box.grow(1.0), CHOICE, false, 3.0)
-	var middle := box.get_center().x
-	var room := box.size.x - 12.0
-	var lines := _name_lines(seat, 17.0, room) if box.size.y >= 84.0 \
-			else PackedStringArray([_name_of(seat, 17.0, room)])
-	for i in lines.size():
-		_text(canvas, Vector2(middle, box.position.y + 13.0 + NAME_STEP * i), lines[i], 17.0, Color(INK_WOOD, alpha))
-	var below := NAME_STEP * (lines.size() - 1)
-	var note := ""
-	if player["out"]:
-		note = "saiu"
-	elif not _connected(seat):
-		note = "sem conexão"
-	elif player["cards"] == 1:
-		note = "ÚLTIMA!"
-	if not player["out"]:
-		var at := Vector2(middle, box.position.y + 36.0 + below)
-		_lay_back(canvas, at - Vector2(14, 0), 16.0, -0.13, alpha)
-		_text(canvas, at + Vector2(9, 0), str(player["cards"]), 22.0, Color(INK_WOOD, alpha))
-	if not note.is_empty():
-		var y := minf(box.end.y - 9.0, box.position.y + 58.0 + below)
-		_text(canvas, Vector2(middle, y), note, _fit_size(note, 15.0, room, 13.0),
-				BRICK if note == "ÚLTIMA!" else SOFT_INK)
-
 func _draw_over(canvas: Node2D) -> void:
 	if _shown.is_empty():
 		return
@@ -781,7 +788,8 @@ func _draw_over(canvas: Node2D) -> void:
 	_draw_reveal(canvas)
 	var said := _status()
 	if _picking.is_empty():
-		_status_pill(canvas, _metrics["status"], said[0], said[1])
+		if not said[0].is_empty() or not _notice.is_empty(): # no paper with nothing to say: the blocks stand alone
+			_status_pill(canvas, _metrics["status"], said[0], said[1])
 	else:
 		var middle := _picker_middle()
 		Wood.slip(canvas, Rect2(middle - Vector2(172, 126), Vector2(344, 272)), -0.012)
@@ -870,7 +878,8 @@ static func _reveal_names(width: float, card: float, most: int) -> float:
 	return clampf(width - 30.0 - card - (card + 3.0) * (most - 1), 90.0, 220.0)
 
 
-## The sentence that says whose turn it is and what is asked.
+## The sentence of what this person has to do beyond playing a card, gold; "" when nothing: whose turn it is, the
+## hub's plates say.
 func _status() -> Array:
 	var offer := _offer()
 	if not _picking.is_empty():
@@ -887,17 +896,10 @@ func _status() -> Array:
 			return ["Sem carta que sirva: compre", true]
 		if _selected >= 0:
 			return ["Toque de novo para jogar", true]
-		return ["Sua vez: jogue %s" % _wanted(), true]
+		return ["", false]
 	if not _shown["reveal"].is_empty() or not _result.is_empty():
 		return ["", false] # the winner is told once the last card is at rest
-	if _pending:
-		return ["Enviando a jogada", false]
-	var turn: int = _shown["turn"]
-	if turn < 0:
-		return ["", false]
-	if turn == _your_seat:
-		return ["Sua vez", true]
-	return ["Vez de " + _name_of(turn, 19.0, 180.0), false]
+	return ["Enviando a jogada" if _pending else "", false]
 
 
 ## The match is over and its last card is on the table.
@@ -948,12 +950,3 @@ func _throw_paper(motion: bool, heard := true) -> void:
 		_paper_words["why"] = "Mesa fechada"
 		_ending._options["small"] = _paper_words["why"]
 		_ending.place(_end_at())
-
-## What can be matched: the colour in force, or the value on top.
-func _wanted() -> String:
-	var colour: String = Cards.COLOUR_NAMES[_shown["colour"]]
-	var what := Cards.parse(_shown["top"])
-	if what["kind"] != "discard":
-		return colour
-	var value: String = {"skip": "carta Pula", "reverse": "carta Inverte", "draw2": "+2"}.get(what["value"], what["value"])
-	return "%s ou %s" % [colour, value]

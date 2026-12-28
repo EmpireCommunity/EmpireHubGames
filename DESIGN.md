@@ -106,6 +106,11 @@ relógio sobre os blocos. O meio fica livre; cada carta jogada fica do lado de q
 as cartas, o papel da manilha, o monte e os blocos do truco e da carta coberta; a frase só aparece sobre eles quando se pede algo a
 esta pessoa (responder a um aumento, a mão de onze, a mão de ferro, cobrir a carta).
 
+**Duno, mesa aberta.** Nomes, quantas cartas cada um tem e a vez estão nas placas do hub. A mesa tem o monte (a altura segue o
+que resta, com o número embaixo), o descarte, a cor em vigor, o sentido, a mão e os blocos; a frase só aparece quando há algo a
+fazer além de jogar uma carta. No começo as 108 cartas são embaralhadas e saem uma a uma para todos. Acabado o monte, o
+descarte, menos a carta de cima, volta para ele e é embaralhado à vista, com "Embaralhou".
+
 ## Elevation & Depth
 
 Uma janela, em cima à esquerda. Toda sombra cai para a direita e para baixo: (2, 2) em repouso, (0,65 h, 0,61 h) para o que está a

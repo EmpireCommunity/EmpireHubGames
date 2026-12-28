@@ -96,16 +96,21 @@ func apply_update(message: Dictionary) -> void:
 	_hide_call()
 	_untold = false
 	_sounds.hush()
-	if not message["animate"] or _shown.is_empty():
+	# The first view of a match that began before this person's eyes is dealt too; with no motion it is just there.
+	var first: bool = _shown.is_empty() and message["animate"] and _new_hand and not _reduced
+	if not message["animate"] or (_shown.is_empty() and not first):
 		_deck.still(_deck.left)
 		_arrive(after, legal, false)
 		_settle_after(0.0, _seq)
 		return
 	_legal = [] # nothing to tap while the table is still showing what happened
-	_shown["turn"] = -1
-	_refresh(false)
 	var at := 0.0
 	_ready_at = 0.0
+	if first:
+		_shuffle_first(after, ["trick", "hand", "partner"])
+		_ready_at = Deck.SHUFFLE
+	_shown["turn"] = -1
+	_refresh(false)
 	_to_gather = _shown["trick"].size() + _shown["hand"].size() + _shown["partner"].size() + 1 \
 			+ events.filter(func(event: Dictionary) -> bool:
 				return event["type"] == "play" and not _is_you(event["seat"])).size() # yours only changes place

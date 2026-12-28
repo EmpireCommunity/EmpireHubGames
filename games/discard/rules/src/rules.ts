@@ -21,8 +21,9 @@ const HAND = 7;
 const PLAY_MS = 300;
 const CARD_MS = 120; // each card drawn, one after the other
 const MOVE_MS = 240; // the last one coming to rest
-const SAY_MS = 750; // the words: cards to draw, skip, reverse, last card, shuffle, out
+const SAY_MS = 750; // the words: cards to draw, skip, reverse, last card, out
 const PASS_MS = 450;
+const SHUFFLE_MS = 1_300; // the discards gathered and riffled back into the pile
 const END_MS = 1_500; // every hand, after the winning card
 
 function shownMs(events: DiscardEvent[]): number {
@@ -37,6 +38,7 @@ function shownMs(events: DiscardEvent[]): number {
     if (event.type === "play") ms += PLAY_MS;
     else if (event.type === "draw") ms += CARD_MS * event.count + (event.forced ? SAY_MS : MOVE_MS);
     else if (event.type === "pass") ms += PASS_MS;
+    else if (event.type === "shuffle") ms += SHUFFLE_MS;
     else if (event.type !== "skip" || !forced) ms += SAY_MS; // the cards to draw already said who is skipped
     forced = event.type === "draw" && event.forced === true;
   }

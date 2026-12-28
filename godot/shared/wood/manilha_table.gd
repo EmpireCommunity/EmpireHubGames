@@ -38,6 +38,23 @@ func _gather_hand(ids: Array, spots: Array) -> void:
 	_shuffle_in(ids + ["vira"], spots, _metrics["hand_card"] * SHUFFLED, DECK)
 
 
+## The table before the first deal of a match: `after` with no card on it, the pile whole in the middle and shuffled
+## there, with nothing to gather.
+func _shuffle_first(after: Dictionary, held: Array) -> void:
+	_shown = after.duplicate(true)
+	for key: String in held:
+		_shown[key] = []
+	for player: Dictionary in _shown["players"]:
+		player["cards"] = 0
+	_gathered = true
+	_refresh(false)
+	_deck.still(DECK)
+	_deck.position = _middle()
+	_deck.width = _metrics["hand_card"] * SHUFFLED
+	_deck.shuffle(0.0)
+	_sounds.play("shuffle.cards")
+
+
 ## A new hand dealt from the pile in the middle, `turns` and then the vira; the table has its cards laid already.
 ## Returns when the last card lands.
 func _deal_from_middle(turns: Array) -> float:
