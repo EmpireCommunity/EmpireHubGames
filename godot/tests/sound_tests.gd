@@ -10,6 +10,7 @@ static func run(root: Node, check: Callable) -> void:
 		check.call(Sounds.STREAMS.has(key.get_slice(".", 0)), "a plain key to fall back to: " + key)
 	_choice(check)
 	_round2(root, check)
+	_extras(root, check)
 
 	var sounds := Sounds.new()
 	var played: Array[String] = []
@@ -115,3 +116,94 @@ static func _crowding(root: Node, check: Callable) -> void:
 	check.call(played.size() == 13, "a whole chain of captures is heard: %d" % played.size())
 	sounds.volume = 0.0
 	sounds.queue_free()
+
+
+## A take left out of the pack is added only from the very bytes its entry names.
+static func _extras(root: Node, check: Callable) -> void:
+	# The decoder that plays them measures them, the length included.
+	for key: String in Sounds.EXTRA:
+		for row: Array in Sounds.EXTRA[key]:
+			var bytes := FileAccess.get_file_as_bytes(
+					ProjectSettings.globalize_path("res://").path_join("../sounds-extra/" + str(row[0])))
+			check.call(Fetch._decoded(row, HTTPRequest.RESULT_SUCCESS, 200, bytes) != null, "accepted: " + str(row[0]))
+
+	var path := "../sounds-extra/" + str(Sounds.EXTRA["break"][0][0])
+	var good := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join(path))
+	var entry: Array = Sounds.EXTRA["break"][0]
+	var changed := good.duplicate()
+	changed[good.size() / 2] ^= 1
+	var success := HTTPRequest.RESULT_SUCCESS
+	for case: Array in [
+		["one byte changed", success, 200, changed],
+		["a cut file", success, 200, good.slice(0, good.size() - 10)],
+		["a page instead of the file", success, 200, "<!doctype html>".to_utf8_buffer()],
+		["not found", success, 404, PackedByteArray()],
+		["a timeout", HTTPRequest.RESULT_TIMEOUT, 0, PackedByteArray()],
+	]:
+		var refused := Fetch.new({"break": [entry]})
+		refused.done(case[1], case[2], case[3])
+		check.call(Sounds.live["break"].size() == 1, "today's takes stay: " + case[0])
+		refused.free()
+
+	var fetch := Fetch.new({"break": [entry], "new_moment": [entry]})
+	root.add_child(fetch)
+	fetch.origin = "https://hub.example"
+	fetch.volume = 1.0
+	check.call(fetch.asked.is_empty(), "nothing is asked for before a table is drawn")
+	fetch._drawn = true
+	fetch.volume = 0.0
+	check.call(fetch.asked.is_empty(), "nor at no volume")
+
+	var sounds := Sounds.new()
+	var played: Array[String] = []
+	sounds.played.connect(func(sound: String) -> void: played.append(sound))
+	root.add_child(sounds)
+	sounds.play("new_moment")
+	check.call(played.is_empty() and not sounds._voices.any(func(voice: AudioStreamPlayer) -> bool:
+			return voice.playing), "a moment whose file has not come is silent and takes no voice")
+
+	fetch.volume = 1.0
+	check.call(fetch.asked == ["https://hub.example/godot/" + str(entry[0])], "one at a time: %s" % str(fetch.asked))
+	fetch.done(success, 200, good)
+	check.call(Sounds.live["break"].size() == 2 and Sounds.live["break"][1][1] == entry[3], "the right bytes are added")
+	check.call(Sounds.STREAMS["break"].size() == 1, "beside the pack's, not in it")
+	fetch.done(success, 200, good)
+	sounds.play("new_moment")
+	check.call(played == ["new_moment"], "and heard once it has come")
+
+	var bad: Array = ["../x.ogg", entry[1], entry[2], 0.0]
+	var tired := Fetch.new({"break": [bad, entry, entry, entry, entry]})
+	root.add_child(tired)
+	tired.origin = "https://hub.example"
+	tired._drawn = true
+	tired.volume = 1.0
+	for i in Fetch.GIVE_UP_AFTER:
+		tired.done(success, 404, PackedByteArray())
+	check.call(tired.asked.size() == Fetch.GIVE_UP_AFTER, "three failures in a row stop it, a bad name is never asked")
+
+	var slow := Fetch.new({"break": [entry, entry]})
+	root.add_child(slow)
+	slow.origin = "https://hub.example"
+	slow._drawn = true
+	slow.volume = 1.0
+	slow.done(HTTPRequest.RESULT_TIMEOUT, 0, PackedByteArray())
+	check.call(slow.asked.size() == 1, "nothing more is asked for after a timeout")
+
+	var here := Fetch.new()
+	root.add_child(here)
+	here._drawn = true
+	here.volume = 1.0
+	check.call(here.origin == "" and here.asked.is_empty(), "outside the web nothing is asked for")
+
+	sounds.volume = 0.0
+	for node: Node in [sounds, fetch, tired, slow, here]:
+		node.queue_free()
+	Sounds.live = Sounds.STREAMS.duplicate(true)
+
+
+class Fetch extends "res://shared/sound_fetch.gd":
+	var asked: Array[String] = []
+
+	func _send(url: String, _size: int) -> Error:
+		asked.append(url)
+		return OK

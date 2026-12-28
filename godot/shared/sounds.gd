@@ -21,7 +21,6 @@ const STREAMS := {
 	],
 	"shuffle": [
 		[preload("res://sounds/own/shuffle_4.ogg"), -5.8],
-		[preload("res://sounds/own/shuffle_5.ogg"), -8.4],
 	],
 	"draw": [[preload("res://sounds/card-slide-2.ogg"), -9.4], [preload("res://sounds/card-slide-3.ogg"), -8.6]],
 	"draw.domino": [[preload("res://sounds/own/draw_1.ogg"), 0.0], [preload("res://sounds/own/draw_2.ogg"), 0.0]],
@@ -33,8 +32,6 @@ const STREAMS := {
 	],
 	"double": [
 		[preload("res://sounds/own/double_1.ogg"), 0.0],
-		[preload("res://sounds/own/double_2.ogg"), 0.0],
-		[preload("res://sounds/own/double_3.ogg"), -1.8],
 	],
 	"piece": [
 		[preload("res://sounds/impactGeneric_light_000.ogg"), -9.1],
@@ -74,8 +71,6 @@ const STREAMS := {
 	],
 	"pocket_roll": [
 		[preload("res://sounds/own/pocket_roll_1.ogg"), -4.4],
-		[preload("res://sounds/own/pocket_roll_2.ogg"), -5.1],
-		[preload("res://sounds/own/pocket_roll_3.ogg"), -10.7],
 	],
 	"capture": [
 		[preload("res://sounds/impactWood_heavy_000.ogg"), -8.2],
@@ -83,26 +78,18 @@ const STREAMS := {
 	],
 	"man_take": [
 		[preload("res://sounds/own/man_take_1.ogg"), -3.4],
-		[preload("res://sounds/own/man_take_2.ogg"), -3.3],
-		[preload("res://sounds/own/man_take_3.ogg"), -4.2],
 	],
 	"man_chain": [
 		[preload("res://sounds/own/man_chain_1.ogg"), -2.1],
-		[preload("res://sounds/own/man_chain_2.ogg"), -4.7],
-		[preload("res://sounds/own/man_chain_3.ogg"), -2.1],
 	],
 	"refused": [[preload("res://sounds/error_004.ogg"), -8.3]],
 	"tick": [[preload("res://sounds/tick_004.ogg"), -8.6]],
 	"call": [[preload("res://sounds/bookPlace3.ogg"), -8.2]],
 	"crown": [
 		[preload("res://sounds/own/crown_1.ogg"), 0.0],
-		[preload("res://sounds/own/crown_2.ogg"), 0.0],
-		[preload("res://sounds/own/crown_3.ogg"), 0.0],
 	],
 	"break": [
 		[preload("res://sounds/own/break_1.ogg"), -1.7],
-		[preload("res://sounds/own/break_2.ogg"), 0.0],
-		[preload("res://sounds/own/break_3.ogg"), 0.0],
 	],
 	"points": [
 		[preload("res://sounds/jingles-pizzicato_06.ogg"), -8.3],
@@ -119,6 +106,38 @@ const STREAMS := {
 	],
 	"tie": [[preload("res://sounds/jingles-pizzicato_11.ogg"), -8.2]],
 }
+## The takes kept outside the pack, in sounds-extra/ (tools/sounds.sh extra): [file, sha256, bytes, dB] and, when it
+## has one, a weight. sound_fetch.gd brings them once a table is up; until then, and if one is refused, its key plays
+## what it has, or nothing. The CI reads this table too (tools/godot/sounds-extra.ts).
+const EXTRA := {
+	"shuffle": [
+		["shuffle_5-0e2ba343bd65e9f0.ogg", "0e2ba343bd65e9f028f5b197787c4bc6fc44bf8982b873b26f08dc89b84b3112", 13286, -8.4],
+	],
+	"double": [
+		["double_2-bcc7c7a6fe3dfb98.ogg", "bcc7c7a6fe3dfb98fb18ac0ada944ea12207969b64fc5e91f7f9ad1d0a1aa65d", 5608, 0.0],
+		["double_3-689d33a40aedd66f.ogg", "689d33a40aedd66fb0547abb42b2bd641ccb1dca00108709ca67852b9ccf3cb4", 5504, -1.8],
+	],
+	"pocket_roll": [
+		["pocket_roll_2-1de5b122833b0219.ogg", "1de5b122833b0219ddcbf8c5c4a6668bc8babdaca088ce13db566f2780520807", 10268, -5.1],
+		["pocket_roll_3-bfb741ccb0d2bd94.ogg", "bfb741ccb0d2bd94d91e8d469b35fd2e09e9988abc7b021fb2d799658ba5c554", 6624, -10.7],
+	],
+	"man_take": [
+		["man_take_2-45e5ad8e8ae34405.ogg", "45e5ad8e8ae344051ee9192b76bee023d7fad81d784cd3e0a7b484883b416ee1", 5007, -3.3],
+		["man_take_3-a7ea8967a125f26f.ogg", "a7ea8967a125f26f51310bfe16bcd46ce2633bf4d75f65f0afbae0cd58e35ac7", 5314, -4.2],
+	],
+	"man_chain": [
+		["man_chain_2-bca1dc8294d1f310.ogg", "bca1dc8294d1f310f63d9c2d12eaa060d4406f05933720b28cd07dc57ac612f4", 5184, -4.7],
+		["man_chain_3-7aacce2b7e73ee2a.ogg", "7aacce2b7e73ee2a71761653e76c7ad864f0a42a4077c5e3a8d3d66c32ea6379", 5138, -2.1],
+	],
+	"crown": [
+		["crown_2-7bf780531d6519e4.ogg", "7bf780531d6519e4edec74231ecbb11fecfd1af5b787c90cc26d7e1140f8bd5c", 7287, 0.0],
+		["crown_3-43b7eea92f20f10b.ogg", "43b7eea92f20f10bdb4c77e64dfe05538d20a6cdcfbf6fab2461a32e8776125e", 7956, 0.0],
+	],
+	"break": [
+		["break_2-1450c9ae8078a0a1.ogg", "1450c9ae8078a0a1768f93c644efb1e48f6cd8039671ce10bb0b5f26c2273730", 9172, 0.0],
+		["break_3-6b2635cf15196161.ogg", "6b2635cf15196161d695ac86f76203ff9c5843188479ac81a2e1c196ff5753a2", 8934, 0.0],
+	],
+}
 const SOFT_BELOW := 0.35
 const HARD_FROM := 0.5
 ## Long ones that are not laid over themselves: a second one while the first still sounds is dropped.
@@ -130,6 +149,9 @@ const PRIORITY := {
 	"crown": 2, "break": 2, "points": 2, "round": 2, "win": 3, "loss": 3, "tie": 3,
 }
 const VOICES := 8
+
+## The takes there are now, for every table: those of the pack and those that have come since.
+static var live: Dictionary = STREAMS.duplicate(true)
 
 var volume := 1.0:
 	set(value):
@@ -178,7 +200,9 @@ func _due(batch: int, sound: String, strength: float, variant: String) -> void:
 	var loudness := volume * strength
 	if batch != _batch or loudness <= 0.0 or _voices.is_empty():
 		return
-	var key := key_for(STREAMS, sound, strength, variant)
+	var key := key_for(live, sound, strength, variant)
+	if not live.has(key): # a new moment whose file has not come: silence
+		return
 	if sound in ALONE and _sounding(key):
 		return
 	var rank: int = PRIORITY.get(sound.get_slice(".", 0), 0)
@@ -188,13 +212,22 @@ func _due(batch: int, sound: String, strength: float, variant: String) -> void:
 	_ranks[at] = rank
 	_started += 1
 	_starts[at] = _started
-	var take := next_take(rng, STREAMS[key], _last.get(key, -1))
+	var take := next_take(rng, live[key], _last.get(key, -1))
 	_last[key] = take
 	var voice := _voices[at]
-	voice.stream = STREAMS[key][take][0]
-	voice.volume_db = linear_to_db(minf(loudness, 1.0)) + STREAMS[key][take][1]
+	voice.stream = live[key][take][0]
+	voice.volume_db = linear_to_db(minf(loudness, 1.0)) + live[key][take][1]
 	voice.play()
 	played.emit(sound)
+
+
+## entry: one of EXTRA, with the stream its file gave.
+static func add_take(key: String, entry: Array, stream: AudioStream) -> void:
+	var take: Array = [stream, entry[3]]
+	take.append_array(entry.slice(4))
+	if not live.has(key):
+		live[key] = []
+	live[key].append(take)
 
 
 static func key_for(table: Dictionary, sound: String, strength: float, variant := "") -> String:
@@ -220,7 +253,7 @@ static func next_take(random: RandomNumberGenerator, takes: Array, last: int) ->
 
 func _sounding(key: String) -> bool:
 	return _voices.any(func(voice: AudioStreamPlayer) -> bool:
-		return voice.playing and STREAMS[key].any(func(take: Array) -> bool: return take[0] == voice.stream))
+		return voice.playing and live[key].any(func(take: Array) -> bool: return take[0] == voice.stream))
 
 
 ## A free voice, or the oldest of the least important ones; -1 when all of them matter more.

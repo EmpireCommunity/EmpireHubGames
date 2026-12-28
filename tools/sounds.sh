@@ -3,8 +3,24 @@
 # unedited, only the files the tables play (the .pck budget is 2 MiB).
 set -euo pipefail
 
+root="$(cd "$(dirname "$0")/.." && pwd)"
+# tools/sounds.sh extra <file.ogg>...: copies takes to sounds-extra/, which the pack leaves out, under the name their
+# content gives, and prints their lines for EXTRA in shared/sounds.gd.
+if [ "${1:-}" = extra ]; then
+  shift
+  mkdir -p "$root/sounds-extra"
+  for file in "$@"; do
+    sum="$(sha256sum "$file" | cut -d' ' -f1)"
+    name="$(basename "$file" .ogg | sed -E 's/-[0-9a-f]{16,64}$//')-${sum:0:16}.ogg"
+    [[ $name =~ ^[a-z0-9_]+-[0-9a-f]{16}\.ogg$ ]] || { echo "bad name: $file" >&2; exit 1; }
+    [ "$file" -ef "$root/sounds-extra/$name" ] || cp "$file" "$root/sounds-extra/$name"
+    printf '\t\t["%s", "%s", %s, 0.0],\n' "$name" "$sum" "$(stat -c %s "$file")"
+  done
+  exit
+fi
+
 library="${1:?usage: tools/sounds.sh <EmpireAssets checkout>}"
-dest="$(cd "$(dirname "$0")/.." && pwd)/godot/sounds"
+dest="$root/godot/sounds"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 

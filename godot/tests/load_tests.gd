@@ -2,6 +2,7 @@ extends RefCounted
 ## The loader: every game the hub can name opens, one table at a time.
 
 const Main := preload("res://main.gd")
+const SoundTests := preload("res://tests/sound_tests.gd")
 
 
 static func run(root: Node, check: Callable) -> void:
@@ -24,4 +25,18 @@ static func run(root: Node, check: Callable) -> void:
 		await root.get_tree().process_frame
 	check.call(main._game != null and main._game.scene_file_path == Main.SCENES["pool"], "the last load wins")
 	check.call(main._held.is_empty() and not main._sign.visible, "nothing stays held and the sign goes")
+	# The fetcher of the sounds, while one table leaves for another.
+	var fetch := SoundTests.Fetch.new({})
+	main.add_child(fetch)
+	main._sound_fetch = fetch
+	main._table = {"sounds": "a table has had its message"}
+	main._settings = {"sfxVolume": 1.0}
+	main._fetch_sounds()
+	main._table = {}
+	await main._load("nothing")
+	for i in 3:
+		await root.get_tree().process_frame
+	check.call(not fetch._drawn, "a table removed before it was drawn starts nothing")
+	main._on_message({"type": "settings", "sfxVolume": 0.0, "reducedMotion": false, "light": false})
+	check.call(main._game == null and fetch.volume == 0.0, "a mute with no table on screen reaches the fetcher")
 	main.queue_free()

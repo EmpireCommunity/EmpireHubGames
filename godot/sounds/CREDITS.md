@@ -6,6 +6,10 @@ Nenhum kit exportado exige atribuicao.
 
 ## Sons próprios (`own/`)
 
+Parte das gravações de um mesmo som fica fora do pacote, em `sounds-extra/` na raiz, com os 16 primeiros caracteres do
+SHA-256 no fim do nome (`shuffle_5-<hash>.ogg`): pocket_roll_2 e 3, break_2 e 3, crown_2 e 3, shuffle_5, double_2 e 3,
+man_take_2 e 3, man_chain_2 e 3. Autor e licença são os mesmos desta lista.
+
 Sons gerados por nós com a ferramenta Sound do Codex (OpenAI), em 26/12/2026, e depois cortados, passados para mono e
 nivelados. Pelos termos da OpenAI, o resultado é nosso.
 
