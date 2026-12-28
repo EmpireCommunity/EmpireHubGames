@@ -18,7 +18,7 @@ const TALL := {
 	"size": Vector2(390, 520), "heart": Vector2(195, 140), "hand": Vector2(195, 355), "hand_card": 90.0, "spread": 106.0,
 	"trick": {2: [76, 58, 0, 0], 4: [68, 54, 80, 0], 6: [64, 50, 76, 50]}, "panel": Vector2(378, 84), "pile": 40.0,
 	"ask": Rect2(40, 178, 310, 36),
-	"bids": [Rect2(15, 224, 84, 52), Rect2(107, 224, 84, 52), Rect2(199, 224, 84, 52), Rect2(291, 224, 84, 52)],
+	"bids": [Rect2(15, 224, 84, 54), Rect2(107, 224, 84, 54), Rect2(199, 224, 84, 54), Rect2(291, 224, 84, 54)],
 }
 const SQUARE := {
 	"size": Vector2(600, 450), "heart": Vector2(300, 124), "hand": Vector2(300, 302), "hand_card": 90.0, "spread": 106.0,
@@ -94,21 +94,26 @@ func apply_update(message: Dictionary) -> void:
 	_hide_call()
 	_untold = false
 	_sounds.hush()
-	if not message["animate"] or _shown.is_empty():
+	var events := Model.events(message["events"])
+	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
+	# The first view of a match that began before this person's eyes is dealt too; with no motion it is just there.
+	var first: bool = _shown.is_empty() and message["animate"] and _new_hand and not _reduced
+	if not message["animate"] or (_shown.is_empty() and not first):
 		_deck.still(_deck.left)
 		_arrive(after, legal, false)
 		_settle_after(0.0, _seq)
 		return
-	var events := Model.events(message["events"])
-	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	if same:
 		_bid_goes_on(after, legal, events)
 		return
 	_legal = [] # nothing to tap while the table is still showing what happened
-	_shown["turn"] = -1
-	_refresh(false)
 	var at := 0.0
 	_ready_at = 0.0
+	if first:
+		_shuffle_first(after, ["trick", "cards"])
+		_ready_at = Deck.SHUFFLE
+	_shown["turn"] = -1
+	_refresh(false)
 	_trick_to_gather = _shown["trick"].size() \
 			+ events.filter(func(event: Dictionary) -> bool: return event["type"] == "play").size()
 	var fallen := _all_fall(events)

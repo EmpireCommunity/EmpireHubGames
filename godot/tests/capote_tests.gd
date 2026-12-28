@@ -137,6 +137,37 @@ static func manilha_told(runner: SceneTree) -> void:
 	await runner.process_frame
 
 
+## A match that began before this person's eyes: its first view is shuffled and dealt, with nothing gathered.
+## Reduced motion, or a first view that is not animated, is the table at once.
+static func first_deal(runner: SceneTree) -> void:
+	for game: String in ["capote", "truco"]:
+		for case: Array in [[true, false], [false, false], [true, true]]:
+			var table: Node2D = load("res://%s/%s.tscn" % [game, game]).instantiate()
+			runner.root.add_child(table)
+			table.apply_settings({"reducedMotion": case[1], "sfxVolume": 0.0})
+			table.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": [{"seat": 0, "name": "Leo", "connected": true}]})
+			var message: Dictionary = runner._capote_update(1, "bid", [], null, {"bids": [0], "play": []},
+					[{"type": "deal"}]) if game == "capote" else runner._truco_update(1, runner._truco_view(),
+					runner._truco_secret(runner._truco_legal({"play": [0, 1, 2]})),
+					[{"type": "deal", "hand": 1, "vira": "Jd", "first": 0}])
+			message["animate"] = case[0]
+			table.apply_update(message)
+			if case[0] and not case[1]:
+				runner._check(table._gathered and table._deck.left == 40 and table._nodes.is_empty()
+						and table._legal.is_empty(), "%s: the first view starts with the shuffle" % game)
+				var waited := 0.0
+				while table._legal.is_empty() and waited < 6.0:
+					await runner.create_timer(0.1).timeout
+					waited += 0.1
+				runner._check(not table._legal.is_empty() and table._nodes.has("vira") and table._nodes.size() == 4,
+						"%s: then dealt: %d nodes" % [game, table._nodes.size()])
+			else:
+				runner._check(not table._legal.is_empty() and table._nodes.size() == 4,
+						"%s: at once, %s" % [game, str(case)])
+			table.queue_free()
+	await runner.process_frame
+
+
 static func _six(runner: SceneTree, seq: int, phase: String, events: Array) -> Dictionary:
 	var message: Dictionary = _dealt_update(runner, seq, phase, null, events)
 	message["animate"] = not events.is_empty()

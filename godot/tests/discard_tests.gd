@@ -37,6 +37,18 @@ static func run(runner: SceneTree) -> void:
 			"rotation ends the flip and leaves the card readable")
 	turned.queue_free()
 
+	# A slow device: the step arrives while the deal is still in the air. No card stays on its back.
+	var late: Node2D = runner._discard_scene()[0]
+	late.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	late.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5", "1-8"])))
+	var after: Dictionary = late._shown.duplicate(true)
+	late._show_deal(after, 0)
+	late._arrive(after, {}, true)
+	var down: Array = late._nodes.keys().filter(func(key: String) -> bool:
+		return not late._nodes[key].visible or late._nodes[key].face_up < 1.0)
+	runner._check(not late._nodes.is_empty() and down.is_empty(), "a deal cut short leaves no card face down: %s" % str(down))
+	late.queue_free()
+
 	# Reduced motion goes directly to the authoritative hand and offers on an animated update.
 	var reduced: Node2D = runner._discard_scene()[0]
 	reduced.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
@@ -75,22 +87,51 @@ static func run(runner: SceneTree) -> void:
 	await runner.process_frame
 
 
-## On your turn the cards that cannot be played are dimmed; on another's, their plate is framed and nothing is.
+## On your turn the cards that cannot be played are dimmed; whose turn it is, the hub's plates say.
 static func readable_turn(runner: SceneTree) -> void:
 	var table: Node2D = runner._discard_scene()[0]
 	table.apply_update(runner._truco_update(1, runner._discard_view(),
 			runner._discard_secret(["0-5", "1-7"], ["1-7"])))
 	var dimmed: Array = [table._nodes[table._hand_id(0)].dim, table._nodes[table._hand_id(1)].dim]
 	runner._check(dimmed == [true, false], "only what cannot be played is dimmed: %s" % str(dimmed))
-	runner._check(table._to_play(0) and not table._to_play(1), "the plate of who plays is framed")
+	runner._check(table._status()[0] == "", "and no sentence about the turn: " + table._status()[0])
 	table.queue_free()
 	await runner.process_frame
 
 
-## Upright, the right plate and its turn frame stay clear of the turned card on top of the pile.
-static func plate_clear_of_pile(runner: SceneTree) -> void:
-	var tall: Dictionary = load("res://discard/discard_table.gd").get_script_constant_map()["TALL"]
-	var half: Vector2 = Vector2(tall["top_card"], tall["top_card"] * 1.4) / 2.0
-	var reach: float = half.x * cos(0.06) + half.y * sin(0.06) # the card as turned
-	runner._check(tall["chips"]["right"].position.x - 1.0 >= tall["top"].x + reach,
-			"the plate meets the top card: %f %f" % [tall["chips"]["right"].position.x, tall["top"].x + reach])
+## The pile is as high as what is left; a new match is shuffled whole and dealt before anything can be done, and a
+## pile that ran out takes the discards back and is shuffled where it lies.
+static func pile(runner: SceneTree) -> void:
+	var table: Node2D = runner._discard_scene()[0]
+	table.apply_update(runner._truco_update(1, runner._discard_view({"pile": 86}), runner._discard_secret(["0-5"])))
+	runner._check(table._deck.left == 86, "the pile holds what the server says: %d" % table._deck.left)
+
+	var made: Array = runner._discard_scene()
+	var fresh: Node2D = made[0]
+	var hand := ["0-1", "0-2", "0-3", "0-4", "0-5", "0-6", "0-7"]
+	var dealt: Dictionary = runner._truco_update(1, runner._discard_view({"pile": 86}),
+			runner._discard_secret(hand, hand), [{"type": "deal", "top": "1-7", "first": 1}], true)
+	fresh.apply_update(dealt)
+	await runner.create_timer(0.2).timeout
+	runner._check(fresh._deck.left == 108 and fresh._nodes.is_empty() and fresh._legal.is_empty(),
+			"all 108 are shuffled first: %d" % fresh._deck.left)
+	var waited := 0.0
+	while fresh._legal.is_empty() and waited < 6.0:
+		await runner.create_timer(0.1).timeout
+		waited += 0.1
+	runner._check(fresh._deck.left == 86 and fresh._nodes.size() == 8 and not fresh._untold,
+			"then dealt, seven to each and one turned: %d left, %d nodes" % [fresh._deck.left, fresh._nodes.size()])
+
+	fresh.apply_update(runner._truco_update(2, runner._discard_view({"pile": 0, "turn": 0}),
+			runner._discard_secret(hand)))
+	fresh.apply_update(runner._truco_update(3, runner._discard_view({"pile": 29, "turn": 1}),
+			runner._discard_secret(hand + ["1-1"]),
+			[{"type": "shuffle", "pile": 30}, {"type": "draw", "seat": 0, "count": 1, "forced": false}], true))
+	await runner.create_timer(0.1).timeout
+	runner._check(fresh._call_text.get("title") == "Embaralhou" and fresh._deck.busy(),
+			"the reshuffle is seen and named: %s" % str(fresh._call_text.get("title")))
+	await runner.create_timer(2.0).timeout
+	runner._check(fresh._deck.left == 29 and fresh._shown["hand"].size() == 8, "then the card is drawn: %d" % fresh._deck.left)
+	table.queue_free()
+	fresh.queue_free()
+	await runner.process_frame

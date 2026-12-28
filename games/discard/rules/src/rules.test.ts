@@ -390,7 +390,7 @@ describe("timeout", () => {
     const after = rules.timeout(state, 0, ctx);
     expect(types(after.events)).toEqual(["shuffle", "draw", "pass"]);
     expect(after.state.drawn).toBeNull();
-    expect(after.newTurn?.delayMs).toBe(1_800);
+    expect(after.newTurn?.delayMs).toBe(2_350);
   });
 
   it("does not play the card it draws, even one that fits", () => {

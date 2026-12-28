@@ -116,7 +116,8 @@ func _run() -> void:
 	await CardsTests.run(self)
 	await DiscardTests.run(self)
 	await DiscardTests.readable_turn(self)
-	DiscardTests.plate_clear_of_pile(self)
+	await DiscardTests.pile(self)
+	await CapoteTests.first_deal(self)
 	await CapoteTests.run(self)
 	await CapoteTests.hand_then_bids(self)
 	await CapoteTests.raised_hand(self)
@@ -461,6 +462,32 @@ func _test_truco_moments() -> void:
 	_check(table._shown["vira"] == "Jd" and table._manilha() == "K" and table._call_text.is_empty(),
 			"a snapshot is not overwritten by older moments")
 	table.queue_free()
+	await create_timer(0.2).timeout
+
+	# Who must answer a raise: the step is reported only once the call's paper has left, so the hub's sign follows it.
+	made = _truco_scene()
+	table = made[0]
+	table.apply_update(_truco_update(1, _truco_view(), _truco_secret(_truco_legal())))
+	await process_frame
+	var told: Array = []
+	table.animated.connect(func(seq: int) -> void: told.append(seq))
+	table.apply_update(_truco_update(2, _truco_view({"phase": "raise", "turn": null, "raise": {"by": 1, "to": 3}}),
+			_truco_secret(_truco_legal({"answer": true})), [{"type": "raise", "seat": 1, "to": 3}], true))
+	await create_timer(0.7).timeout
+	_check(told.is_empty() and not table._call_text.is_empty(), "not while TRUCO! is on the table: %s" % str(told))
+	await create_timer(0.6).timeout
+	_check(told == [2] and table._call_text.is_empty(), "then reported: %s" % str(told))
+	table.queue_free()
+
+	# A portrait phone takes the upright table, also with the hub's score under it, and its blocks stay 44 px.
+	var size_before := root.size
+	root.size = Vector2i(390, 433)
+	table = _truco_scene()[0]
+	table.apply_update(_truco_update(1, _truco_view(), _truco_secret(_truco_legal({"play": [0, 1, 2], "raise": 3}))))
+	_check(table._shape() == "tall" and table._buttons[0]["rect"].size.y * table.scale.y >= 44.0,
+			"390x433 is upright: %s %f" % [table._shape(), table._buttons[0]["rect"].size.y * table.scale.y])
+	table.queue_free()
+	root.size = size_before
 	await create_timer(0.2).timeout
 
 
@@ -1000,7 +1027,7 @@ func _test_discard_review() -> void:
 	_check(table._picking.is_empty() and table._buttons.is_empty(), "the end closes the choice")
 	_check(table._status()[0] == "Desistência. Você venceu!", "a forfeit is said, not the turn: %s" % table._status()[0])
 	table.apply_update(_truco_update(2, _discard_view(), _discard_secret(hand, hand)))
-	_check(table._status()[0].begins_with("Sua vez"), "the next board starts over: %s" % table._status()[0])
+	_check(table._status()[0] == "", "the next board starts over: %s" % table._status()[0])
 	table.apply_update(_truco_update(3, _discard_view(), _discard_secret(hand),
 			[{"type": "end", "winner": 1, "hands": [{"seat": 0, "cards": hand}]}]))
 	table.apply_result({"result": {"reason": "normal",

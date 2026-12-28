@@ -41,6 +41,7 @@ const TRICK_HOLD := 0.65
 const SAY_HOLD := 0.8
 const POINTS_HOLD := 1.0 # the cards are gathered and shuffled under it
 const CALL_STAY := 1.3
+const ANSWER_STAY := 1.0 # the raise's paper, for who answers: the step is not reported until it has left
 
 var _view := {} # the latest the server said
 var _covering := false
@@ -54,6 +55,7 @@ var _second := -1 # of the turn's clock, as last drawn
 var _animated := false # the last update came to be watched, not to restore a table
 var _new_hand := false # the update deals one: the trick goes back into the pile, not to who took it
 var _ready_at := 0.0 # seconds into the update at which the pile is shuffled
+var _called_until := 0.0 # and at which the paper this person must answer has left
 var _to_gather := 0 # cards of this table that will lie on it, or be held, when the hand is gathered
 
 
@@ -96,23 +98,29 @@ func apply_update(message: Dictionary) -> void:
 	_hide_call()
 	_untold = false
 	_sounds.hush()
-	if not message["animate"] or _shown.is_empty():
+	# The first view of a match that began before this person's eyes is dealt too; with no motion it is just there.
+	var first: bool = _shown.is_empty() and message["animate"] and _new_hand and not _reduced
+	if not message["animate"] or (_shown.is_empty() and not first):
 		_deck.still(_deck.left)
 		_arrive(after, legal, false)
 		_settle_after(0.0, _seq)
 		return
 	_legal = [] # nothing to tap while the table is still showing what happened
-	_shown["turn"] = -1
-	_refresh(false)
 	var at := 0.0
 	_ready_at = 0.0
+	_called_until = 0.0
+	if first:
+		_shuffle_first(after, ["trick", "hand", "partner"])
+		_ready_at = Deck.SHUFFLE
+	_shown["turn"] = -1
+	_refresh(false)
 	_to_gather = _shown["trick"].size() + _shown["hand"].size() + _shown["partner"].size() + 1 \
 			+ events.filter(func(event: Dictionary) -> bool:
 				return event["type"] == "play" and not _is_you(event["seat"])).size() # yours only changes place
 	for event in events:
 		at = _stage(event, at, after, legal.get("answer", false))
 	_later(at, _arrive.bind(after, legal, not _reduced))
-	_settle_after(at + (0.0 if _reduced else MOVE), _seq)
+	_settle_after(maxf(at + (0.0 if _reduced else MOVE), _called_until), _seq) # the hub's sign waits for this report
 
 
 ## The table as the update leaves it, with what this person may do now.
@@ -148,6 +156,8 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			return gone + MOVE
 		"raise":
 			_later(at, _show_raise.bind(event["seat"], event["to"], answers))
+			if answers:
+				_called_until = at + ANSWER_STAY + 0.05
 			return at
 		"accept":
 			var vale := "a mão vale %d" % event["value"]
@@ -241,7 +251,7 @@ func _show_raise(seat: int, to: int, answers: bool) -> void:
 	var sub := "%s pediu" % who if answers else "%s pediu, valendo %d" % [who, to]
 	_show_call(CALLS[to], sub, GOLD_SOFT, _metrics["ask" if answers else "call"],
 			_metrics["ask_size" if answers else "call_size"], not _reduced)
-	_later(CALL_STAY, _hide_call)
+	_later(ANSWER_STAY if answers else CALL_STAY, _hide_call)
 	_sounds.play("call")
 	if not _reduced:
 		_jolt()

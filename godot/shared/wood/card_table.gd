@@ -67,7 +67,7 @@ func _ready() -> void:
 func _shape() -> String:
 	var canvas := get_viewport_rect().size
 	var aspect := canvas.x / maxf(canvas.y, 1.0)
-	if aspect <= 0.9:
+	if aspect < 1.0: # a portrait phone, also with the hub's score under the canvas
 		return "tall"
 	return "wide" if aspect >= 1.3 and canvas.y / _density >= 420.0 else "square"
 
@@ -202,11 +202,23 @@ func _drop_leaving() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	_leaving.clear()
-	for node in _dealt: # a deal cut short: the card is there, face up
+	_end_deal()
+
+
+## A deal cut short: the card is there, face up.
+func _end_deal() -> void:
+	for node in _dealt:
 		if is_instance_valid(node):
 			node.show()
 			node.face_up = 1.0
 	_dealt.clear()
+
+
+## Laying the cards again cuts the flight of those still coming from the deck (a step that arrives early on a slow
+## device).
+func _place(goals: Dictionary, motion: bool, from: Dictionary = {}) -> void:
+	_end_deal()
+	super(goals, motion, from)
 
 
 ## A hand dealt from the pile, one card at a time: each of `turns` is {id} for a card already laid on the table, which
@@ -250,6 +262,7 @@ func _deal(deck: Deck, turns: Array, sound := "deal") -> float:
 		if turn.has("id"):
 			tween.tween_property(node, "face_up", 1.0, Wood.TURN_TIME).set_trans(Tween.TRANS_CUBIC)
 			tween.finished.connect(_over.queue_redraw) # the manilha's star waits for the face
+			tween.finished.connect(_dealt.erase.bind(node)) # landed: no longer on its way
 			if _motion.has(turn["id"]):
 				_motion[turn["id"]].kill()
 			_motion[turn["id"]] = tween
@@ -509,7 +522,7 @@ func _row(blocks: Array) -> void:
 	var whole: float = weights.reduce(func(sum: float, weight: float) -> float: return sum + weight, 0.0)
 	var room := box.size.x - 24.0 - gap * (blocks.size() - 1)
 	var one := minf(room / maxf(whole, 1.0), 180.0)
-	var high := 58.0 if box.size.y >= 110.0 else 50.0
+	var high := 58.0 if box.size.y >= 110.0 else 52.0 # 45 px on a 390x433 canvas
 	var x := box.end.x - 12.0 - one * whole - gap * (blocks.size() - 1)
 	for i in blocks.size():
 		var block: Array = blocks[i]
