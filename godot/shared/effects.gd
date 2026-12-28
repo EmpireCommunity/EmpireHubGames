@@ -75,8 +75,7 @@ func _start(entry: Dictionary) -> void:
 	var piece: Variant = entry["options"].get("piece")
 	if is_instance_valid(piece) and not _table._reduced:
 		entry["rest"] = piece.scale
-	if _table._sounds.STREAMS.has(entry["moment"]):
-		_table._sounds.play(entry["moment"])
+	_table._sounds.play(entry["moment"]) # silent for a moment with no take
 
 
 func _process(delta: float) -> void:

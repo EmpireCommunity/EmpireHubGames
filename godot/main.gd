@@ -27,6 +27,7 @@ var _sign := Label.new() # on screen while a table comes into memory, which hold
 var _held: Array[Dictionary] = [] # what arrived for the table that is still opening
 var _opening := 0 # counts the loads: an older one that wakes up late does nothing
 var _waiting := false
+var _sound_fetch: Node # shared/sound_fetch.gd, once there is a table
 
 
 func _ready() -> void:
@@ -51,11 +52,13 @@ func _on_message(message: Dictionary) -> void:
 			_table = message
 			if _game:
 				_game.take(message)
+				_fetch_sounds()
 		"settings":
 			_settings = message
 			_set_quality(message["light"])
 			if _game:
 				_game.apply_settings(message)
+				_fetch_sounds()
 		"update", "result": # the table lets a move on screen end before the next one
 			if _game:
 				_game.take(message)
@@ -129,6 +132,19 @@ func _load(game_id: String) -> void:
 	_held.clear()
 	for message: Dictionary in held:
 		_on_message(message)
+	_fetch_sounds()
+
+
+## The takes left out of the pack come once a table has something to draw, and only while there is volume.
+func _fetch_sounds() -> void:
+	if _game == null or _table.is_empty():
+		return
+	if _sound_fetch == null:
+		# load, not preload: it brings the sounds into memory, which the first screen does without.
+		_sound_fetch = load("res://shared/sound_fetch.gd").new()
+		add_child(_sound_fetch)
+	_sound_fetch.volume = _settings.get("sfxVolume", 0.0)
+	_sound_fetch.table_drawn()
 
 
 func _show_sign() -> void:

@@ -137,6 +137,20 @@ jobs:
           if [ "$gzip_total" -gt "$GZIP_DOWNLOAD_LIMIT" ]; then echo "::error::the download without Brotli is over its limit"; failed=1; fi
           exit "$failed"
 
+      # After the size limits, on purpose: these are not part of the first download and have caps of their own, in the
+      # script. Whoever copies the export checks the list again.
+      - name: Sounds beside the pack
+        run: |
+          set -euo pipefail
+          node tools/godot/sounds-extra.ts godot/shared/sounds.gd sounds-extra build/web | tee -a "$GITHUB_STEP_SUMMARY"
+          cd build/web
+          shopt -s nullglob
+          files=(*.ogg)
+          if [ "${#files[@]}" -gt 0 ] || [ -f sounds.sha256 ]; then
+            sha256sum --strict -c sounds.sha256
+            test "$(wc -l < sounds.sha256)" -eq "${#files[@]}"
+          fi
+
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
