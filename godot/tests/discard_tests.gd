@@ -37,6 +37,18 @@ static func run(runner: SceneTree) -> void:
 			"rotation ends the flip and leaves the card readable")
 	turned.queue_free()
 
+	# A slow device: the step arrives while the deal is still in the air. No card stays on its back.
+	var late: Node2D = runner._discard_scene()[0]
+	late.apply_settings({"reducedMotion": false, "sfxVolume": 0.0})
+	late.apply_update(runner._truco_update(1, runner._discard_view(), runner._discard_secret(["0-5", "1-8"])))
+	var after: Dictionary = late._shown.duplicate(true)
+	late._show_deal(after, 0)
+	late._arrive(after, {}, true)
+	var down: Array = late._nodes.keys().filter(func(key: String) -> bool:
+		return not late._nodes[key].visible or late._nodes[key].face_up < 1.0)
+	runner._check(not late._nodes.is_empty() and down.is_empty(), "a deal cut short leaves no card face down: %s" % str(down))
+	late.queue_free()
+
 	# Reduced motion goes directly to the authoritative hand and offers on an animated update.
 	var reduced: Node2D = runner._discard_scene()[0]
 	reduced.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})

@@ -202,11 +202,23 @@ func _drop_leaving() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	_leaving.clear()
-	for node in _dealt: # a deal cut short: the card is there, face up
+	_end_deal()
+
+
+## A deal cut short: the card is there, face up.
+func _end_deal() -> void:
+	for node in _dealt:
 		if is_instance_valid(node):
 			node.show()
 			node.face_up = 1.0
 	_dealt.clear()
+
+
+## Laying the cards again cuts the flight of those still coming from the deck (a step that arrives early on a slow
+## device).
+func _place(goals: Dictionary, motion: bool, from: Dictionary = {}) -> void:
+	_end_deal()
+	super(goals, motion, from)
 
 
 ## A hand dealt from the pile, one card at a time: each of `turns` is {id} for a card already laid on the table, which
@@ -250,6 +262,7 @@ func _deal(deck: Deck, turns: Array, sound := "deal") -> float:
 		if turn.has("id"):
 			tween.tween_property(node, "face_up", 1.0, Wood.TURN_TIME).set_trans(Tween.TRANS_CUBIC)
 			tween.finished.connect(_over.queue_redraw) # the manilha's star waits for the face
+			tween.finished.connect(_dealt.erase.bind(node)) # landed: no longer on its way
 			if _motion.has(turn["id"]):
 				_motion[turn["id"]].kill()
 			_motion[turn["id"]] = tween
