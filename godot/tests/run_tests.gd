@@ -41,6 +41,7 @@ const EffectsTests := preload("res://tests/effects_tests.gd")
 const WoodEndingTests := preload("res://tests/wood_ending_tests.gd")
 const PoolEndTests := preload("res://tests/pool_end_tests.gd")
 const HoldTests := preload("res://tests/hold_tests.gd")
+const NamesTests := preload("res://tests/names_tests.gd")
 
 var _failures := 0
 
@@ -94,6 +95,7 @@ func _run() -> void:
 	for failure in await EffectsTests.run(root):
 		_check(false, failure)
 	EndTests.run(root, _check)
+	NamesTests.run(root, _check)
 	KeyboardTests.run(self, _check)
 	BoardsTests.run(root, _check)
 	DominoTests.run(root, _check)
