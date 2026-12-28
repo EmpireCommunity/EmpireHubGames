@@ -128,6 +128,11 @@ static func manilha_told(runner: SceneTree) -> void:
 	runner._check(table._manilha() == "7", "the vira says it")
 	table._show_deal(after, false)
 	runner._check(table._manilha() == "7", "without motion, at once")
+	table.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
+	table._show_gather()
+	runner._check(not table._gathered, "reduced motion turned on since the update: nothing is gathered")
+	table._show_deal(after, true)
+	runner._check(table._manilha() == "7" and not table._deck.busy(), "and the deal is there at once")
 	table.queue_free()
 	await runner.process_frame
 

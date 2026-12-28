@@ -53,6 +53,7 @@ var _animated := false # the last update came to be watched, not to restore a ta
 var _new_hand := false # the update deals one: the trick goes back into the deck, not to who took it
 var _call_hold := SEEN_HOLD # one call of the hand, with motion
 var _ready_at := 0.0 # seconds into the update at which the pile is shuffled
+var _trick_to_gather := 0 # cards of the trick that will lie there when the hand is gathered
 var _second := -1 # the last second the bid's clock was drawn with
 
 
@@ -98,16 +99,18 @@ func apply_update(message: Dictionary) -> void:
 		_arrive(after, legal, false)
 		_settle_after(0.0, _seq)
 		return
+	var events := Model.events(message["events"])
+	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	if same:
-		_bid_goes_on(after, legal, Model.events(message["events"]))
+		_bid_goes_on(after, legal, events)
 		return
 	_legal = [] # nothing to tap while the table is still showing what happened
 	_shown["turn"] = -1
 	_refresh(false)
 	var at := 0.0
-	var events := Model.events(message["events"])
-	_new_hand = events.any(func(event: Dictionary) -> bool: return event["type"] == "deal")
 	_ready_at = 0.0
+	_trick_to_gather = _shown["trick"].size() \
+			+ events.filter(func(event: Dictionary) -> bool: return event["type"] == "play").size()
 	var fallen := _all_fall(events)
 	_share_hold(1 if fallen else events.filter(func(event: Dictionary) -> bool: return event["type"] == "out").size(),
 			after["phase"] == "over")
@@ -210,7 +213,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 			var moving := _new_hand and not _reduced
 			if moving: # the cards are gathered and shuffled under the calls, so that the deal fits the server's hold
 				_later(at, _show_gather)
-				_ready_at = at + GATHER_TIME + Deck.SHUFFLE
+				_ready_at = at + _gather_time(_trick_to_gather + 1) + Deck.SHUFFLE
 			_later(at, _show_hand_end.bind(event["errors"], last))
 			return at + (LAST_HOLD if last else _call_hold if moving else _hand_hold)
 		"out":
@@ -223,7 +226,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary) -> float:
 				return at
 			if _ready_at == 0.0: # a deal with no hand before it
 				_later(at, _show_gather)
-				_ready_at = at + GATHER_TIME + Deck.SHUFFLE
+				_ready_at = at + _gather_time(_trick_to_gather + 1) + Deck.SHUFFLE
 			var start := maxf(at, _ready_at)
 			_later(start, _show_deal.bind(after, true))
 			var standing: int = after["players"].filter(func(player: Dictionary) -> bool: return not player["out"]).size()
@@ -346,13 +349,16 @@ func _show_all_out() -> void:
 
 func _fell(title: String, sub: String, color: Color, hold: float) -> void:
 	_show_call(title, sub, color, _call_spot(), 34.0, not _reduced)
-	_later(hold - 0.05, _hide_call)
+	if _reduced or not _new_hand: # with a deal to come, the call stays over the gathering until it starts
+		_later(hold - 0.05, _hide_call)
 	_sounds.play("call")
 	_refresh(false)
 
 
 ## Every card goes back into the pile: the last trick, the vira and what the others held.
 func _show_gather() -> void:
+	if _reduced: # turned on since this was timed: nothing flies, and the deal shows the hand at once
+		return
 	_gather_hand(_shown["trick"].map(func(entry: Dictionary) -> String: return entry["card"]),
 			_shown["players"].filter(func(player: Dictionary) -> bool:
 				return not player["out"] and not _is_you(player["seat"])).map(func(player: Dictionary) -> Vector2:
@@ -372,6 +378,7 @@ func _show_deal(after: Dictionary, motion: bool) -> void:
 		_shown[key] = after[key].duplicate() if after[key] is Array else after[key]
 	_shown["players"] = after["players"].duplicate(true)
 	_shown["trick"] = []
+	motion = motion and not _reduced
 	for player: Dictionary in _shown["players"]:
 		player["cards"] = 0 if player["out"] else Model.HAND
 	_gathered = false

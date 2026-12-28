@@ -54,6 +54,7 @@ var _second := -1 # of the turn's clock, as last drawn
 var _animated := false # the last update came to be watched, not to restore a table
 var _new_hand := false # the update deals one: the trick goes back into the pile, not to who took it
 var _ready_at := 0.0 # seconds into the update at which the pile is shuffled
+var _to_gather := 0 # cards of this table that will lie on it, or be held, when the hand is gathered
 
 
 func _init() -> void:
@@ -105,6 +106,9 @@ func apply_update(message: Dictionary) -> void:
 	_refresh(false)
 	var at := 0.0
 	_ready_at = 0.0
+	_to_gather = _shown["trick"].size() + _shown["hand"].size() + _shown["partner"].size() + 1 \
+			+ events.filter(func(event: Dictionary) -> bool:
+				return event["type"] == "play" and not _is_you(event["seat"])).size() # yours only changes place
 	for event in events:
 		at = _stage(event, at, after, legal.get("answer", false))
 	_later(at, _arrive.bind(after, legal, not _reduced))
@@ -164,7 +168,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 			var last: bool = after["phase"] == "over"
 			if _new_hand and not _reduced: # gathered and shuffled under the call, so the deal fits the server's hold
 				_later(at, _show_gather)
-				_ready_at = at + GATHER_TIME + Deck.SHUFFLE
+				_ready_at = at + _gather_time(_to_gather) + Deck.SHUFFLE
 			if last: # the deciding hand is said by the paper of the end
 				return at
 			_later(at, _show_points.bind(event["winner"], event["points"]))
@@ -175,7 +179,7 @@ func _stage(event: Dictionary, at: float, after: Dictionary, answers: bool) -> f
 				return at
 			if _ready_at == 0.0: # a deal with no hand before it
 				_later(at, _show_gather)
-				_ready_at = at + GATHER_TIME + Deck.SHUFFLE
+				_ready_at = at + _gather_time(_to_gather) + Deck.SHUFFLE
 			var start := maxf(at, _ready_at)
 			_later(start, _show_deal.bind(after, true, event["first"]))
 			return start + Deck.deal_time(after["players"].size() * 3 + 1) + Wood.TURN_TIME
@@ -283,6 +287,8 @@ func _show_points(winner: int, points: int) -> void:
 
 ## Every card goes back into the pile: the trick, the vira, what you still hold, the partner's and the others'.
 func _show_gather() -> void:
+	if _reduced: # turned on since this was timed: nothing flies, and the deal shows the hand at once
+		return
 	var ids: Array = _shown["trick"].map(func(entry: Dictionary) -> String:
 			return _trick_id(entry["seat"], entry["card"])) + _hand_ids() + _shown["partner"]
 	_gather_hand(ids, _shown["players"].filter(func(player: Dictionary) -> bool:
@@ -307,6 +313,7 @@ func _show_deal(after: Dictionary, motion: bool, first: int) -> void:
 		_shown[key] = after[key].duplicate(true) if after[key] is Array else after[key]
 	_shown["trick"] = []
 	_shown["raise"] = {}
+	motion = motion and not _reduced
 	_shown["value"] = 1
 	_shown["phase"] = "play"
 	for player: Dictionary in _shown["players"]:

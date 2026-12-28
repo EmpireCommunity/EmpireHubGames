@@ -23,7 +23,6 @@ const PLACES := {
 }
 const OFF := 70.0
 const SHUFFLED := 0.85 # the pile being shuffled, to a card of your hand: large enough to be seen
-const GATHER_TIME := Wood.GATHER + Wood.GATHER_GAP * 3.0
 
 var _ending := Ending.new() # how the match ends on screen
 var _paper_words := {} # {title, why} the end has said; {} while the match goes
@@ -103,15 +102,20 @@ static func plate_spot(place: String, places: Array, area: Rect2, tall: bool) ->
 	return Vector2(x, area.position.y + area.size.y * down)
 
 
+## The last of so many cards on the table lands this long after the gathering starts.
+static func _gather_time(cards: int) -> float:
+	return Wood.GATHER + Wood.GATHER_GAP * maxi(cards - 1, 0)
+
+
 ## The pile comes to the middle, takes back the cards of `ids` and the backs at `spots`, and is shuffled there, to
 ## hold `cards`.
 func _shuffle_in(ids: Array, spots: Array, width: float, cards: int) -> void:
-	_deck.slide(_heart(), width, 0.0, GATHER_TIME)
-	_gather(ids, _heart(), width, true)
+	var took := maxf(_gather(ids, _heart(), width, true), Wood.GATHER) # the others' backs take that at least
+	_deck.slide(_heart(), width, 0.0, took)
 	_collect(spots, _heart(), width)
-	_deck.fill(cards, GATHER_TIME)
-	_deck.shuffle(GATHER_TIME)
-	_sounds.play("shuffle.cards", GATHER_TIME) # "shuffle" alone is domino tiles
+	_deck.fill(cards, took)
+	_deck.shuffle(took)
+	_sounds.play("shuffle.cards", took) # "shuffle" alone is domino tiles
 
 
 ## A sentence on one line, or broken near its middle when it does not fit.
