@@ -67,7 +67,7 @@ func _ready() -> void:
 func _shape() -> String:
 	var canvas := get_viewport_rect().size
 	var aspect := canvas.x / maxf(canvas.y, 1.0)
-	if aspect <= 0.9:
+	if aspect < 1.0: # a portrait phone, also with the hub's score under the canvas
 		return "tall"
 	return "wide" if aspect >= 1.3 and canvas.y / _density >= 420.0 else "square"
 
@@ -509,7 +509,7 @@ func _row(blocks: Array) -> void:
 	var whole: float = weights.reduce(func(sum: float, weight: float) -> float: return sum + weight, 0.0)
 	var room := box.size.x - 24.0 - gap * (blocks.size() - 1)
 	var one := minf(room / maxf(whole, 1.0), 180.0)
-	var high := 58.0 if box.size.y >= 110.0 else 50.0
+	var high := 58.0 if box.size.y >= 110.0 else 52.0 # 45 px on a 390x433 canvas
 	var x := box.end.x - 12.0 - one * whole - gap * (blocks.size() - 1)
 	for i in blocks.size():
 		var block: Array = blocks[i]

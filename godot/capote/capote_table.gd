@@ -18,7 +18,7 @@ const TALL := {
 	"size": Vector2(390, 520), "heart": Vector2(195, 140), "hand": Vector2(195, 355), "hand_card": 90.0, "spread": 106.0,
 	"trick": {2: [76, 58, 0, 0], 4: [68, 54, 80, 0], 6: [64, 50, 76, 50]}, "panel": Vector2(378, 84), "pile": 40.0,
 	"ask": Rect2(40, 178, 310, 36),
-	"bids": [Rect2(15, 224, 84, 52), Rect2(107, 224, 84, 52), Rect2(199, 224, 84, 52), Rect2(291, 224, 84, 52)],
+	"bids": [Rect2(15, 224, 84, 54), Rect2(107, 224, 84, 54), Rect2(199, 224, 84, 54), Rect2(291, 224, 84, 54)],
 }
 const SQUARE := {
 	"size": Vector2(600, 450), "heart": Vector2(300, 124), "hand": Vector2(300, 302), "hand_card": 90.0, "spread": 106.0,
