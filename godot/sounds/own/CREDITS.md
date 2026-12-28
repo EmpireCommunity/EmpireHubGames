@@ -20,3 +20,4 @@ como os sons acima, gerada em 27/12/2026.
 | deal_7, pass_5 (montado de duas batidas) | Macif | https://freesound.org/people/Macif/sounds/329099/ | CC0 |
 | shuffle_4 | Millavsb | https://freesound.org/people/Millavsb/sounds/197868/ | CC0 |
 | shuffle_5 | escobarrb26 | https://freesound.org/people/escobarrb26/sounds/538524/ | CC0 |
+| shuffle_cards_1, shuffle_cards_2, shuffle_cards_3 (duas passadas cada, de `card-shuffle`) | Kenney (Casino Audio) | https://kenney.nl/assets/casino-audio | CC0 |

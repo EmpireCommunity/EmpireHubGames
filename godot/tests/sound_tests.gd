@@ -11,6 +11,10 @@ static func run(root: Node, check: Callable) -> void:
 	_choice(check)
 	_round2(root, check)
 	_extras(root, check)
+	check.call(Sounds.key_for(Sounds.STREAMS, "shuffle.cards", 1.0) == "shuffle.cards", "cards are not shuffled as tiles")
+	for take: Array in Sounds.STREAMS["shuffle.cards"]:
+		var seconds: float = take[0].get_length()
+		check.call(seconds <= preload("res://shared/card_deck.gd").SHUFFLE + 0.01, "over with the riffle: %.2f s" % seconds)
 
 	var sounds := Sounds.new()
 	var played: Array[String] = []

@@ -22,6 +22,11 @@ const STREAMS := {
 	"shuffle": [
 		[preload("res://sounds/own/shuffle_4.ogg"), -5.8],
 	],
+	"shuffle.cards": [ # the two riffles of a card table's pile, 0.9 s (card_deck.gd)
+		[preload("res://sounds/own/shuffle_cards_1.ogg"), -4.8],
+		[preload("res://sounds/own/shuffle_cards_2.ogg"), -5.2],
+		[preload("res://sounds/own/shuffle_cards_3.ogg"), -5.3],
+	],
 	"draw": [[preload("res://sounds/card-slide-2.ogg"), -9.4], [preload("res://sounds/card-slide-3.ogg"), -8.6]],
 	"draw.domino": [[preload("res://sounds/own/draw_1.ogg"), 0.0], [preload("res://sounds/own/draw_2.ogg"), 0.0]],
 	"card": [[preload("res://sounds/bookPlace1.ogg"), -10.8], [preload("res://sounds/bookPlace2.ogg"), -11.5]],

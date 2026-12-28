@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Capote: o baralho ganhou o som das duas cortadas ao ser embaralhado, em três gravações (Kenney, CC0).
 - Capote: a mesa ficou aberta, só com as cartas, o papel da manilha e os blocos do palpite; nomes, palpites, vazas, vidas e a vez passaram para as placas do hub (pede o hub que as desenha).
 - Capote: há um monte na mesa. A cada mão as 40 cartas voltam para ele, são embaralhadas no meio e distribuídas uma a uma para todos, antes de virar a vira; o monte baixa conforme as cartas saem. Com movimento reduzido nada voa e o monte já aparece como ficou. O embaralhar dura 0,9 s, e o papel da manilha só diz a nova quando a vira mostra a face. A mesa passa a ter 5 s depois de uma mão (eram 4).
 
