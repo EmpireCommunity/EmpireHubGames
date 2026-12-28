@@ -56,6 +56,11 @@ var _ready_at := 0.0 # seconds into the update at which the pile is shuffled
 var _second := -1 # the last second the bid's clock was drawn with
 
 
+func _init() -> void:
+	super()
+	_metrics = WIDE # until the first layout picks one
+
+
 # --- messages -----------------------------------------------------------------
 
 func apply_update(message: Dictionary) -> void:
