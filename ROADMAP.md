@@ -10,9 +10,7 @@ State on 2026-12-28. Who has each item: a name, `team` (the maintainers) or `fre
 
 ## In progress
 
-| Id | What | Who |
-|---|---|---|
-| GM-02 | Dominó: the first hand of a match is shuffled and dealt in sight | team |
+Nothing now.
 
 ## Pending
 
@@ -25,6 +23,7 @@ State on 2026-12-28. Who has each item: a name, `team` (the maintainers) or `fre
 
 | Id | What | Who |
 |---|---|---|
+| GM-02 | Dominó: the first hand of a match is shuffled and dealt in sight | team |
 | GM-05 | Eight games with their modes: Dominó, checkers, pool, Truco, chess, ludo, Capote, Duno - Last Card | team |
 | GM-06 | Open tables for Capote, Truco, Duno - Last Card and Dominó, with shuffle and deal in sight | team |
 | GM-07 | Keyboard play in the board and card games | team |
