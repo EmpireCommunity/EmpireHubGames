@@ -27,3 +27,14 @@ static func layout(count: int, wide: bool, center_x: float, max_width: float, ba
 		slots.append(Vector2(x, y))
 	var top: float = baseline - width if rows == 1 else bottom - rows * 2.0 * width - (rows - 1) * 8.0
 	return {"slots": slots, "width": width, "top": top}
+
+
+## The boneyard of Compra, every tile of it there to be counted: two columns lying at the side of a wide table, one
+## row standing over a tall one. Returns [{position, width, rotation}] inside `area`.
+static func pile(count: int, wide: bool, area: Rect2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in count:
+		var at := area.position + (Vector2(24 + (i % 2) * 44, 16 + (i / 2) * 24) if wide
+				else Vector2(115 + i * 18, area.size.y / 2.0))
+		out.append({"position": at, "width": 20.0 if wide else 14.0, "rotation": PI / 2.0 if wide else 0.0})
+	return out

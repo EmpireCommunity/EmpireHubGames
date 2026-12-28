@@ -2,10 +2,13 @@ extends RefCounted
 ## What the dominoes table says: whose turn it is, why a tap did nothing and who won.
 
 const DominoTable := preload("res://domino/domino_table.gd")
+const Deal := preload("res://domino/deal.gd")
+const HandLayout := preload("res://domino/hand_layout.gd")
 
 
 static func run(root: Node, check: Callable) -> void:
 	_chosen_set(root, check)
+	_new_hand(check)
 	check.call(DominoTable.tall(Vector2(390, 652))["size"].y > 630.0, "a tall canvas is used")
 	check.call(DominoTable.tall(Vector2(380, 420))["size"] == Vector2(380, 500), "never below the drawing's height")
 
@@ -23,13 +26,13 @@ static func run(root: Node, check: Callable) -> void:
 		},
 		"secret": {"seq": 1, "view": {"hand": [[1, 2], [6, 3]]}, "legal": [{"type": "play", "tile": [6, 3], "end": "right"}]},
 	})
-	check.call(table._status() == ["Sua vez", true], "it says it is your turn: %s" % str(table._status()))
+	check.call(table._status() == ["", false], "the turn alone is the plate's to say: %s" % str(table._status()))
 	var unfit: Vector2 = table._hits[9].get_center()
 	table._press_at(unfit)
 	table._release_at(unfit, false)
 	check.call(table._status()[0] == "Essa peça não encaixa", "an unfit tile is refused in words")
 	table.apply_table({"yourSeat": 0, "turnSeats": [1], "seats": seats})
-	check.call(table._status()[0] == "Vez de Bia", "and whose turn it is when not yours")
+	check.call(table._status() == ["", false], "nor is another's turn said on the table")
 	var held: Node2D = table._nodes[9]
 	held.position += Vector2(0, -50) # in a flight or under a finger
 	var at: Vector2 = held.position
@@ -85,9 +88,10 @@ static func run(root: Node, check: Callable) -> void:
 			"a new shape lays the end again, at rest")
 	over.queue_free()
 
-	# The result of a hand the match goes past does not stop the next hand flying in.
+	# Reduced motion: nothing to gather, so the hands left over lie over the next hand, past its opener's play.
 	var dealing: Node2D = load("res://domino/domino.tscn").instantiate()
 	root.add_child(dealing)
+	dealing.apply_settings({"reducedMotion": true, "sfxVolume": 0.0})
 	dealing.apply_table({"yourSeat": 0, "turnSeats": [0], "seats": seats})
 	var pairs := {"mode": "duplas", "round": 1, "chain": [[6, 6]], "boneyard": 0,
 			"players": [0, 1, 2, 3].map(func(seat: int) -> Dictionary: return {"seat": seat, "tiles": 2, "out": false}),
@@ -97,11 +101,12 @@ static func run(root: Node, check: Callable) -> void:
 	dealing.apply_update({"v": 1, "type": "update", "seq": 2, "animate": false, "secret": kept,
 			"view": pairs.merged({"round": 2, "chain": []}, true), "events": [{"type": "round_end", "reason": "out",
 			"winners": [1, 3], "points": 1, "knock": "simples", "hands": [{"seat": 0, "tiles": [[1, 1]], "pips": 2}]}]})
-	dealing._deal_in()
-	var flying: Array = dealing._feedback.duplicate()
-	dealing._show_reveal(dealing._reveal_id)
-	check.call(not flying.is_empty() and flying.all(func(tween: Tween) -> bool: return tween.is_valid()),
-			"the next hand keeps flying in under the result")
+	dealing.apply_update({"v": 1, "type": "update", "seq": 3, "animate": false, "secret": kept,
+			"view": pairs.merged({"round": 2, "chain": [[5, 5]]}, true),
+			"events": [{"type": "play", "seat": 1, "tile": [5, 5], "end": "right"}]})
+	check.call(dealing._reveal_shown and not dealing._reveal.is_empty(), "the opener's play does not close the result")
+	dealing._close_reveal(dealing._reveal_id)
+	check.call(dealing._reveal.is_empty(), "its time does")
 	dealing.queue_free()
 
 	# The queue takes the loser's chair with the last update: the table does not turn round.
@@ -150,3 +155,16 @@ static func _chosen_set(root: Node, check: Callable) -> void:
 		choose.call(other)
 		check.call(key.call([6, 3]) == today, "an unknown or absent set is today's: %s" % str(other))
 	table.queue_free()
+
+
+## What a new hand decides: the order of the deal, that it fits the server's hold, and what is left in the boneyard.
+static func _new_hand(check: Callable) -> void:
+	var turns := Deal.turns([[2, 2], [0, 3]])
+	check.call(turns == [2, 0, 2, 0, 0], "one at a time around the table, to each as many as they hold: %s" % str(turns))
+	var whole: float = DominoTable.MOVE + DominoTable.CLOSE_HOLD + DominoTable.REVEAL_READ + Deal.length(28, true)
+	check.call(whole < 5.0, "a hand of pairs ends, shows, shuffles and deals inside the server's 5 s: %.2f" % whole)
+	for wide: bool in [true, false]:
+		var area: Rect2 = (DominoTable.WIDE if wide else DominoTable.TALL)["boneyard"]
+		var pile := HandLayout.pile(14, wide, area) # the most there can be: two players
+		check.call(pile.size() == 14 and pile.all(func(tile: Dictionary) -> bool: return area.has_point(tile["position"])),
+				"every tile of the boneyard is there, in its place")

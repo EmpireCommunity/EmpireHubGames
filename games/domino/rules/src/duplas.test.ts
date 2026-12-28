@@ -55,7 +55,7 @@ function tilesIn(value: unknown): string[] {
     return [[...value].sort().join("-")];
   }
   if (typeof value !== "object" || value === null) return [];
-  return Object.entries(value).flatMap(([name, child]) => (name === "ends" || name === "seats" ? [] : tilesIn(child)));
+  return Object.entries(value).flatMap(([name, child]) => (name === "ends" || name === "seats" || name === "passed" ? [] : tilesIn(child)));
 }
 
 describe("a whole seeded match of Duplas", () => {
@@ -127,8 +127,8 @@ describe("Duplas", () => {
     // Nobody holds a 1 or a 2, so the pass blocks, and the closer's team opens: `toAct` stays the same.
     ["a block", position({ hands: [[[3, 4]], [[5, 6]], [[3, 3]], [[6, 6]]], chain: [[1, 2]] }), { type: "pass" } as const],
   ])("gives the opener of the next hand a fresh clock after %s, played or timed out", (_name, state, intent) => {
-    expect(apply(state, intent).newTurn).toEqual({ delayMs: 2000 });
-    expect(rules.timeout(state, 0, ctx).newTurn).toEqual({ delayMs: 2000 });
+    expect(apply(state, intent).newTurn).toEqual({ delayMs: 5000 });
+    expect(rules.timeout(state, 0, ctx).newTurn).toEqual({ delayMs: 5000 });
   });
 
   it("starts no new turn on the move that ends the match, nor within a hand", () => {

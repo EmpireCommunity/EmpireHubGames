@@ -251,9 +251,10 @@ describe("who has passed", () => {
     expect(passed(left.state)).toEqual([]);
   });
 
-  it.each(["draw", "duplas"] as const)("is not published in %s", (mode) => {
-    const { state } = rules.init({ mode, seats: [0, 1, 2, 3] }, seeded(3));
-    expect(rules.publicView(state)).not.toHaveProperty("passed");
+  it.each(["draw", "duplas"] as const)("is public in %s too", (mode) => {
+    // Nothing for 2 or 3 and no boneyard, so seat 1 passes.
+    const state = position({ mode, hands: [[[2, 2]], [[6, 6]], [[3, 4]], [[1, 1]]], chain: [[2, 3]], turn: 1 });
+    expect(passed(act(state, 1, { type: "pass" }))).toEqual([1]);
   });
 });
 

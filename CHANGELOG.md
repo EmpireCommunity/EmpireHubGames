@@ -9,6 +9,8 @@
 
 ### Changed
 
+- Dominó: a mesa ficou aberta, sem nomes, contagens, placar e a vez, que passaram para as placas do hub (pede o hub que as desenha); a corrente ficou com o meio todo e maior. A cada mão as 28 pedras são embaralhadas de face para baixo no meio e distribuídas uma a uma, e o monte da Compra mostra uma pedra por pedra que sobrou. Com movimento reduzido nada voa. Quem assiste não vê mais as costas das pedras no pé da mesa.
+- Dominó: quem passou (`passed`) é público em todos os modos, para a placa do hub dizer; antes só no Bloqueio. Em Duplas, o tempo entre duas mãos passa de 2 s para 5 s, para ver as mãos, embaralhar e distribuir.
 - Capote: o baralho ganhou o som das duas cortadas ao ser embaralhado, em três gravações (Kenney, CC0).
 - Capote: a mesa ficou aberta, só com as cartas, o papel da manilha e os blocos do palpite; nomes, palpites, vazas, vidas e a vez passaram para as placas do hub (pede o hub que as desenha).
 - Truco: a mesa ficou aberta como a da capote (nomes, pontos, valor da mão, vazas, vez e relógio nas placas do hub), e a cada mão as 40 cartas voltam ao monte, são embaralhadas e distribuídas antes de virar a vira. A mesa passa a ter 5 s depois de uma mão (eram 4).
