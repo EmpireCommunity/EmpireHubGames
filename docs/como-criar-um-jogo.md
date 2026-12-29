@@ -1,5 +1,7 @@
 # Como criar um jogo
 
+> **Vem mudança por aí.** A parte da mesa deste guia vai mudar com a engine pública planejada; as regras continuam como estão. Leia [O que vai mudar](https://github.com/EmpireCommunity/EmpireHubGamesDevelopment/blob/main/docs/o-que-vai-mudar.md), no guia de quem cria jogos.
+
 Um jogo são duas peças: as **regras**, em TypeScript, que rodam só no servidor, e a **mesa**, uma cena Godot que desenha o que o servidor manda e devolve a jogada. A mesa não decide nada. O contrato entre elas está em `docs/specs/002-playable-activity/contracts.md` do EmpireHub (seções 3 e 8). Use a dama (`games/checkers/rules/` e `godot/checkers`) como exemplo: é o menor jogo completo.
 
 Um jogo novo muda o contrato do Hub (`GameId` é uma lista fechada). Combine antes com quem cuida dele.

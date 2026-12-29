@@ -1,5 +1,7 @@
 # EmpireHubGames
 
+> **Vem mudança por aí.** As mesas dos jogos vão passar a rodar numa engine pública. Está planejado, ainda não existe. Antes de começar um jogo novo, leia [O que vai mudar](https://github.com/EmpireCommunity/EmpireHubGamesDevelopment/blob/main/docs/o-que-vai-mudar.md), no guia de quem cria jogos.
+
 Os jogos do EmpireHub: dominó, damas, sinuca, truco, xadrez, ludo, capote e Duno - Last Card, um jogo de cartas de descarte. No workspace do Hub, este repositório é o submodule `source/apps/EmpireGames`.
 
 - `games/<id>/`: cada jogo, com o seu `game.ini` (nome, modos, como jogar; formato em [`tools/manifest`](tools/manifest/README.md)), a capa e, em `rules/`, as regras em TypeScript, executadas só no servidor.
