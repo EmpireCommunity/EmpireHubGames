@@ -14,13 +14,14 @@ Nothing now.
 
 | Id | What | Who |
 |---|---|---|
+| GM-35 | Every table of ours runs on the public engine and asks for its pieces by key; Truco first. Building starts in January 2027 ([what will change](https://github.com/EmpireCommunity/EmpireHubGamesDevelopment/blob/main/docs/o-que-vai-mudar.md)) | team |
 | GM-03 | Adjustments after beta feedback on the open tables of Capote, Truco, Duno - Last Card and Dominó | team |
 | GM-04 | Table, piece and card cosmetics: on hold | free |
 | GM-01 | A new game or mode from the community ideas ([issue #74](https://github.com/EmpireCommunity/EmpireHubGames/issues/74)) | free |
 
 ### Games on our list
 
-**No new game starts before the engine standard and its guide are ready.** The names are only references: our version of each will have its own name, rules written by us and its own art. Vote or suggest others in [issue #74](https://github.com/EmpireCommunity/EmpireHubGames/issues/74). Players as in the project's [first list](https://github.com/EmpireCommunity/EmpireHubGames/blob/2e43480ba868cc025ee702e390ee4dbd5fa6035a/gameslist.txt).
+**No new game starts before the engine standard and its guide are ready.** Turn-based games come first; the arcade ones wait for a later stage. The names are only references: our version of each will have its own name, rules written by us and its own art. Vote or suggest others in [issue #74](https://github.com/EmpireCommunity/EmpireHubGames/issues/74). Players as in the project's [first list](https://github.com/EmpireCommunity/EmpireHubGames/blob/2e43480ba868cc025ee702e390ee4dbd5fa6035a/gameslist.txt).
 
 | Id | Game | Kind | Players | Who |
 |---|---|---|---|---|
