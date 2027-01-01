@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Truco: who watches sees everybody's cards when a hand ends, also the covered ones and those of who ran (needs the Hub update that shows them). The rules answer the ended hand in `endedHand`.
+
 ## [1.0.0-beta.1] - 2026-12-28
 
 ### Added

@@ -17,6 +17,10 @@ function seeded(seed: number): RulesContext {
 }
 const ctx = seeded(7);
 
+/** Everything a view gives: the watcher's and each seat's. */
+const shown = (state: TrucoState) =>
+  JSON.stringify([rules.publicView(state), ...state.seats.map((seat) => rules.seatView(state, seat))]);
+
 /** Frozen so that any mutation of an input state throws. */
 function freeze<T>(value: T): T {
   if (typeof value === "object" && value !== null) Object.values(value).forEach(freeze);
@@ -33,6 +37,8 @@ function position(hands: string[][], patch: Partial<TrucoState> = {}): TrucoStat
     hand: 1,
     vira: "4d",
     hands: seats.map((seat) => ({ seat, cards: [...hands[seat]!] })),
+    dealt: seats.map((seat) => ({ seat, cards: hands[seat]!.map((card) => ({ card, covered: false })) })),
+    ended: null,
     leader: 0,
     turn: 0,
     value: 1,
@@ -232,13 +238,13 @@ describe("covered cards", () => {
     expect(refused(state, 0, play(0, true))).toBe("illegal_move");
   });
 
-  it("beat nothing and are never shown", () => {
+  it("beat nothing and are shown to nobody while the hand lasts", () => {
     const open = act(position(HANDS), [0, play(0)], [1, play(0)]).state;
     expect(rules.legalIntents(open, 0)?.cover).toBe(true);
     const covered = act(open, [0, play(0, true)]);
     expect(covered.events).toEqual([{ type: "play", seat: 0, card: null }]);
     expect(rules.publicView(covered.state).trick).toEqual([{ seat: 0, card: null }]);
-    expect(JSON.stringify(covered.state)).not.toContain("7d");
+    expect(shown(covered.state)).not.toContain("7d");
     const answered = act(covered.state, [1, play(1)]);
     expect(answered.events[1]).toEqual({ type: "trick", winner: 1, seat: 1 });
   });
@@ -400,11 +406,11 @@ describe("iron hand", () => {
     expect(rules.legalIntents(state, 0)).toMatchObject({ play: [0, 1, 2], raise: null });
   });
 
-  it("takes a covered card from the second trick, and keeps no trace of it", () => {
+  it("takes a covered card from the second trick, and shows it to nobody", () => {
     const second = position(HANDS, { points: [11, 11], tricks: [0] });
     const { state, events } = act(second, [0, play(0, true)]);
     expect(events).toEqual([{ type: "play", seat: 0, card: null }]);
-    expect(JSON.stringify(state)).not.toContain("3s");
+    expect(shown(state)).not.toContain("3s");
   });
 
   it("gives the match to whoever wins it", () => {
@@ -606,4 +612,72 @@ describe("whole seeded matches", () => {
       expect(Math.max(...scored)).toBe(12);
     }
   }, 60_000);
+});
+
+describe("the hand that ended", () => {
+  /** What was dealt, with the cards of `covered` marked. */
+  const ended = (hands: string[][], covered: string[] = [], hand = 1, vira = "4d") => ({
+    hand,
+    vira,
+    seats: hands.map((cards, seat) => ({ seat, cards: cards.map((card) => ({ card, covered: covered.includes(card) })) })),
+  });
+  /** A context whose next deal takes none of the cards above, so the two hands cannot be mistaken for each other. */
+  const apart = (state: TrucoState): RulesContext => {
+    const used = new Set([...state.hands.flatMap((hand) => hand.cards), state.vira]);
+    for (let seed = 1; ; seed++) {
+      const next = rules.timeout(position(HANDS, { raise: { by: 0, to: 3 }, phase: "raise" }), 1, seeded(seed)).state;
+      if ([...next.hands.flatMap((hand) => hand.cards), next.vira].every((card) => !used.has(card))) return seeded(seed);
+    }
+  };
+  const TIES = [
+    ["4c", "6c", "7c"],
+    ["4h", "6h", "7h"],
+  ];
+
+  it.each([
+    ["tricks", position(HANDS), [[0, play(0)], [1, play(0)], [0, play(0)], [1, play(1, true)]], ["6d"]],
+    ["somebody running", position(HANDS), [[0, raise], [1, run]], []],
+    ["the eleven refused", position(HANDS, { points: [11, 4], phase: "eleven" }), [[0, decide(false)]], []],
+    ["three ties", position(TIES), [[0, play(0)], [1, play(0)], [0, play(0, true)], [1, play(0, true)], [0, play(0)], [1, play(0)]], ["6c", "6h"]],
+  ] as [string, TrucoState, [Seat, TrucoIntent][], string[]][])("is told after %s", (_case, start, moves, covered) => {
+    const hands = start.hands.map((hand) => hand.cards);
+    const last = moves.at(-1)!;
+    const before = act(start, ...moves.slice(0, -1)).state;
+    expect(rules.endedHand!(before)).toBeNull();
+    const after = rules.apply(before, last[0], last[1], apart(start));
+    if (!after.ok) throw new Error(after.error);
+    expect(after.state.hand).toBe(2);
+    expect(rules.endedHand!(after.state)).toEqual(ended(hands, covered));
+  });
+
+  it("is told when the time runs out on a raise", () => {
+    const { state } = act(position(HANDS), [0, raise]);
+    expect(rules.endedHand!(rules.timeout(state, 1, apart(state)).state)).toEqual(ended(HANDS));
+  });
+
+  it("stays the same while the next hand is played", () => {
+    let { state } = act(position(HANDS), [0, raise], [1, run]);
+    const told = rules.endedHand!(state);
+    state = act(state, [1, play(0)], [0, play(0)]).state;
+    state = act(state, [state.turn, play(0, true)]).state;
+    expect(rules.endedHand!(state)).toEqual(told);
+  });
+
+  it("is not told after a forfeit, even when hands had ended", () => {
+    const { state } = act(position(HANDS), [0, raise], [1, run]);
+    expect(rules.endedHand!(rules.forfeit(state, 0, ctx).state)).toBeNull();
+  });
+
+  it("is in no view and no event", () => {
+    let state = rules.init({ mode: "paulista-duplas", seats: [0, 1, 2, 3] }, seeded(11)).state;
+    const random = seeded(12);
+    const views = (from: TrucoState) => [rules.publicView(from), ...from.seats.map((seat) => rules.seatView(from, seat))];
+    for (let steps = 0; !state.result && steps < 500; steps++) {
+      expect(views(state)).toEqual(views({ ...state, dealt: [], ended: null }));
+      const next = rules.timeout(state, rules.toAct(state)[random.randomInt(rules.toAct(state).length)]!, random);
+      expect(JSON.stringify(next.events)).not.toMatch(/covered|dealt|ended/);
+      state = next.state;
+    }
+    expect(state.result).not.toBeNull();
+  });
 });

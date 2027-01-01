@@ -46,6 +46,14 @@ export type Applied<S, E> =
   | ({ ok: true } & Transition<S, E>)
   | { ok: false; error: "not_your_turn" | "illegal_move" | "bad_intent" };
 
+/** A hand as it was dealt, and which of its cards were played face down. Seats in the order of the match. */
+export interface EndedHand {
+  /** The hand's number in the match, from 1. */
+  hand: number;
+  vira: string;
+  seats: { seat: Seat; cards: { card: string; covered: boolean }[] }[];
+}
+
 export interface GameRules<State, PublicView, SeatView, Event, Legal> {
   readonly id: GameId;
   readonly modes: readonly ModeSpec[];
@@ -69,4 +77,9 @@ export interface GameRules<State, PublicView, SeatView, Event, Legal> {
   /** The seat left for good. */
   forfeit(state: State, seat: Seat, ctx: RulesContext): Transition<State, Event>;
   result(state: State): MatchResult | null;
+  /**
+   * What a watcher may see of the last hand that ended by play; null before the first one ends and after a forfeit.
+   * It is part of no view and no event.
+   */
+  endedHand?(state: State): EndedHand | null;
 }
