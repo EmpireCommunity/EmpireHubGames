@@ -60,6 +60,7 @@ function deal(state: TrucoState, number: number, ctx: RulesContext, events: Truc
   state.hand = number;
   state.hands = state.seats.map((seat) => ({ seat, cards: deck.splice(0, 3) }));
   state.vira = deck[0]!;
+  state.dealt = state.hands.map(({ seat, cards }) => ({ seat, cards: cards.map((card) => ({ card, covered: false })) }));
   state.leader = first;
   state.turn = first;
   state.value = 1;
@@ -90,6 +91,8 @@ function endHand(
   ctx: RulesContext,
   events: TrucoEvent[],
 ): { delayMs: number } {
+  // Kept before the next deal takes their place.
+  state.ended = { hand: state.hand, vira: state.vira, seats: copy(state.dealt) };
   if (winner !== null) state.points[winner] = Math.min(TARGET, state.points[winner] + points);
   events.push({ type: "hand_end", winner, points: winner === null ? 0 : points });
   state.trick = [];
@@ -183,6 +186,9 @@ function perform(previous: TrucoState, seat: Seat, intent: TrucoIntent, ctx: Rul
     }
     case "play": {
       const [played] = cardsOf(state, seat)!.splice(intent.index, 1) as [string];
+      if (intent.covered) {
+        state.dealt.find((hand) => hand.seat === seat)!.cards.find((dealt) => dealt.card === played)!.covered = true;
+      }
       const card = intent.covered ? null : played;
       state.trick.push({ seat, card });
       events.push({ type: "play", seat, card });
@@ -235,6 +241,8 @@ export const rules: GameRules<TrucoState, TrucoPublicView, TrucoSeatView, TrucoE
       hand: 0,
       vira: "",
       hands: [],
+      dealt: [],
+      ended: null,
       leader: opener,
       turn: opener,
       value: 1,
@@ -315,8 +323,11 @@ export const rules: GameRules<TrucoState, TrucoPublicView, TrucoSeatView, TrucoE
     state.phase = "over";
     state.raise = null;
     state.result = finished(state, "forfeit", otherSide(sideOf(seat)));
+    state.ended = null;
     return { state, events: [] };
   },
 
   result: (state) => copy(state.result),
+
+  endedHand: (state) => copy(state.ended),
 };

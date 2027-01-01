@@ -1,4 +1,4 @@
-import type { MatchResult, Seat } from "@empirehub/shared-types";
+import type { EndedHand, MatchResult, Seat } from "@empirehub/shared-types";
 
 export type Mode = "paulista" | "paulista-duplas";
 /** Rank then suit, as "7d" or "Ac": d ouros, s espadas, h copas, c paus. */
@@ -26,7 +26,7 @@ export interface TrucoLegal {
   decide: boolean;
 }
 
-/** `card` null: face down. A covered card is not kept anywhere once played. */
+/** `card` null: face down. Which card it was is only told with the hand once it has ended (`endedHand`). */
 export interface Played {
   seat: Seat;
   card: Card | null;
@@ -40,6 +40,10 @@ export interface TrucoState {
   hand: number;
   vira: Card;
   hands: { seat: Seat; cards: Card[] }[];
+  /** The hand under way as it was dealt, with the cards played face down marked. */
+  dealt: EndedHand["seats"];
+  /** The last hand that ended by play. */
+  ended: EndedHand | null;
   leader: Seat;
   turn: Seat;
   value: Value;
