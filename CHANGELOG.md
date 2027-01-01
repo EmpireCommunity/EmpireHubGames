@@ -4,7 +4,7 @@
 
 ### Added
 
-- Truco: quem assiste vê as cartas de todos quando a mão acaba, também as cobertas e as de quem correu (pede o hub que as mostra). As regras dizem a mão encerrada em `endedHand`.
+- Truco: who watches sees everybody's cards when a hand ends, also the covered ones and those of who ran (needs the Hub update that shows them). The rules answer the ended hand in `endedHand`.
 
 ## [1.0.0-beta.1] - 2026-12-28
 
