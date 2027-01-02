@@ -7,7 +7,10 @@ import { join } from "node:path";
 const root = join(import.meta.dirname, "..");
 const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 const named = process.argv.slice(2);
-const folders = named.length > 0 ? named : readdirSync(join(root, "games")).map((id) => `games/${id}`);
+// A planned game has only its game.ini; which games may go without rules is for tools/manifest to say.
+const folders = named.length > 0
+  ? named
+  : readdirSync(join(root, "games")).map((id) => `games/${id}`).filter((folder) => existsSync(join(root, folder, "rules")));
 
 const failed = folders.filter((folder) => {
   const config = join(root, folder, "rules/tsconfig.json");
