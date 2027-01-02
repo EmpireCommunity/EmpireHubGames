@@ -22,7 +22,7 @@ export function checkAgainstRules(folder: string, id: string, ini: Ini, timeout 
   if (answer.error !== undefined || !Array.isArray(answer.modes)) {
     return fail(`Não consegui carregar as regras: ${answer.error}. Instale as dependências e confira se index.ts exporta rules.`);
   }
-  if (answer.id !== id) return fail(`rules.id é "${answer.id}" e a pasta é "${id}".`);
+  if (answer.id !== id) return fail(`rules.id não bate com o id do jogo "${id}".`);
   const written = [...ini.sections]
     .filter(([name]) => name.startsWith("mode."))
     .map(([name, { keys }]) => {

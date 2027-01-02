@@ -4,9 +4,14 @@
 
 ### Added
 
+- Manifest checker (`tools/manifest`): accepts `schema = 2` with `status = example` only (refusing other statuses as not yet supported), validates folder name against `platform` and mode player bounds, checks unique `id` across both schemas, allows planned games with only `game.ini` (and optional `cover.webp`/`rules/`/`[how_to_play]`/`[mode.*]` details as in `velha`), allows `adult = true` only under `status = example`, keeps Discord IDs as text, and sanitizes error messages.
+- `.gitleaks.toml`: extends default rules and allowlists only `discord-client-id` on whole `creator_discord_id` and `access_discord_ids` lines inside `games/*/game.ini`.
+- 31 planned game folders (`schema = 2`, `status = example`) with only `game.ini`, shown as coming soon in the hub.
 - Truco: who watches sees everybody's cards when a hand ends, also the covered ones and those of who ran (needs the Hub update that shows them). The rules answer the ended hand in `endedHand`.
 
 ### Changed
+
+- `velha`: moved from `games/velha` to `games/game-tabletop-tic_tac_toe-2-2` (id stays `velha`), updated to `schema = 2`, `active = true`, `status = example`, `platform = tabletop`, `genre = strategy`, bilingual names/descriptions, keeping its rules, scene, modes and steps.
 
 - Dominó: real bone-domino recordings on a wooden table (by the project's owner) replace `pass_5` with nine pass takes (`knock.domino`: two in the pack, seven in `sounds-extra/`) and add extra takes beside the current ones in `sounds-extra/`: 11 for `tile`, 8 for `double`, 10 for `deal.domino`, 8 for `draw.domino`, and 12 for `shuffle` (`CREDITS.md` updated).
 

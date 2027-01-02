@@ -4,7 +4,11 @@ import * as z from "zod";
 import type { Ini, Problem, Section } from "./ini.ts";
 
 export const CATEGORIES = ["estrategia", "tabuleiro", "bar", "precisao"];
+export const PLATFORMS = ["tabletop", "board", "card", "arcade", "party"];
+export const GENRES = ["strategy", "luck", "bar", "precision", "memory", "word", "puzzle", "action"];
 export const LICENCES = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0"];
+export const FOLDER_SCHEMA_2 = /^game-([a-z]+)-([a-z0-9_]+)-([0-9]+)-([0-9]+)$/;
+const DISCORD_ID = /^[0-9]{17,20}$/;
 // Folders of the Godot project and of this repository, and names that mean something to JavaScript.
 const RESERVED = new Set(
   (
@@ -38,33 +42,91 @@ const fields = (required: Record<string, z.ZodType>, optional: Record<string, z.
     ...Object.entries(optional).map(([key, type]) => [key, { type, optional: true }] as const),
   ]);
 
+const blankOr = (type: z.ZodType) => z.union([z.literal(""), type]);
+const listOf = (allowed: string[], min: number, max: number) =>
+  z.string().refine((v) => {
+    const list = v.split(",").map((c) => c.trim());
+    return list.length >= min && list.length <= max && new Set(list).size === list.length && list.every((c) => allowed.includes(c));
+  }, `Use de ${min} a ${max}, separadas por vírgula, sem repetir: ${allowed.join(", ")}.`);
+
+const gameIdField = z
+  .string()
+  .regex(GAME_ID, "Use 2 a 32 letras minúsculas, números e -, começando por letra.")
+  .refine((v) => !RESERVED.has(v), "Este nome é reservado. Escolha outro.");
+const versionField = like(/^\d+\.\d+\.\d+$/, "Use três números, como 1.0.0.");
+const entryField = like(/^[a-z0-9_-]+\.(tscn|js)$/, "Use o nome do arquivo de entrada: algo.tscn (godot) ou index.js (web).");
+const runtimeField = oneOf("godot", "web");
+const coverField = oneOf("cover.webp");
+const authorField = text(1, 60);
+const licenceField = oneOf(...LICENCES);
+const statusExampleField = z
+  .string()
+  .refine((v) => v === "example", "Valor ainda não aceito. Com schema = 2, por enquanto só vale status = example.");
+const discordIdsField = z.string().refine((v) => {
+  if (v === "") return true;
+  const list = v.split(",").map((item) => item.trim());
+  return list.length <= 50 && list.every((item) => DISCORD_ID.test(item));
+}, "Use até 50 IDs do Discord (17 a 20 dígitos cada), separados por vírgula, ou deixe em branco.");
+
 const GAME = fields(
   {
     schema: oneOf("1"),
-    id: z
-      .string()
-      .regex(GAME_ID, "Use 2 a 32 letras minúsculas, números e -, começando por letra.")
-      .refine((v) => !RESERVED.has(v), "Este nome é reservado. Escolha outro."),
+    id: gameIdField,
     name: text(1, 40),
-    version: like(/^\d+\.\d+\.\d+$/, "Use três números, como 1.0.0."),
+    version: versionField,
     active: bool,
-    runtime: oneOf("godot", "web"),
-    entry: like(/^[a-z0-9_-]+\.(tscn|js)$/, "Use o nome do arquivo de entrada: algo.tscn (godot) ou index.js (web)."),
-    categories: z.string().refine((v) => {
-      const list = v.split(",").map((c) => c.trim());
-      return list.length <= 3 && new Set(list).size === list.length && list.every((c) => CATEGORIES.includes(c));
-    }, `Use de 1 a 3, separadas por vírgula, sem repetir: ${CATEGORIES.join(", ")}.`),
+    runtime: runtimeField,
+    entry: entryField,
+    categories: listOf(CATEGORIES, 1, 3),
     description: text(10, 160),
-    cover: oneOf("cover.webp"),
-    author: text(1, 60),
-    licence: oneOf(...LICENCES),
+    cover: coverField,
+    author: authorField,
+    licence: licenceField,
   },
   { low_score_wins: bool },
+);
+
+const GAME_EXAMPLE = fields(
+  {
+    schema: oneOf("2"),
+    id: gameIdField,
+    name_en: text(1, 40),
+    name_pt_br: text(1, 40),
+    description_en: text(10, 160),
+    description_pt_br: text(10, 160),
+    version: blankOr(versionField),
+    active: bool,
+    status: statusExampleField,
+    runtime: blankOr(runtimeField),
+    entry: blankOr(entryField),
+    platform: oneOf(...PLATFORMS),
+    genre: listOf(GENRES, 1, 3),
+    recommended_players: blankOr(int(1, 20)),
+    cover: blankOr(coverField),
+    author: blankOr(authorField),
+    licence: blankOr(licenceField),
+    creator_discord_id: blankOr(z.string().regex(DISCORD_ID, "Use um ID do Discord de 17 a 20 dígitos, ou deixe em branco.")),
+    access_discord_ids: discordIdsField,
+  },
+  { adult: bool, low_score_wins: blankOr(bool) },
 );
 
 const MODE = fields(
   { name: text(1, 32), help: text(10, 180), min_players: int(1, 8), max_players: int(1, 8), teams: bool, clock: oneOf("none", "turn", "bank") },
   { turn_ms: int(5_000, 300_000), bank_ms: int(30_000, 3_600_000), increment_ms: int(0, 60_000) },
+);
+
+const MODE_EXAMPLE = fields(
+  { min_players: int(1, 20), max_players: int(1, 20) },
+  {
+    name: text(1, 32),
+    help: text(10, 180),
+    teams: bool,
+    clock: oneOf("none", "turn", "bank"),
+    turn_ms: int(5_000, 300_000),
+    bank_ms: int(30_000, 3_600_000),
+    increment_ms: int(0, 60_000),
+  },
 );
 
 const CLOCK_KEYS = new Map([
@@ -75,6 +137,21 @@ const CLOCK_KEYS = new Map([
 
 const shot = like(SHOT, "Use shots/<nome>.webp, o nome só com letras minúsculas, números e -.");
 const MEDIA = fields({}, { shot_turn: shot, shot_turn_alt: text(1, 160), shot_watch: shot, shot_watch_alt: text(1, 160) });
+
+/** Smallest min_players and largest max_players across valid mode sections. */
+export function playerBounds({ sections }: Ini): [number, number] | null {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const [name, found] of sections) {
+    if (!name.startsWith("mode.")) continue;
+    const lo = found.keys.get("min_players")?.value ?? "";
+    const hi = found.keys.get("max_players")?.value ?? "";
+    if (!/^[0-9]+$/.test(lo) || !/^[0-9]+$/.test(hi)) return null;
+    min = Math.min(min, Number(lo));
+    max = Math.max(max, Number(hi));
+  }
+  return min <= max ? [min, max] : null;
+}
 
 export function checkSchema({ sections }: Ini): Problem[] {
   const problems: Problem[] = [];
@@ -103,9 +180,26 @@ export function checkSchema({ sections }: Ini): Problem[] {
     section(name, found, expected);
   };
 
+  const game = sections.get("game")?.keys;
+  const isV2 = game?.get("schema")?.value === "2";
+  if (isV2) {
+    const status = game?.get("status");
+    if (!status || status.value !== "example") {
+      fail(
+        status?.line ?? sections.get("game")!.line,
+        "game.status",
+        status ? "Valor ainda não aceito. Com schema = 2, por enquanto só vale status = example." : "Falta a chave. Acrescente status = example nesta seção.",
+      );
+      const adult = game?.get("adult");
+      if (adult?.value === "true") fail(adult.line, "game.adult", "adult = true só é aceito com status = example.");
+      return problems;
+    }
+  }
+
   let modes = 0;
+  const modeRanges: [number, number][] = [];
   for (const [name, found] of sections) {
-    if (name === "game") section(name, found, GAME);
+    if (name === "game") section(name, found, isV2 ? GAME_EXAMPLE : GAME);
     else if (name === "how_to_play") list(name, found, "step", 1, 12, text(5, 240, true));
     else if (name === "credits") list(name, found, "credit", 0, 16, text(3, 160));
     else if (name === "media") {
@@ -118,12 +212,15 @@ export function checkSchema({ sections }: Ini): Problem[] {
     } else if (/^mode\.[a-z0-9-]{1,32}$/.test(name)) {
       if (RESERVED.has(name.slice(5))) fail(found.line, name, "Este id de modo é reservado. Escolha outro.");
       if (++modes === 9) fail(found.line, name, "No máximo 8 modos.");
-      section(name, found, MODE);
+      section(name, found, isV2 ? MODE_EXAMPLE : MODE);
       const get = (key: string) => found.keys.get(key)?.value;
       const [min, max] = [Number(get("min_players")), Number(get("max_players"))];
-      if (min > max) fail(found.line, `${name}.min_players`, "min_players não pode passar de max_players.");
-      if (get("teams") === "true" && (min % 2 || max % 2)) {
-        fail(found.line, `${name}.teams`, "Com times, min_players e max_players precisam ser pares.");
+      if (!Number.isNaN(min) && !Number.isNaN(max)) {
+        if (min > max) fail(found.line, `${name}.min_players`, "min_players não pode passar de max_players.");
+        else modeRanges.push([min, max]);
+        if (get("teams") === "true" && (min % 2 || max % 2)) {
+          fail(found.line, `${name}.teams`, "Com times, min_players e max_players precisam ser pares.");
+        }
       }
       const clock = get("clock");
       const wanted = CLOCK_KEYS.get(clock ?? "");
@@ -140,13 +237,21 @@ export function checkSchema({ sections }: Ini): Problem[] {
     }
   }
   if (!sections.has("game")) fail(1, "game", "Falta a seção [game].");
-  if (!sections.has("how_to_play")) fail(1, "how_to_play", "Falta a seção [how_to_play], com step_1 = ...");
+  if (!isV2 && !sections.has("how_to_play")) fail(1, "how_to_play", "Falta a seção [how_to_play], com step_1 = ...");
   if (modes === 0) fail(1, "mode", "Falta ao menos um modo: uma seção [mode.<id>].");
 
-  const game = sections.get("game")?.keys;
   const [runtime, entry] = [game?.get("runtime")?.value, game?.get("entry")];
   // The Hub's page loads this one name.
-  if (entry && runtime === "web" && entry.value !== "index.js") fail(entry.line, "game.entry", "Com runtime = web, use index.js.");
-  if (entry && runtime === "godot" && !entry.value.endsWith(".tscn")) fail(entry.line, "game.entry", "Com runtime = godot, use um arquivo .tscn.");
+  if (entry && entry.value !== "") {
+    if (runtime === "web" && entry.value !== "index.js") fail(entry.line, "game.entry", "Com runtime = web, use index.js.");
+    if (runtime === "godot" && !entry.value.endsWith(".tscn")) fail(entry.line, "game.entry", "Com runtime = godot, use um arquivo .tscn.");
+  }
+  const recommended = game?.get("recommended_players");
+  if (isV2 && recommended && recommended.value !== "" && /^[0-9]+$/.test(recommended.value) && modeRanges.length > 0) {
+    const count = Number(recommended.value);
+    if (!modeRanges.some(([min, max]) => min <= count && count <= max)) {
+      fail(recommended.line, "game.recommended_players", "recommended_players precisa estar dentro de algum modo.");
+    }
+  }
   return problems;
 }

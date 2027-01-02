@@ -5,7 +5,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { MAX_BYTES, parseIni, type Ini } from "./ini.ts";
-import { checkSchema, GAME_ID, SHOT } from "./schema.ts";
+import { checkSchema, FOLDER_SCHEMA_2, GAME_ID, PLATFORMS, playerBounds, SHOT } from "./schema.ts";
 
 /** What a rules package may depend on. A new entry is the owner's call (supply chain). */
 const DEPENDENCIES = new Map([
@@ -175,16 +175,40 @@ export function checkGame(folder: string): Report {
   }
   const game = ini?.sections.get("game")?.keys;
   const declared = game?.get("id");
-  if (!GAME_ID.test(id)) fail(".", "O nome da pasta é o id do jogo: 2 a 32 letras minúsculas, números e -.");
-  else if (declared && declared.value !== id) fail("game.ini", `O id precisa ser igual ao nome da pasta (${id}).`, declared.line, "game.id");
+  const isV2 = game?.get("schema")?.value === "2";
+  const isExample = isV2 && game?.get("status")?.value === "example";
+  const gameId = isV2 && declared && GAME_ID.test(declared.value) ? declared.value : id;
 
-  image("cover.webp", 100 * 1024, 1280, 720);
+  if (isV2) {
+    const match = FOLDER_SCHEMA_2.exec(id);
+    if (!match) fail(".", "Use game-<platform>-<name>-<min>-<max>, com <name> em letras minúsculas, números e _.");
+    else if (isExample) {
+      const platform = game?.get("platform")?.value;
+      if (platform && PLATFORMS.includes(platform) && match[1] !== platform) {
+        fail(".", "A plataforma na pasta não bate com game.platform.");
+      }
+      const bounds = ini ? playerBounds(ini) : null;
+      if (bounds && (Number(match[3]) !== bounds[0] || Number(match[4]) !== bounds[1])) {
+        fail(".", `Os números na pasta precisam ser ${bounds[0]}-${bounds[1]} (menor mínimo e maior máximo dos modos).`);
+      }
+    }
+  } else {
+    if (!GAME_ID.test(id)) fail(".", "O nome da pasta é o id do jogo: 2 a 32 letras minúsculas, números e -.");
+    else if (declared && declared.value !== id) fail("game.ini", `O id precisa ser igual ao nome da pasta (${id}).`, declared.line, "game.id");
+  }
+
+  const hasCover = statOf(join(root, "cover.webp")) !== null;
+  if (!isExample || hasCover || game?.get("cover")?.value === "cover.webp") {
+    image("cover.webp", 100 * 1024, 1280, 720);
+  }
   for (const key of ["shot_turn", "shot_watch"]) {
     const file = ini?.sections.get("media")?.keys.get(key)?.value;
     if (file && SHOT.test(file)) image(file, 150 * 1024, 1920, 1080);
   }
 
-  checkRules(id, read, fail);
+  if (!isExample || statOf(join(root, "rules")) !== null) {
+    checkRules(gameId, read, fail);
+  }
 
   // The Hub writes the only page of a game: a page of the author's would run without its guard.
   for (const { path } of entries) {
@@ -203,7 +227,7 @@ export function checkGame(folder: string): Report {
     else if (files.reduce((sum, e) => sum + gzipSync(readFileSync(e.path)).length, 0) > 1024 * 1024) fail("web", "A pasta web/ passa de 1 MiB compactada.");
   } else if (entry && /^[a-z0-9_-]+\.tscn$/.test(entry.value)) {
     // Ours live in the one project of the repository; a community game brings its own.
-    const scenes = [join(root, "godot", entry.value), join(dirname(dirname(root)), "godot", id, entry.value)];
+    const scenes = [join(root, "godot", entry.value), join(dirname(dirname(root)), "godot", gameId, entry.value)];
     if (!scenes.some((path) => statOf(path)?.isFile())) fail("game.ini", "A cena não existe, nem em godot/ do jogo nem em godot/<id>/.", entry.line, "game.entry");
   }
   return done(ini);
@@ -256,6 +280,26 @@ function checkRules(id: string, read: (file: string, max: number) => Buffer | nu
   }
   const known = ["name", "version", "private", "type", "exports", "scripts", "dependencies", "devDependencies"];
   for (const key of pkg.keys()) if (!known.includes(key)) bad(key, "Campo fora do modelo. Apague.");
+}
+
+/** Flags valid game ids that appear in more than one folder across both schemas. */
+export function duplicateIdProblems(folders: { name: string; ini: Ini | null }[]): Map<string, string[]> {
+  const seen = new Map<string, string>();
+  const problems = new Map<string, string[]>();
+  for (const { name, ini } of folders) {
+    const id = ini?.sections.get("game")?.keys.get("id");
+    if (!id || !GAME_ID.test(id.value)) continue;
+    const first = seen.get(id.value);
+    if (first) {
+      const where = GAME_ID.test(first) || FOLDER_SCHEMA_2.test(first) ? ` (${first})` : "";
+      const list = problems.get(name) ?? [];
+      list.push(printable(`${join("games", name, "game.ini")}:${id.line}: [game.id] O id "${id.value}" já está em outra pasta${where}.`));
+      problems.set(name, list);
+    } else {
+      seen.set(id.value, name);
+    }
+  }
+  return problems;
 }
 
 /** A folder of `games/` by its path, or every one of the repository. */

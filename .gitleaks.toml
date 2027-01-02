@@ -1,0 +1,17 @@
+# Keep every default gitleaks rule; forgive ONLY discord-client-id on the two public
+# Discord ID lines inside games/*/game.ini (whole line, digits and commas only).
+title = "EmpireHubGames"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public Discord IDs in games/*/game.ini"
+condition = "AND"
+paths = ['''^games/[^/]+/game\.ini$''']
+targetRules = ["discord-client-id"]
+regexTarget = "line"
+regexes = [
+  '''(?m)^creator_discord_id = [0-9]{17,20}\r?$''',
+  '''(?m)^access_discord_ids = [0-9]{17,20}(?: *, *[0-9]{17,20})*\r?$''',
+]
