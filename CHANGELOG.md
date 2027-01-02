@@ -6,6 +6,10 @@
 
 - Truco: who watches sees everybody's cards when a hand ends, also the covered ones and those of who ran (needs the Hub update that shows them). The rules answer the ended hand in `endedHand`.
 
+### Changed
+
+- Dominó: real bone-domino recordings on a wooden table (by the project's owner) replace `pass_5` with nine pass takes (`knock.domino`: two in the pack, seven in `sounds-extra/`) and add extra takes beside the current ones in `sounds-extra/`: 11 for `tile`, 8 for `double`, 10 for `deal.domino`, 8 for `draw.domino`, and 12 for `shuffle` (`CREDITS.md` updated).
+
 ## [1.0.0-beta.1] - 2026-12-28
 
 ### Added
