@@ -1,11 +1,11 @@
 # Mesa Godot de um jogo de fora
 
 Um jogo que não é da casa traz o próprio projeto Godot 4.8 em `games/<id>/godot/`, com a cena indicada em `entry` no
-`game.ini`. O exemplo é [`games/velha`](../../games/velha).
+`game.ini`. O exemplo é [`games/game-tabletop-tic_tac_toe-2-2`](../../games/game-tabletop-tic_tac_toe-2-2) (`id = velha`).
 
 ```bash
-node tools/godot/community.ts check games/velha   # confere o projeto
-node tools/godot/community.ts build games/velha   # gera build/community/velha/velha.pck (precisa do Godot 4.8)
+node tools/godot/community.ts check games/game-tabletop-tic_tac_toe-2-2   # confere o projeto
+node tools/godot/community.ts build games/game-tabletop-tic_tac_toe-2-2   # gera build/community/game-tabletop-tic_tac_toe-2-2/game-tabletop-tic_tac_toe-2-2.pck (precisa do Godot 4.8)
 ```
 
 - `bridge/bridge.gd` e `bridge/messages.gd` são nossos: copie de `godot/bridge/` e não altere.

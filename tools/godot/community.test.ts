@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { pack, problems } from "./community.ts";
 
-const EXAMPLE = resolve(import.meta.dirname, "../../games/velha/godot");
+const EXAMPLE = resolve(import.meta.dirname, "../../games/game-tabletop-tic_tac_toe-2-2/godot");
 
 /** The example with `change` made to a copy of it. */
 function changed(change: (folder: string) => void): string[] {

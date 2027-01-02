@@ -11,11 +11,20 @@ pnpm install --frozen-lockfile --ignore-scripts
 Depois, a partir da raiz do repositório:
 
 ```bash
-node tools/manifest/validate.ts games/velha   # um jogo
-node tools/manifest/validate.ts               # todos
+node tools/manifest/validate.ts games/game-tabletop-tic_tac_toe-2-2   # um jogo
+node tools/manifest/validate.ts                                       # todos
 ```
 
-Cada problema sai assim: `games/velha/game.ini:6: [game.version] Valor inválido. Use três números, como 1.0.0.`
+Cada problema sai assim: `games/domino/game.ini:6: [game.version] Valor inválido. Use três números, como 1.0.0.`
+
+## `schema = 2` (`status = example`)
+
+Para jogos planejados (`Em breve`), o `game.ini` usa `schema = 2` e `status = example` (os demais estágios ainda são recusados). A pasta se chama `game-<platform>-<name>-<min_players>-<max_players>`, com `<name>` em minúsculas, números e `_`; os números batem com o menor `min_players` e o maior `max_players` dos modos. O `id` precisa ser único entre todas as pastas dos dois esquemas.
+
+- Campos obrigatórios: `id`, `name_en`, `name_pt_br` (1–40), `description_en`, `description_pt_br` (10–160, texto puro), `active`, `status = example`, `platform` (`tabletop`, `board`, `card`, `arcade`, `party`), `genre` (1 a 3 sem repetir: `strategy`, `luck`, `bar`, `precision`, `memory`, `word`, `puzzle`, `action`), e pelo menos um `[mode.<id>]` com `min_players`/`max_players` de 1 a 20.
+- `adult = true` é opcional e só vale com `status = example`.
+- `creator_discord_id` (1 ID de 17–20 dígitos) e `access_discord_ids` (até 50 IDs separados por vírgula) ficam em texto e **são públicos** no repositório (e permanecem no histórico do git mesmo se removidos); podem ficar em branco. O `.gitleaks.toml` dispensa apenas a regra `discord-client-id` nessas duas linhas dentro de `games/*/game.ini`.
+- `version`, `runtime`, `entry`, `recommended_players` (dentro de algum modo se preenchido), `cover`, `author`, `licence` e `low_score_wins` podem ficar em branco em `example`. `[how_to_play]`, `cover.webp`, `rules/` e a cena/script só são validados se existirem.
 
 ## A pasta de um jogo
 

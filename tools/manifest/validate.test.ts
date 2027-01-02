@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { checkGame, printable, webpSize } from "./check.ts";
+import { checkGame, duplicateIdProblems, printable, webpSize } from "./check.ts";
 import { parseIni } from "./ini.ts";
 import { checkAgainstRules } from "./rules.ts";
 
@@ -238,4 +238,101 @@ test("the command: exit code, no game code without --with-rules, the modes with 
   assert.match(wrong.stderr, /Os modos não batem/);
   assert.equal(run(game({ "game.ini": null })).status, 1);
   assert.equal(run("--yes").status, 1);
+});
+
+const INI_V2 = `[game]
+schema = 2
+id = pong
+name_en = Paddle Ball
+name_pt_br = Pingue-Pongue
+description_en = Hit the ball back and make the other player miss.
+description_pt_br = Rebata a bola e faça o adversário errar.
+version =
+active = true
+status = example
+runtime =
+entry =
+platform = arcade
+genre = action
+recommended_players =
+cover =
+author = Empire Community
+licence =
+creator_discord_id = 100000000000000001
+access_discord_ids =
+
+[mode.main]
+min_players = 2
+max_players = 2
+`;
+
+function gameV2(folderName = "game-arcade-pong-2-2", content = INI_V2, extra: Record<string, string | Buffer> = {}) {
+  const repository = mkdtempSync(join(tmpdir(), "manifest-v2-"));
+  made.push(repository);
+  const folder = join(repository, "games", folderName);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "game.ini"), content);
+  for (const [file, data] of Object.entries(extra)) {
+    mkdirSync(join(folder, file, ".."), { recursive: true });
+    writeFileSync(join(folder, file), data);
+  }
+  return folder;
+}
+
+test("schema 2 example passes with only game.ini, and with optional velha-like files", () => {
+  assert.equal(checkGame(gameV2()).problems.join("\n"), "");
+  const withExtras = `${INI_V2.replace("recommended_players =", "recommended_players = 2").replace("cover =", "cover = cover.webp").replace("runtime =", "runtime = web").replace("entry =", "entry = index.js")}\n[how_to_play]\nstep_1 = Rebata a bola.\n`;
+  assert.equal(
+    checkGame(
+      gameV2("game-arcade-pong-2-2", withExtras, {
+        "cover.webp": webp(),
+        "web/index.js": "export {};",
+        "rules/package.json": JSON.stringify({ ...PACKAGE, name: "@empirehub/rules-pong" }),
+        "rules/src/index.ts": RULES.replace("velha", "pong"),
+        "rules/tsconfig.json": readFileSync(new URL("../../games/truco/rules/tsconfig.json", import.meta.url), "utf8"),
+      }),
+    ).problems.join("\n"),
+    "",
+  );
+  assert.equal(checkGame(gameV2("game-arcade-pong-2-2", INI_V2.replace("access_discord_ids =", "access_discord_ids = 100000000000000001, 100000000000000002"))).problems.join("\n"), "");
+});
+
+test("what schema 2 refuses", () => {
+  const cases: [string, string, string, RegExp][] = [
+    ["status other than example", "game-arcade-pong-2-2", INI_V2.replace("status = example", "status = beta"), /ainda não aceito/],
+    ["adult true outside example", "game-arcade-pong-2-2", INI_V2.replace("status = example", "status = beta\nadult = true"), /game\.adult/],
+    ["folder format", "pong", INI_V2, /game-<platform>-<name>-<min>-<max>/],
+    ["folder platform mismatch", "game-board-pong-2-2", INI_V2, /plataforma/],
+    ["folder player bounds mismatch", "game-arcade-pong-2-4", INI_V2, /2-2/],
+    ["id format", "game-arcade-pong-2-2", INI_V2.replace("id = pong", "id = Pong"), /game\.id/],
+    ["name_en too long", "game-arcade-pong-2-2", INI_V2.replace("name_en = Paddle Ball", `name_en = ${"a".repeat(41)}`), /game\.name_en/],
+    ["name_pt_br empty", "game-arcade-pong-2-2", INI_V2.replace("name_pt_br = Pingue-Pongue", "name_pt_br ="), /game\.name_pt_br/],
+    ["description_en too short", "game-arcade-pong-2-2", INI_V2.replace("description_en = Hit the ball back and make the other player miss.", "description_en = Short."), /game\.description_en/],
+    ["description_pt_br too long", "game-arcade-pong-2-2", INI_V2.replace("description_pt_br = Rebata a bola e faça o adversário errar.", `description_pt_br = ${"a".repeat(161)}`), /game\.description_pt_br/],
+    ["platform unknown", "game-arcade-pong-2-2", INI_V2.replace("platform = arcade", "platform = vr"), /game\.platform/],
+    ["genre repeated", "game-arcade-pong-2-2", INI_V2.replace("genre = action", "genre = action, action"), /game\.genre/],
+    ["genre too many", "game-arcade-pong-2-2", INI_V2.replace("genre = action", "genre = action, bar, luck, word"), /game\.genre/],
+    ["adult invalid", "game-arcade-pong-2-2", INI_V2.replace("status = example", "status = example\nadult = yes"), /game\.adult/],
+    ["creator_discord_id short", "game-arcade-pong-2-2", INI_V2.replace("100000000000000001", "123456"), /game\.creator_discord_id/],
+    ["access_discord_ids too many", "game-arcade-pong-2-2", INI_V2.replace("access_discord_ids =", `access_discord_ids = ${Array(51).fill("100000000000000001").join(", ")}`), /game\.access_discord_ids/],
+    ["recommended_players outside modes", "game-arcade-pong-2-2", INI_V2.replace("recommended_players =", "recommended_players = 5"), /recommended_players/],
+    ["players above 20", "game-arcade-pong-2-21", INI_V2.replace("max_players = 2", "max_players = 21"), /max_players/],
+    ["unknown key", "game-arcade-pong-2-2", INI_V2.replace("status = example", "status = example\nunknown_key = 1"), /Chave desconhecida/],
+  ];
+  for (const [label, folderName, content, expected] of cases) {
+    assert.match(checkGame(gameV2(folderName, content)).problems.join("\n"), expected, label);
+  }
+  const raw = "BAD\u001bRAWVAL";
+  const out = checkGame(gameV2("game-arcade-pong-2-2", INI_V2.replace("status = example", `status = ${raw}`))).problems.join("\n");
+  assert.doesNotMatch(out, /BAD|RAWVAL/);
+});
+
+test("duplicate id across schemas is refused", () => {
+  const v1 = checkGame(game()).ini;
+  const v2 = checkGame(gameV2("game-tabletop-tic_tac_toe-2-2", INI_V2.replace("id = pong", "id = velha"))).ini;
+  const dups = duplicateIdProblems([
+    { name: "velha", ini: v1 },
+    { name: "game-tabletop-tic_tac_toe-2-2", ini: v2 },
+  ]);
+  assert.match((dups.get("game-tabletop-tic_tac_toe-2-2") ?? []).join("\n"), /já está em outra pasta/);
 });
